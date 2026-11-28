@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/absmartly/go-sdk/sdk"
 	"github.com/absmartly/go-sdk/sdk/jsonmodels"
 )
 
@@ -42,5 +43,59 @@ func TestSwitchbackProjectionRetainsAllFlags(t *testing.T) {
 	}
 	if err := switchbackBattery(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Every context a holdout battery creates is closed, whether the battery
+// passes, fails a check, or panics (runProbe recovers the panic).
+func TestHoldoutBatteriesCloseTheirContexts(t *testing.T) {
+	var real = closeProbeContext
+	defer func() { closeProbeContext = real }()
+	var opened = 0
+	var closed = []*sdk.Context{}
+	closeProbeContext = func(context *sdk.Context) {
+		closed = append(closed, context)
+		real(context)
+	}
+	for _, battery := range []struct {
+		name string
+		run  func() error
+	}{{"holdouts", holdoutsBattery}, {"holdout_arms", holdoutArmsBattery}} {
+		closed = closed[:0]
+		if err := battery.run(); err != nil {
+			t.Fatalf("%s: %v", battery.name, err)
+		}
+		opened++
+		if len(closed) != 1 || !closed[0].IsClosed() {
+			t.Fatalf("%s: passing battery closed %d contexts (closed=%v)", battery.name, len(closed), len(closed) == 1 && closed[0].IsClosed())
+		}
+	}
+
+	// A failing check and a panic still close the context.
+	var realCheck = probeTreatment
+	defer func() { probeTreatment = realCheck }()
+	for _, mode := range []string{"fail", "panic"} {
+		mode := mode
+		probeTreatment = func(context *sdk.Context, experiment string) (int, error) {
+			if mode == "panic" {
+				panic("probe check panicked")
+			}
+			return -1, nil
+		}
+		for _, battery := range []struct {
+			name string
+			run  func() error
+		}{{"holdouts", holdoutsBattery}, {"holdout_arms", holdoutArmsBattery}} {
+			closed = closed[:0]
+			if runProbe("[test]", battery.run) {
+				t.Fatalf("%s/%s: the battery should not pass", battery.name, mode)
+			}
+			if len(closed) != 1 || !closed[0].IsClosed() {
+				t.Fatalf("%s/%s: closed %d contexts", battery.name, mode, len(closed))
+			}
+		}
+	}
+	if opened != 2 {
+		t.Fatalf("ran %d passing batteries", opened)
 	}
 }

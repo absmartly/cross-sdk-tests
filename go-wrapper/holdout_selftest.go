@@ -124,12 +124,23 @@ func probeData(experiments []probeExperiment, holdouts []probeHoldout) (jsonmode
 	return data, err
 }
 
+// closeProbeContext and probeTreatment are the batteries' cleanup and read hooks;
+// tests replace them to check that every exit closes its probe context.
+var closeProbeContext = func(context *sdk.Context) { context.Close() }
+
+var probeTreatment = func(context *sdk.Context, experiment string) (int, error) {
+	return context.GetTreatment(experiment)
+}
+
 func probeContext(data jsonmodels.ContextData, units map[string]string) (*sdk.Context, *exposureLog) {
 	var logger = &exposureLog{}
 	var client = sdk.CreateDefaultClient(sdk.ClientConfig{
 		Endpoint_: "http://localhost", ApiKey_: "probe", Application_: "website", Environment_: "test",
 	})
-	var absmartly = sdk.Create(sdk.ABSmartlyConfig{Client_: client, ContextEventLogger_: logger})
+	// Published in memory, as the switchback probe does: closing the context
+	// sends its exposures, and /capabilities must not wait on the network.
+	var absmartly = sdk.Create(sdk.ABSmartlyConfig{Client_: client, ContextEventHandler_: &switchbackCapturingPublisher{},
+		ContextEventLogger_: logger})
 	var config = sdk.CreateDefaultContextConfig()
 	config.Units_ = units
 	config.PublishDelay_ = -1
@@ -144,7 +155,7 @@ func probeContext(data jsonmodels.ContextData, units map[string]string) (*sdk.Co
 func checkTreatment(prefix string, label string, context *sdk.Context, logger *exposureLog, experiment string,
 	want int, wantExposures ...probeExposure) error {
 	var before = logger.len()
-	var got, err = context.GetTreatment(experiment)
+	var got, err = probeTreatment(context, experiment)
 	if err != nil {
 		return fmt.Errorf("%s check %s: %v", prefix, label, err)
 	}
@@ -210,6 +221,8 @@ func holdoutsBattery() error {
 		return err
 	}
 	var context, logger = probeContext(data, map[string]string{probeHeldOutType: probeUID, probeOtherType: probeOtherUID})
+	// Closed on every exit, including a failed check and a panic recovered by runProbe.
+	defer closeProbeContext(context)
 	if !context.IsReady() || context.IsFailed() {
 		return fmt.Errorf("%s context not ready", prefix)
 	}
@@ -289,6 +302,7 @@ func holdoutArmsBattery() error {
 		return err
 	}
 	var context, logger = probeContext(data, map[string]string{probeHeldOutType: probeUID})
+	defer closeProbeContext(context)
 	if !context.IsReady() || context.IsFailed() {
 		return fmt.Errorf("%s context not ready", prefix)
 	}
