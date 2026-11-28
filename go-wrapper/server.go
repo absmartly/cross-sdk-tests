@@ -118,11 +118,6 @@ func (d *deferredContextDataProvider) GetContextData() *future.Future {
 	return d.dataFuture
 }
 
-// GetContextPayload makes the SDK take the future's full payload, holdouts and switchback fields included.
-func (d *deferredContextDataProvider) GetContextPayload() *future.Future {
-	return d.dataFuture
-}
-
 // CustomPublisher is the per-context ContextPublisher handed to the real SDK.
 // When armed via /publishFail it fails the next SDK-invoked Publish exactly
 // once; what happens to pending events after that failure is decided entirely
@@ -158,7 +153,7 @@ type ContextData struct {
 var (
 	contexts     = make(map[string]*ContextData)
 	contextsMu   sync.RWMutex
-	payloadStore = make(map[string]jsonmodels.ContextPayload)
+	payloadStore = make(map[string]jsonmodels.ContextData)
 	payloadMu    sync.RWMutex
 )
 
@@ -175,7 +170,7 @@ type ClientConfigRequest struct {
 }
 
 type CreateContextRequest struct {
-	Data       jsonmodels.ContextPayload  `json:"data"`
+	Data       jsonmodels.ContextData     `json:"data"`
 	Endpoint   string                     `json:"endpoint"`
 	Units      map[string]interface{}     `json:"units"`
 	Options    map[string]interface{}     `json:"options"`
@@ -189,7 +184,7 @@ type CreateContextRequest struct {
 }
 
 type StorePayloadRequest struct {
-	Data jsonmodels.ContextPayload `json:"data"`
+	Data jsonmodels.ContextData `json:"data"`
 }
 
 type StorePayloadResponse struct {
@@ -345,12 +340,12 @@ func storePayloadHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // storedPayload is the payload stored under id, or an empty one (experiments: []) if none was stored.
-func storedPayload(id string) jsonmodels.ContextPayload {
+func storedPayload(id string) jsonmodels.ContextData {
 	payloadMu.RLock()
 	data, exists := payloadStore[id]
 	payloadMu.RUnlock()
 	if !exists {
-		data = jsonmodels.ContextPayload{Experiments: []jsonmodels.ExperimentData{}}
+		data = jsonmodels.ContextData{Experiments: []jsonmodels.Experiment{}}
 	}
 	return data
 }
@@ -490,7 +485,7 @@ func createContextHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var absmartly *sdk.ABSmartly
-	var data *jsonmodels.ContextPayload
+	var data *jsonmodels.ContextData
 	throttled := false
 	switch {
 	case req.Mode == "e2e":
@@ -536,7 +531,7 @@ func createContextHandler(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				defer resp.Body.Close()
-				var data jsonmodels.ContextPayload
+				var data jsonmodels.ContextData
 				if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
 					done(nil, err)
 					return
@@ -619,7 +614,7 @@ func createContextHandler(w http.ResponseWriter, r *http.Request) {
 
 	var context *sdk.Context
 	if data != nil {
-		context = absmartly.CreateContextWithPayload(contextConfig, *data)
+		context = absmartly.CreateContextWith(contextConfig, *data)
 	} else {
 		context = absmartly.CreateContext(contextConfig)
 	}
