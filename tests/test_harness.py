@@ -1503,7 +1503,7 @@ class StaticRepoChecks(unittest.TestCase):
         "python3-sdk": ("feat/switchbacks", None),
         "ruby-sdk": ("feat/switchbacks", None),
         "rust-sdk": ("feat/switchbacks", None),
-        "swift-sdk": ("feat/swift-2.2-switchbacks", "4282e40cc40c0750d95e38ca12a9ff2be3a90c6d"),
+        "swift-sdk": ("feat/swift-2.2-switchbacks", "d1c804da6407fb2424e936820d3e123e713ea417"),
         "swift-sdk-v1": ("main", "f64883ceb755aaf94443465f0d4d2da6555d8a7a"),
     }
 
