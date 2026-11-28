@@ -247,7 +247,7 @@ across languages.
   [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged) pinned at its merge commit 95fe105
   and report it from a behavioral self-test (`sharedVariableKeysSelfTest.js`).
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
-  winner-only behavior and the additive 1.3.0 switchbacks branch. Its image build runs mutation regressions for
+  winner-only behavior and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
   it also requires `variableKeysMap`. Every other SDK lists a reviewed exception naming its divergence.
 

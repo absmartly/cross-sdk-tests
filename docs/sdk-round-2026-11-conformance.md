@@ -104,7 +104,7 @@ and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) p
 they run, including every 340-368 scenario except 359-360, which their `switchback` exception skips.
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
 evidence-based if the pin moves. PHP also requires it, using a behavioral probe against the
-shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks branch. Scenario 343
+shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Scenario 343
 remains gated for PHP by its separate `variableKeysMap` exception.
 
 | capability | meaning | gated scenarios | gated SDKs (divergence) |

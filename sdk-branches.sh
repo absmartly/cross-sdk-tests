@@ -30,7 +30,8 @@
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 MERGED; the SDK_REVISIONS commit is its merge commit. It
 #                                    carries the java-sdk shared-variable-key rule, so the JS-family lanes
 #                                    require `sharedVariableKeys` (340-368).
-#   php-sdk        feat/switchbacks  php-sdk#13 (on #11 holdouts)
+#   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
+#                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
@@ -51,6 +52,7 @@ declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="52125e0c02b817f92818038fd052497c30866f1a"
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
+  ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="f64883ceb755aaf94443465f0d4d2da6555d8a7a"
   ["swift-sdk"]="d58e2f17eb2e1e920b2067ae0db6f7b7ae0d71fd"
@@ -80,7 +82,7 @@ declare -A SDK_BRANCHES=(
   ["javascript-sdk"]="main"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
-  ["php-sdk"]="feat/switchbacks"
+  ["php-sdk"]="main"
   ["python3-sdk"]="feat/switchbacks"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="feat/switchbacks"

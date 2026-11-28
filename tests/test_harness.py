@@ -1950,7 +1950,7 @@ class StaticRepoChecks(unittest.TestCase):
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.9.0", None),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
-        "php-sdk": ("feat/switchbacks", None),
+        "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
         "python3-sdk": ("feat/switchbacks", None),
         "ruby-sdk": ("feat/switchbacks", None),
         "rust-sdk": ("feat/switchbacks", None),
