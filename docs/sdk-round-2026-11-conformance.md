@@ -277,11 +277,24 @@ per-SDK pass/fail this round was validated with.
 
 ### Absent exposure unit-type compatibility
 
-Owner decision: until semantics are unified in v2.0.0, an exposure whose unit
-**type is absent** may represent that absence as JSON `null` or `""` (Java 1.x's
-released convention). Event validation accepts these two values only when the
-expected exposure unit type is absent. Consistency observations canonicalize only
-that exposure field; raw responses, captured publishes and failure evidence are
-not rewritten. A missing field, nonempty wrong type, actual planned unit-type
-mismatch or missing/blank UID is not covered by this compatibility rule. The
+Owner decision: Java 1.x keeps its released convention of reporting an absent
+exposure unit as `""`. Until semantics are unified in v2.0.0, an exposure whose
+unit **type is genuinely absent** may carry JSON `null` or `""`, and the two are
+treated as equal. No SDK's serialization changes.
+
+Absence is proven only by the scenario's experiment definitions at that step,
+never by the expectation: the experiment is unknown to the current context, or it
+is defined without a `unitType`. The runner tracks those definitions through the
+scenario: `refresh` and `setData` replace them (an HTTP failure keeps the previous
+ones), a context whose load failed defines none and refreshing it loads none
+(scenario 229), and a later `createContext`/`createContextWith` restores them. An
+expected `null` or `""` with no such proof is compared strictly.
+
+Real unit types are never loosened: scenario 138's `session_id` rejects `null`,
+`""`, wrong and missing values. A holdout exposure is never an absent alias; its
+unit must be the type of an experiment the holdout covers (found by holdout name,
+then `holdoutIds`), never the holdout's own field. The rule applies to direct
+exposure events and to exposures inside publish events, in validation and in
+consistency observations; only the comparison copies are canonicalized, and raw
+responses, captured publishes, reports and failure evidence are not rewritten. The
 local collector's plan always uses real unit types and UIDs and remains strict.

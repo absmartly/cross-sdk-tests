@@ -114,7 +114,10 @@ class CollectorServerTest(unittest.TestCase):
         text = json.dumps({"hashed": True})
         # A UTF-8 BOM, and UTF-16/32 without a BOM, are valid UTF-8 bytes that json.loads(bytes)
         # would still auto-detect and accept; only plain UTF-8 JSON text is a publish.
-        for payload in (b"\xff", text.encode("utf-16"), codecs.BOM_UTF8 + text.encode(),
+        # Invalid UTF-8 inside an otherwise valid JSON string must be rejected by the strict
+        # decode itself, not only by the JSON parser (a lone byte and an encoded surrogate).
+        for payload in (b"\xff", b'{"a":"\xff"}', b'{"a":"\xed\xa0\x80"}',
+                        text.encode("utf-16"), codecs.BOM_UTF8 + text.encode(),
                         text.encode("utf-16-le"), text.encode("utf-16-be"), text.encode("utf-32-le")):
             with self.subTest(payload=payload[:6]):
                 status, reply = self.request("PUT", "/context", payload, {"Content-Length": str(len(payload))})
@@ -1136,6 +1139,10 @@ class PublishLogFailureTest(unittest.TestCase):
             outcome = next(reads)
             if isinstance(outcome, Exception):
                 raise outcome
+            if isinstance(outcome, tuple):
+                # (status error, body): a non-2xx reply whose body still looks valid.
+                error, body = outcome
+                return mock.Mock(raise_for_status=mock.Mock(side_effect=error), json=lambda body=body: body)
             return mock.Mock(raise_for_status=mock.Mock(), json=lambda outcome=outcome: outcome)
 
         with mock.patch.object(gate, "drive", return_value=[]), mock.patch.object(gate.requests, "delete"), \
@@ -1147,7 +1154,8 @@ class PublishLogFailureTest(unittest.TestCase):
         for label, reads in (("first read times out", [gate.requests.ReadTimeout("slow")]),
                              ("settle read times out", [good, gate.requests.ReadTimeout("slow")]),
                              ("no publishes key", [{"oops": []}]),
-                             ("http 503", [gate.requests.HTTPError("503")])):
+                             ("http 503", [gate.requests.HTTPError("503")]),
+                             ("503 with a valid-looking body", [(gate.requests.HTTPError("503"), good)])):
             with self.subTest(label):
                 result, _ = self.run_with_reads(reads)
                 self.assertFalse(result["overall_pass"])
