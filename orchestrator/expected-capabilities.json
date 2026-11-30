@@ -328,14 +328,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "switchback",
-        "integralFloatAttributes"
+        "integralFloatAttributes",
+        "holdouts",
+        "holdout_arms",
+        "sharedVariableKeys"
       ],
       "unsupported": {
-        "holdouts": "the rust wrapper does not advertise holdouts yet (rust-sdk holdouts are in rust-sdk#11, merged, and in the pinned main commit cea8d35; the wrapper self-test lands with the holdouts companion PR)",
-        "holdout_arms": "depends on holdouts, which the rust wrapper does not advertise yet",
         "clientNoEnvironment": "rust-sdk returns a ConfigError when environment is missing and exposes no no-environment client, so the wrapper cannot build the case black-box; rust-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "rust-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "rust-sdk visits candidates in payload order, exposes every candidate it visits and falls through past a winner whose variant lacks the key (340-341, 343, 347-351, 356, 361-362); follow-up in rust-sdk",
         "contextFetchCompression": "observed: rust-sdk builds reqwest 0.12 without the gzip feature, so no Accept-Encoding is sent and gzip is not decoded; fix pending",
         "contextFetchBrotli": "observed: rust-sdk builds reqwest 0.12 with only the `json` feature: no Accept-Encoding, no br decoder (needs the reqwest `brotli` feature)"
       },
