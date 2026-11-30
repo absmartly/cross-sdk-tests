@@ -35,8 +35,9 @@
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
-#   swift-sdk      main @ a52ddaf    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, then #20 (release date)
-#                                    as a52ddaf, the SDK_REVISIONS commit. The `swift` lane runs the 2.x wrapper.
+#   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
+#                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
+#                                    Sources/ and Package.swift match a52ddaf. The `swift` lane runs the 2.x wrapper.
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0: #15 (switchbacks, on 1.5.0's holdouts) MERGED into
 #                                    release/1.x as ce06f74, the SDK_REVISIONS commit and tag v1.6.0. The
 #                                    `swift-v1` lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires
@@ -55,7 +56,7 @@ declare -A SDK_REVISIONS=(
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
-  ["swift-sdk"]="a52ddaff99f76f8983fccda8fa3f760d77ae36ed"
+  ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the

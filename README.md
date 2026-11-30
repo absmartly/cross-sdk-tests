@@ -15,7 +15,7 @@ across languages.
   `ruby`, `liquid`, `php`, `go`, `rust`, `java`, `java-v1`, `kotlin`, `scala`, `swift`,
   `swift-v1`, `dart`, `flutter`, `dart-v2`, `flutter-v2`, `dotnet`, `cpp`, `elixir`.
 
-  `swift` wraps swift-sdk 2.x (`main` at the 2.2.0 release commit a52ddaf); `swift-v1` wraps
+  `swift` wraps swift-sdk 2.x (`main` at the 2.2.0 release commit a3d8f05, tag v2.2.0); `swift-v1` wraps
   the 1.x maintenance line (`release/1.x` at the 1.6.0 release commit ce06f74, tag v1.6.0, built
   from a `swift-sdk-v1/` checkout) for its 12-month support window.
 
