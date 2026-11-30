@@ -1946,7 +1946,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-sdk": ("main", "31fb143461498521d7f583f0689db90443c41066"),
         "elixir-sdk": ("feat/switchbacks", None),
         "flutter-sdk": ("feat/switchbacks", None),
-        "go-sdk": ("feat/switchbacks", None),
+        "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.9.0", None),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
