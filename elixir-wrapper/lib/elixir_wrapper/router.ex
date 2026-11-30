@@ -52,8 +52,17 @@ defmodule ElixirWrapper.Router do
       holdout_arms: ElixirWrapper.HoldoutSelfTest.holdout_arms?(),
       switchback: ElixirWrapper.SwitchbackSelfTest.switchback?(),
       # The switchback battery checks that a 3.0 attribute keys no cluster (switchback_self_test.ex).
-      integralFloatAttributes: ElixirWrapper.SwitchbackSelfTest.switchback?()
+      integralFloatAttributes: ElixirWrapper.SwitchbackSelfTest.switchback?(),
+      # elixir-sdk resolves shared variable keys as java-sdk does from 1.0.0 (elixir-sdk#7).
+      sharedVariableKeys: sdk_at_least?("1.0.0")
     })
+  end
+
+  defp sdk_at_least?(version) do
+    case Application.spec(:absmartly, :vsn) do
+      nil -> false
+      vsn -> Version.compare(to_string(vsn), version) != :lt
+    end
   end
 
   # clusterUnit is the raw R33 cluster key and is not hashed; 64-bit values
