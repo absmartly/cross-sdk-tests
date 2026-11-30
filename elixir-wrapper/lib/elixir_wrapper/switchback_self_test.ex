@@ -133,14 +133,35 @@ defmodule ElixirWrapper.SwitchbackSelfTest do
   end
 
   # The R33 wire model: switchbackClusters and switchbackClusterValues, and
-  # none of the abandoned Phase 1E bucket fields.
+  # none of the abandoned Phase 1E bucket fields. elixir-sdk 1.1.0 keeps them
+  # in ExperimentData.switchback (an ABSmartly.Types.SwitchbackConfig); its
+  # pre-release branches had them flat on ExperimentData.
   @doc false
-  def check_wire_model(fields \\ Map.keys(%ABSmartly.Types.ExperimentData{})) do
+  def check_wire_model(fields \\ wire_fields()) do
     if :switchback_clusters in fields and :switchback_cluster_values in fields and
          :randomization_type in fields and :switchback_cluster_count not in fields,
        do: :ok,
        else: {:failed, "wire model", "ExperimentData lacks the R33 switchback fields"}
   end
+
+  defp wire_fields do
+    fields = Map.keys(%ABSmartly.Types.ExperimentData{})
+
+    if :switchback in fields and Code.ensure_loaded?(ABSmartly.Types.SwitchbackConfig) do
+      nested =
+        apply(ABSmartly.Types.SwitchbackConfig, :__struct__, [])
+        |> Map.keys()
+        |> Enum.map(&:"switchback_#{&1}")
+
+      fields ++ nested
+    else
+      fields
+    end
+  end
+
+  # The decoded switchbackClusters of an experiment, in either model.
+  defp clusters_of(%{switchback: %{clusters: clusters}}), do: clusters
+  defp clusters_of(experiment), do: Map.get(experiment, :switchback_clusters)
 
   defp base(id, name, seed_hi, seed_lo, arms) do
     %{
@@ -228,7 +249,7 @@ defmodule ElixirWrapper.SwitchbackSelfTest do
       ) do
     {:ok, decoded} = decode.(payload)
     data = ABSmartly.Types.ContextData.from_map(decoded)
-    declared = Enum.find(data.experiments, &(&1.name == "sb_declared_order")).switchback_clusters
+    declared = data.experiments |> Enum.find(&(&1.name == "sb_declared_order")) |> clusters_of()
 
     case declared do
       %{values: [{"unit_user", _}, {"unit_serving", _}]} ->
