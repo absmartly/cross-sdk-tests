@@ -160,11 +160,11 @@
         "holdout_arms",
         "switchback",
         "contextFetchCompression",
-        "integralFloatAttributes"
+        "integralFloatAttributes",
+        "sharedVariableKeys"
       ],
       "unsupported": {
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "ruby-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in ruby-sdk",
         "contextFetchBrotli": "observed: Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder; the SDK's Faraday stack adds none"
       },
       "e2e": {

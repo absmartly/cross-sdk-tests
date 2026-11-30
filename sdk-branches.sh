@@ -33,7 +33,7 @@
 #   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
 #                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
-#   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
+#   ruby-sdk       feat/switchbacks-1.5  ruby-sdk 1.5.0 PR (switchbacks additive on released 1.4.0; supersedes #47), at the SDK_REVISIONS commit
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
 #                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
@@ -50,6 +50,7 @@
 # Flutter 2.2.0 compatibility is separate from flutter-sdk 3.x. The v2 checkout pins
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(
+  ["ruby-sdk"]="1936bd854043281486f103f075d1d75eb2ddbb55"
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="52125e0c02b817f92818038fd052497c30866f1a"
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
@@ -86,7 +87,7 @@ declare -A SDK_BRANCHES=(
   ["php-sdk"]="main"
   ["python3-sdk"]="feat/switchbacks"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
-  ["ruby-sdk"]="feat/switchbacks"
+  ["ruby-sdk"]="feat/switchbacks-1.5"
   ["rust-sdk"]="feat/switchbacks"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
