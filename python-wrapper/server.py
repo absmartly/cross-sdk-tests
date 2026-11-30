@@ -27,6 +27,7 @@ import threading
 
 import holdout_self_test
 import switchback_self_test
+import shared_variable_keys_self_test
 
 app = Flask(__name__)
 # Serve payloads with their keys in the order received: Flask sorts keys by
@@ -214,6 +215,7 @@ def capabilities():
         'xAgentHeader': True,
         'holdouts': holdout_self_test.run_holdouts(),
         'holdout_arms': holdout_self_test.run_holdout_arms(),
+        'sharedVariableKeys': shared_variable_keys_self_test.run(),
         'switchback': switchback_self_test.run(),
         # The switchback battery checks that a whole float keys no cluster (switchback_self_test.py).
         'integralFloatAttributes': switchback_self_test.run()

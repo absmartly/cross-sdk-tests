@@ -651,7 +651,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "java", "java-v1", "javascript", "kotlin",
-                                   "php", "react", "vue2", "vue3"])
+                                   "php", "python", "react", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1951,7 +1951,7 @@ class StaticRepoChecks(unittest.TestCase):
         "java-sdk-v1": ("v1.9.0", None),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
-        "python3-sdk": ("feat/switchbacks", None),
+        "python3-sdk": ("feat/switchbacks", "d06fadd530eab5d4d019593ddc0a93e413077b58"),
         "ruby-sdk": ("feat/switchbacks", None),
         "rust-sdk": ("feat/switchbacks", None),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),

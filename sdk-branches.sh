@@ -32,7 +32,7 @@
 #                                    require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
 #                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
-#   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
+#   python3-sdk    feat/switchbacks  python3-sdk#18 (0.5.0, on released 0.4.0), at the SDK_REVISIONS commit
 #   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
@@ -57,6 +57,7 @@ declare -A SDK_REVISIONS=(
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
+  ["python3-sdk"]="d06fadd530eab5d4d019593ddc0a93e413077b58"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
