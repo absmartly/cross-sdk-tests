@@ -35,12 +35,12 @@
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
-#   swift-sdk      main @ d58e2f17 (swift-sdk#13 merged; 2.0 now on main). The `swift` lane runs the 2.x wrapper.
-#   swift-sdk-v1   main @ f64883c    swift-sdk#12 (holdouts, on the 1.5.0 line) MERGED: the SDK_REVISIONS
-#                                    commit is its merge commit on main. The `swift-v1` lane
-#                                    (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires holdouts.
-#                                    swift-sdk main is now 2.0; keep the exact 1.x commit until release/1.x is cut,
-#                                    then re-pin the v1 lane to it.
+#   swift-sdk      main @ a52ddaf    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, then #20 (release date)
+#                                    as a52ddaf, the SDK_REVISIONS commit. The `swift` lane runs the 2.x wrapper.
+#   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0: #15 (switchbacks, on 1.5.0's holdouts) MERGED into
+#                                    release/1.x as ce06f74, the SDK_REVISIONS commit and tag v1.6.0. The
+#                                    `swift-v1` lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires
+#                                    holdouts.
 # Not every switchbacks branch contains its holdouts PR's latest head: cpp and elixir
 # feat/switchbacks are behind their feat/holdouts, so those lanes test switchback over an older
 # holdouts port. Merge holdouts into switchbacks in those SDK repos and re-run the lanes before merge.
@@ -54,8 +54,8 @@ declare -A SDK_REVISIONS=(
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
-  ["swift-sdk-v1"]="f64883ceb755aaf94443465f0d4d2da6555d8a7a"
-  ["swift-sdk"]="d58e2f17eb2e1e920b2067ae0db6f7b7ae0d71fd"
+  ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
+  ["swift-sdk"]="a52ddaff99f76f8983fccda8fa3f760d77ae36ed"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
@@ -89,7 +89,7 @@ declare -A SDK_BRANCHES=(
   ["rust-sdk"]="feat/switchbacks"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
-  ["swift-sdk-v1"]="main"
+  ["swift-sdk-v1"]="release/1.x"
   ["vue2-sdk"]="fix/all-tests-passing"
   ["vue3-sdk"]="fix/jest-config-vue3"
 )

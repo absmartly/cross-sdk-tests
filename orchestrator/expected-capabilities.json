@@ -544,15 +544,15 @@
         "contextFetchBrotli"
       ],
       "unsupported": {
-        "switchback": "switchback serving not implemented in swift-sdk",
+        "switchback": "swift-sdk 2.2.0 serves switchbacks, but swift-wrapper has no switchback endpoints or behavioural self-test yet; required once the wrapper proves it",
         "clientNoEnvironment": "swift-sdk's DefaultClient/SDK reject an empty environment and expose no no-environment client, so the wrapper cannot build the case black-box; swift-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "swift-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "throwsOnMisuse": "swift-sdk's reads and track/setAttribute are non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7, kept in 2.0 so view code needs no `try`): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
         "sharedVariableKeys": "swift-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in swift-sdk",
         "rejectsSettersAfterFinalize": "depends on throwsOnMisuse, which is a reviewed exception for this SDK: swift-sdk's public API is non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
-        "integralFloatAttributes": "depends on switchback, which swift-sdk 2.0 does not serve yet",
-        "holdouts": "swift-sdk 2.0 (feat/swift-2.0, swift-sdk#13) has no holdout resolution yet; the swift-v1 lane (swift-sdk#12 on the 1.x line) requires it. Re-require once 2.0 carries #12",
-        "holdout_arms": "depends on holdouts, which swift-sdk 2.0 (swift-sdk#13) lacks; required on swift-v1"
+        "integralFloatAttributes": "depends on switchback, which swift-wrapper does not exercise yet (swift-sdk 2.2.0 serves it)",
+        "holdouts": "swift-sdk 2.x has holdouts (2.1.0, carried in 2.2.0), but swift-wrapper has no holdout behavioural self-test yet; the swift-v1 lane requires holdouts. Required here once the wrapper proves it",
+        "holdout_arms": "depends on holdouts, which swift-wrapper does not exercise yet; required on swift-v1"
       },
       "e2e": {
         "required": [
@@ -576,7 +576,6 @@
         "numericUnitIds",
         "publishThrowsOnFailure",
         "trackRejectsNonObjectProperties",
-        "refreshNoOpOnFailedContext",
         "assignmentRules",
         "semverOperators",
         "xAgentHeader",
@@ -589,13 +588,14 @@
         "contextFetchBrotli"
       ],
       "unsupported": {
-        "switchback": "switchback serving not implemented in swift-sdk",
+        "switchback": "swift-sdk 1.6.0 serves switchbacks, but swift-v1-wrapper has no switchback endpoints or behavioural self-test yet; required once the wrapper proves it",
         "clientNoEnvironment": "swift-sdk's DefaultClient/SDK reject an empty environment and expose no no-environment client, so the wrapper cannot build the case black-box; swift-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "swift-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "throwsOnMisuse": "swift-sdk's public API is non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
-        "integralFloatAttributes": "depends on switchback, which the swift-sdk 1.x line does not serve",
+        "integralFloatAttributes": "depends on switchback, which swift-v1-wrapper does not exercise yet (swift-sdk 1.6.0 serves it)",
         "rejectsSettersAfterFinalize": "depends on throwsOnMisuse, which is a reviewed exception for this SDK: swift-sdk's public API is non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
-        "sharedVariableKeys": "swift-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in swift-sdk"
+        "sharedVariableKeys": "swift-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in swift-sdk",
+        "refreshNoOpOnFailedContext": "swift-sdk 1.x (released 1.5.0 and 1.6.0, release/1.x ce06f74) refetches on refresh() of a context whose first load failed and recovers it when the fetch succeeds; its CHANGELOG documents this as Swift-specific (the JavaScript SDK does not refresh a failed context). Scenario 229 therefore differs from JS by design; reviewed Swift 1.x exception, as for python and php"
       },
       "e2e": {
         "required": [

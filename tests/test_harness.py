@@ -1618,7 +1618,7 @@ class ConsistencyTests(unittest.TestCase):
         return dict(line.split("=", 1) for line in out.splitlines() if line)
 
     def test_swift_v1_lane_is_pinned_to_an_immutable_1x_ref(self):
-        """swift-sdk main becomes 2.0 when swift-sdk#13 merges, so the 1.x lane must never track main:
+        """swift-sdk main is 2.x, so the 1.x lane must never track main:
         it is pinned to a full commit SHA (SDK_REVISIONS), a v1.* tag, or a release/1.* branch."""
         revision = self.sdk_pins("SDK_REVISIONS").get("swift-sdk-v1")
         branch = self.sdk_pins("SDK_BRANCHES").get("swift-sdk-v1")
@@ -1954,8 +1954,8 @@ class StaticRepoChecks(unittest.TestCase):
         "python3-sdk": ("feat/switchbacks", None),
         "ruby-sdk": ("feat/switchbacks", None),
         "rust-sdk": ("feat/switchbacks", None),
-        "swift-sdk": ("main", "d58e2f17eb2e1e920b2067ae0db6f7b7ae0d71fd"),
-        "swift-sdk-v1": ("main", "f64883ceb755aaf94443465f0d4d2da6555d8a7a"),
+        "swift-sdk": ("main", "a52ddaff99f76f8983fccda8fa3f760d77ae36ed"),
+        "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
     }
 
     def test_flutter_v2_collector_and_unit_registration(self):

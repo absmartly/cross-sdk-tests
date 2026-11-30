@@ -339,7 +339,7 @@ services:
       - ABSMARTLY_E2E_APPLICATION=${ABSMARTLY_E2E_APPLICATION:-e2e-tests}
       - ABSMARTLY_E2E_ENVIRONMENT=${ABSMARTLY_E2E_ENVIRONMENT:-production}
 
-  # swift-sdk 1.x (pinned in sdk-branches.sh: an exact 1.x commit until release/1.x exists) during its 12-month maintenance window; built from the
+  # swift-sdk 1.x (pinned in sdk-branches.sh: release/1.x at the v1.6.0 commit ce06f74) during its 12-month maintenance window; built from the
   # swift-sdk-v1 checkout. swift-sdk above is 2.x.
   swift-v1-sdk:
     build:

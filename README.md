@@ -15,9 +15,9 @@ across languages.
   `ruby`, `liquid`, `php`, `go`, `rust`, `java`, `java-v1`, `kotlin`, `scala`, `swift`,
   `swift-v1`, `dart`, `flutter`, `dart-v2`, `flutter-v2`, `dotnet`, `cpp`, `elixir`.
 
-  `swift` wraps swift-sdk 2.x (`feat/swift-2.0` until it merges, then `main`); `swift-v1` wraps
-  the 1.x maintenance line (pinned to a 1.x commit, swift-sdk#12's holdouts head, until
-  `release/1.x` exists, built from a `swift-sdk-v1/` checkout) for its 12-month support window.
+  `swift` wraps swift-sdk 2.x (`main` at the 2.2.0 release commit a52ddaf); `swift-v1` wraps
+  the 1.x maintenance line (`release/1.x` at the 1.6.0 release commit ce06f74, tag v1.6.0, built
+  from a `swift-sdk-v1/` checkout) for its 12-month support window.
 
   `java` runs java-sdk 2.x and `java-v1` runs the 1.x maintenance line (the
   `java-sdk-v1` pin in `sdk-branches.sh`), so both majors keep passing the

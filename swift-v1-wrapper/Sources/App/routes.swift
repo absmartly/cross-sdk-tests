@@ -475,7 +475,8 @@ func routes(_ app: VaporApplication) throws {
             "numericUnitIds": true,
             "publishThrowsOnFailure": true,
             "trackRejectsNonObjectProperties": true,
-            "refreshNoOpOnFailedContext": true,
+            // swift-sdk 1.x refetches and recovers a failed context (CHANGELOG, Swift-specific).
+            "refreshNoOpOnFailedContext": false,
             "throwsOnMisuse": false,
             "rejectsSettersAfterFinalize": false,
             "singleFinalizeEvent": true,
