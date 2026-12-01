@@ -82,6 +82,6 @@ for service in $SERVICES; do
   [ "$ready" = true ] || { echo "${service} did not become ready" >&2; exit 1; }
 done
 "${COMPOSE[@]}" run --rm --no-deps \
-  -v "$PWD/local-collector:/local-collector:ro" -v "$PWD/test-results:/app/test-results" \
+  -v "$PWD/local-collector:/local-collector:ro" \
   -e LOCAL_COLLECTOR_URL=http://local-collector:8090 \
-  orchestrator python3 local_collector_gate.py --sdk "$SDKS" --report test-results/local-collector.json
+  orchestrator python3 local_collector_gate.py --sdk "$SDKS" --report /results/local-collector.json

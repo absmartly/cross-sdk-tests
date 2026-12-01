@@ -1345,6 +1345,18 @@ with open(os.environ['STATE'], 'w') as out:
             done.report_exists = os.path.exists(report)
         return done, calls, state, unrelated
 
+    def test_the_report_reaches_the_host_through_the_orchestrator_results_mount(self):
+        import re
+        with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
+            compose = src.read()
+        orchestrator = compose[compose.index("\n  orchestrator:"):]
+        self.assertIn("- ./test-results:/results", orchestrator)
+        with open(os.path.join(ROOT, "run-local-collector-tests.sh"), encoding="utf-8") as src:
+            launcher = src.read()
+        self.assertRegex(launcher, r"--report /results/local-collector\.json")
+        self.assertIn("rm -f test-results/local-collector.json", launcher)
+        self.assertNotIn("/app/test-results", launcher)
+
     def test_a_failed_launch_never_leaves_an_earlier_pass_report(self):
         done, _, state, unrelated = self.run_launcher(
             "podman", failure="up", selection="swift",
