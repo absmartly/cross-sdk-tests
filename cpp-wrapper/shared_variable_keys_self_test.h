@@ -108,7 +108,15 @@ inline bool run_battery() {
                  {experiment(181, "svk_held_out", {{{KEY, "held-control"}}, {{KEY, "held-treatment"}}}, false, {481}),
                   experiment(182, "svk_after_held_out", {{{KEY, "after-control"}}, {{KEY, "after-treatment"}}})}},
                 {"holdouts", {holding_out_holdout(481, "svk_holdout")}}},
-               "after-treatment", json::array({{{"id", 481}, {"variant", 0}}, {{"id", 182}, {"variant", 1}}}));
+               "after-treatment", json::array({{{"id", 481}, {"variant", 0}}, {{"id", 182}, {"variant", 1}}})) &&
+        // Mirrors 368: every candidate held out, so the lower id serves its control value and only the
+        // shared holdout fires, once.
+        verify("all held out",
+               {{"experiments",
+                 {experiment(184, "svk_held_high", {{{KEY, "held-high-control"}}, {{KEY, "held-high-treatment"}}}, false, {483}),
+                  experiment(183, "svk_held_low", {{{KEY, "held-low-control"}}, {{KEY, "held-low-treatment"}}}, false, {483})}},
+                {"holdouts", {holding_out_holdout(483, "svk_all_holdout")}}},
+               "held-low-control", json::array({{{"id", 483}, {"variant", 0}}}));
     if (ok) std::cout << PREFIX << " behavioral self-test PASSED" << std::endl;
     return ok;
 }

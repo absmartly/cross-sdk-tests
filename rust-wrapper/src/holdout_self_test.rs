@@ -160,7 +160,8 @@ fn holdouts_battery() -> bool {
         "experiments": [
             experiment(301, "probe_a_covered", held, &half, 0, 2, json!([401])),
             experiment(302, "probe_b_covered", not_held, &half, 0, 2, json!([402])),
-            experiment(304, "probe_c_union", held, &half, 0, 2, json!([404, 405])),
+            // holdoutIds deliberately descending: exposures must still come out in holdout id order.
+            experiment(304, "probe_c_union", held, &half, 0, 2, json!([405, 404])),
             experiment(305, "probe_d_covered", held, &half, 0, 2, json!([406])),
             experiment(306, "probe_d_uncovered_sibling", held, &half, 0, 2, Value::Null),
             experiment(307, "probe_e_dangling_plus_valid", held, &half, 0, 2, json!([999, 407])),

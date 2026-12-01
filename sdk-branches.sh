@@ -44,9 +44,9 @@
 #                                    release/1.x as ce06f74, the SDK_REVISIONS commit and tag v1.6.0. The
 #                                    `swift-v1` lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires
 #                                    holdouts.
-# Not every switchbacks branch contains its holdouts PR's latest head: cpp and elixir
-# feat/switchbacks are behind their feat/holdouts, so those lanes test switchback over an older
-# holdouts port. Merge holdouts into switchbacks in those SDK repos and re-run the lanes before merge.
+# Not every switchbacks branch contains its holdouts PR's latest head: elixir feat/switchbacks is
+# behind its feat/holdouts, so that lane tests switchback over an older holdouts port. Merge holdouts
+# into switchbacks in that SDK repo and re-run the lane before merge.
 # SDK_REVISIONS pins a repo to an exact commit, so a later push to its branch cannot change
 # what this commit tests.
 # Flutter 2.2.0 compatibility is separate from flutter-sdk 3.x. The v2 checkout pins

@@ -403,10 +403,6 @@ inline bool switchback() {
 
 inline bool parse_exact_int64(const std::string&, int64_t&) { return false; }
 
-inline bool has_declared_cluster_order(const ordered_json& clusters) {
-    return clusters.is_object() && clusters.size() == 2 && clusters.begin().key() == "unit_user";
-}
-
 inline bool run_safely() {
     std::cout << "[switchback probe] skipped: this cpp-sdk has no absmartly/switchback.h" << std::endl;
     return false;
