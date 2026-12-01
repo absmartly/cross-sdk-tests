@@ -143,8 +143,9 @@ round.
 Lanes that now require `holdouts`/`holdout_arms` and `switchback` build their
 SDK's open feature branch, not `main`: `sdk-branches.sh` lists each pin, the SDK
 PR it belongs to and its merge order in one comment block, and `SDK_REVISIONS`
-pins the merged and released inputs to exact commits. cpp-sdk is pinned to its v1.1.0 release
-(holdouts only): its switchbacks (cpp-sdk#6) ship in 1.2.0, so the cpp lane excepts `switchback` until then. Every branch pin is a pre-merge
+pins the merged and released inputs to exact commits. cpp-sdk is pinned to the cpp-sdk#6 head
+(switchbacks for 1.2.0, built on the released 1.1.0 holdouts), so the cpp lane requires `switchback` and
+`integralFloatAttributes`; re-pin it to the merge commit when #6 merges. Every branch pin is a pre-merge
 item: merge the SDK PR(s), re-pin that SDK to `main` (or, for swift-sdk-v1, to
 `release/1.x`) here in the same change, and re-run its lane. Keep each pinned SDK
 branch (delete-branch-on-merge **off**) until then; re-run the lane after any push

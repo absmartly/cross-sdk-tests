@@ -758,16 +758,16 @@
         "semverNumericOperands",
         "holdouts",
         "holdout_arms",
-        "sharedVariableKeys"
+        "sharedVariableKeys",
+        "switchback",
+        "integralFloatAttributes"
       ],
       "unsupported": {
         "diagnosticsUtf8": "cpp-sdk has no utf8Bytes helper (include/absmartly/hashing.h exposes only hash_unit and base64url_no_padding)",
         "clientNoEnvironment": "cpp-sdk's Client throws 'Missing environment configuration' and exposes no no-environment client, so the wrapper cannot build the case black-box; cpp-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "cpp-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "contextFetchCompression": "observed: cpp-sdk DefaultHTTPClient (libcurl) sets no CURLOPT_ACCEPT_ENCODING, so none is sent and gzip is not decoded; fix pending",
-        "contextFetchBrotli": "observed: cpp-sdk libcurl handle sets no CURLOPT_ACCEPT_ENCODING, so none is sent and nothing decoded; `\"\"` would enable every coding the system libcurl has",
-        "switchback": "cpp-sdk 1.1.0 (the pinned release) has no switchback support (no absmartly/switchback.h); switchbacks are cpp-sdk#6, due in 1.2.0, and become required when the lane is pinned to it",
-        "integralFloatAttributes": "measured by the switchback battery, which needs switchback support; cpp-sdk 1.1.0 has none (cpp-sdk#6, 1.2.0)"
+        "contextFetchBrotli": "observed: cpp-sdk libcurl handle sets no CURLOPT_ACCEPT_ENCODING, so none is sent and nothing decoded; `\"\"` would enable every coding the system libcurl has"
       },
       "e2e": {
         "required": [

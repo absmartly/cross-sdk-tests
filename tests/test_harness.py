@@ -651,8 +651,8 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_switchback_required_only_where_evidenced(self):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
-        # cpp is pinned to cpp-sdk 1.1.0, which has no switchbacks (cpp-sdk#6 lands in 1.2.0).
-        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
+        # cpp is pinned to the cpp-sdk#6 (1.2.0) head, which carries switchbacks.
+        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
@@ -1896,8 +1896,7 @@ class StaticRepoChecks(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         requiring = {sdk for sdk, e in policy["sdks"].items() if "integralFloatAttributes" in e["required"]}
         paths = {path.split("-wrapper/")[0] for path in self.INTEGRAL_FLOAT_SOURCES}
-        # cpp keeps the wiring but excepts the capability: cpp-sdk 1.1.0 has no switchbacks to measure it.
-        self.assertEqual(requiring - {"java-v1"}, paths - {"cpp"})
+        self.assertEqual(requiring - {"java-v1"}, paths)
         for table in (self.INTEGRAL_FLOAT_SOURCES, self.INTEGRAL_FLOAT_PROBES, self.INTEGRAL_FLOAT_WIRING):
             for path, needle in table.items():
                 with self.subTest(path=path):
@@ -1947,7 +1946,7 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
-        "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
+        "cpp-sdk": ("feat/switchbacks", "89b69a43cd8b7c3616dbbb47bbb8a434e704f4b2"),
         "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
         "elixir-sdk": ("feat/switchbacks", None),
         "flutter-sdk": ("feat/switchbacks", None),
