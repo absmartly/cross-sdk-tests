@@ -251,9 +251,10 @@ across languages.
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
   it also requires `variableKeysMap`. Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
-  Ruby and liquid pass 340-368 on ruby-sdk 1.5.0 ([ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48),
-  head 76ca0d1) but keep a reviewed exception until #48 merges and the lane is pinned to its merge commit,
-  so the required gate never rests on a mutable branch.
+  On ruby-sdk 1.5.0 ([ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48), head 76ca0d1) ruby passed
+  all of 340-368 and liquid the 22 it can run (its holdouts and switchback exceptions skip the rest). Both
+  keep a reviewed exception, and skip the group, until #48 merges and the lane is pinned to its merge
+  commit, so the required gate never rests on a mutable branch.
   Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper

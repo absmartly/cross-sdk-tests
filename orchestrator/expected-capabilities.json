@@ -202,7 +202,7 @@
         "contextFetchCompression"
       ],
       "unsupported": {
-        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: liquid builds the ruby-sdk checkout, which follows the open ruby-sdk#48 branch feat/switchbacks-1.5 (head 76ca0d1 passes 340-368); required once #48 merges and the lane is pinned to its merge commit",
+        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: liquid builds the ruby-sdk checkout, which follows the open ruby-sdk#48 branch feat/switchbacks-1.5; at head 76ca0d1 liquid passed the 22 of 340-368 its holdouts/switchback exceptions do not skip; required once #48 merges and the lane is pinned to its merge commit",
         "holdouts": "the liquid wrapper has no holdout self-test yet, so it does not advertise holdouts (the ruby lane covers ruby-sdk's holdout resolution)",
         "switchback": "switchback serving not implemented in liquid (ruby-sdk)",
         "holdout_arms": "depends on holdouts, which the liquid wrapper does not advertise",

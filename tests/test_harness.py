@@ -2071,9 +2071,7 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
 
     def test_ruby_family_does_not_advertise_shared_variable_keys_before_its_pin(self):
-        """ruby and liquid keep sharedVariableKeys a reviewed exception until ruby-sdk#48 merges and the
-        lane is pinned to its merge commit, so neither wrapper may advertise it: the required gate must
-        never rest on the mutable feat/switchbacks-1.5 branch."""
+        # Until ruby-sdk#48 is pinned, the gate must not rest on feat/switchbacks-1.5.
         policy = test_runner.load_capability_policy()
         for sdk in ("ruby", "liquid"):
             with self.subTest(sdk=sdk):
