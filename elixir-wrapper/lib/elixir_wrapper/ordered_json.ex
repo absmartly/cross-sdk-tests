@@ -25,7 +25,7 @@ defmodule ElixirWrapper.OrderedJson do
          true <- Code.ensure_loaded?(ABSmartly.Switchback.Json) do
       {:ok, %{decoded | "data" => ordered_data(body)}}
     else
-      {:ok, decoded} -> {:ok, decoded}
+      {:ok, _} = decoded -> decoded
       {:error, _} = error -> error
       false -> Jason.decode(body)
     end

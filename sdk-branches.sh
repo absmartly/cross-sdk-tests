@@ -34,8 +34,7 @@
 #   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
 #                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
-#   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0; replaces the
-#                                    closed #47, which was stacked on the abandoned 2.0.0 line)
+#   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0)
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0, the SDK_REVISIONS commit: #12 (switchbacks, on #11
 #                                    holdouts) merged as cea8d35, plus the dated CHANGELOG.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,

@@ -26,6 +26,13 @@ from test_runner import MISSING, TestOrchestrator, values_match, result_matches 
 SCENARIOS_PATH = os.path.join(REPO_ROOT, "test_scenarios_complete.json")
 
 
+def sdk_pins(name):
+    """An associative array as sdk-branches.sh defines it (sourced by bash)."""
+    script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
+    out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+    return dict(line.split("=", 1) for line in out.splitlines() if line)
+
+
 def make_policy(sdks=None):
     return {
         "capabilities": {"diagnostics": "d", "holdouts": "h"},
@@ -1605,26 +1612,20 @@ class ConsistencyTests(unittest.TestCase):
         self.assertEqual(setup.count('https://github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git'), 1)
         self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 2)
         matrix = json.loads(re.search(r"matrix='(.*?)'", workflow, re.DOTALL).group(1))
-        pins = self.sdk_pins("SDK_BRANCHES")
+        pins = sdk_pins("SDK_BRANCHES")
         for lane in matrix["include"]:
             for repo in lane["repos"].split():
                 with self.subTest(repo=repo):
                     self.assertIn(repo, pins)
-        self.assertEqual(self.sdk_pins("SDK_REPO_SOURCES"),
+        self.assertEqual(sdk_pins("SDK_REPO_SOURCES"),
                          {"java-sdk-v1": "java-sdk", "swift-sdk-v1": "swift-sdk", "flutter-sdk-v2": "flutter-sdk"})
 
-    @staticmethod
-    def sdk_pins(name):
-        """An associative array as sdk-branches.sh defines it (sourced by bash)."""
-        script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
-        out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
-        return dict(line.split("=", 1) for line in out.splitlines() if line)
 
     def test_swift_v1_lane_is_pinned_to_an_immutable_1x_ref(self):
         """swift-sdk main is 2.x, so the 1.x lane must never track main:
         it is pinned to a full commit SHA (SDK_REVISIONS), a v1.* tag, or a release/1.* branch."""
-        revision = self.sdk_pins("SDK_REVISIONS").get("swift-sdk-v1")
-        branch = self.sdk_pins("SDK_BRANCHES").get("swift-sdk-v1")
+        revision = sdk_pins("SDK_REVISIONS").get("swift-sdk-v1")
+        branch = sdk_pins("SDK_BRANCHES").get("swift-sdk-v1")
         self.assertIsNotNone(branch, "swift-sdk-v1 has no pin, so CI would fall back to main")
         if revision is not None:
             self.assertRegex(revision, r"^[0-9a-f]{40}$")
@@ -2003,12 +2004,7 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertIn("COPY flutter-sdk-v2/", src.read())
 
     def test_round_pins_match_the_expected_table(self):
-        def pins(name):
-            script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
-            out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True,
-                                 check=True).stdout
-            return dict(line.split("=", 1) for line in out.splitlines() if line)
-        branches, revisions = pins("SDK_BRANCHES"), pins("SDK_REVISIONS")
+        branches, revisions = sdk_pins("SDK_BRANCHES"), sdk_pins("SDK_REVISIONS")
         for repo, (branch, revision) in self.EXPECTED_PINS.items():
             with self.subTest(repo=repo):
                 self.assertEqual(branches.get(repo), branch)
@@ -2072,14 +2068,17 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
 
-    def test_ruby_family_does_not_advertise_shared_variable_keys_before_its_pin(self):
-        # Until ruby-sdk#48 is pinned, the gate must not rest on feat/switchbacks-1.5.
+    def test_ruby_family_withholds_shared_variable_keys_until_its_pin(self):
+        # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
+        # real /capabilities handler, so a key added under any spelling fails the ruby or liquid lane.
         policy = test_runner.load_capability_policy()
-        for sdk in ("ruby", "liquid"):
+        for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
             with self.subTest(sdk=sdk):
                 self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["unsupported"])
-                with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
-                    self.assertNotRegex(src.read(), r"\bsharedVariableKeys\b")
+                with open(os.path.join(REPO_ROOT, dockerfile), encoding="utf-8") as src:
+                    self.assertIn("ruby capabilities_test.rb server.rb", src.read())
+        with open(os.path.join(REPO_ROOT, "ruby-wrapper", "capabilities_test.rb"), encoding="utf-8") as src:
+            self.assertIn("WITHHELD = %w[sharedVariableKeys]", src.read())
 
     def test_finalize_scenarios_require_single_finalize_event(self):
         """Every scenario that seals a context asserts exactly one `finalize` event, so it is gated on

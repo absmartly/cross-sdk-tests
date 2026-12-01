@@ -22,7 +22,9 @@ SERVICES=""; for s in ${SDKS//,/ }; do SERVICES="$SERVICES $s-sdk"; done
 mkdir -p test-results
 rm -f test-results/local-collector.json
 [ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
-trap '"${COMPOSE[@]}" down --remove-orphans --volumes >/dev/null 2>&1 || true' EXIT
+# Remove only what this run started: the project (default csdk) is shared with verify_sdk.sh and
+# run-tests.sh, whose images --skip-build reuses, so a project-wide down would stop their services.
+trap '"${COMPOSE[@]}" down --volumes local-collector $SERVICES >/dev/null 2>&1 || true' EXIT
 "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
 for service in $SERVICES; do
   ready=false

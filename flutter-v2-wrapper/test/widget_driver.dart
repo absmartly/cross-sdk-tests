@@ -37,11 +37,10 @@ void _rethrowWidgetException(WidgetTester tester) {
   }
 }
 
-bool _isUsable(Context context) =>
-    context.isReady() &&
-    !context.isFailed() &&
-    !context.isClosed() &&
-    !context.isClosing();
+// A failed load leaves the context ready with empty data, so reads still go
+// through the SDK and honor explicit overrides; only a closed context cannot read.
+bool _isReadable(Context context) =>
+    context.isReady() && !context.isClosed() && !context.isClosing();
 
 /// The variant keys the Treatment widget is given, as an app would map them:
 /// control, every variant the experiment defines, and the assigned variant
@@ -49,7 +48,7 @@ bool _isUsable(Context context) =>
 /// rendered variant is still checked against the SDK after the render.
 Set<int> treatmentVariantKeys(Context context, String experimentName) {
   final keys = <int>{0};
-  if (!_isUsable(context)) return keys;
+  if (!_isReadable(context)) return keys;
   keys.add(context.peekTreatment(experimentName));
   for (final experiment in context.getData().experiments) {
     if (experiment.name == experimentName) {
@@ -105,7 +104,7 @@ Future<int> renderTreatment(
         'Treatment widget for "$experimentName" rendered no variant');
   }
 
-  if (_isUsable(context)) {
+  if (_isReadable(context)) {
     // Peek after the render so the widget's own getTreatment() call is the one
     // that queues the exposure.
     final assigned = context.peekTreatment(experimentName);
@@ -153,7 +152,7 @@ Future<dynamic> renderVariableValue(
     throw StateError('VariableValue widget for "$variableKey" never built');
   }
 
-  if (_isUsable(context)) {
+  if (_isReadable(context)) {
     // Peek after the render so the widget's own read is the one that queues
     // the exposure.
     final expected = context.peekVariableValue(variableKey, defaultValue);
