@@ -26,7 +26,8 @@
 #                                    main has since moved on (1.6.0, #21); re-run the lane before re-pinning to it.
 #   elixir-sdk     feat/switchbacks  elixir-sdk#6 (stacked on #5 holdouts)
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         feat/switchbacks  go-sdk#17 (on #15 holdouts)
+#   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks, on #15 holdouts) MERGED; the SDK_REVISIONS commit is
+#                                    its merge commit, tag v1.4.0.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 MERGED; the SDK_REVISIONS commit is its merge commit. It
 #                                    carries the java-sdk shared-variable-key rule, so the JS-family lanes
 #                                    require `sharedVariableKeys` (340-368).
@@ -54,6 +55,7 @@ declare -A SDK_REVISIONS=(
   ["cpp-sdk"]="52125e0c02b817f92818038fd052497c30866f1a"
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
+  ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -74,7 +76,7 @@ declare -A SDK_BRANCHES=(
   ["dotnet-sdk"]="main"
   ["elixir-sdk"]="feat/switchbacks"
   ["flutter-sdk"]="feat/switchbacks"
-  ["go-sdk"]="feat/switchbacks"
+  ["go-sdk"]="main"
   # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
   # next/major until it merges, then on main.
   ["java-sdk"]="next/major"

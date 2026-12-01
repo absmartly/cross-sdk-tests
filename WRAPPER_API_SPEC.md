@@ -1144,7 +1144,7 @@ POST /context/{contextId}/readyError
 
 The error must come from the SDK's own ready-error accessor. A wrapper whose
 SDK has no such accessor must report `readyError: false` rather than synthesize
-the error from `isFailed()` (the Go SDK on `fix/all-tests-passing` has no
+the error from `isFailed()` (the Go SDK pinned at `main` 693ac79 has no
 `ReadyError` API: `SetDataFailed` discards the error, so go-wrapper reports
 `false`).
 
@@ -1165,7 +1165,7 @@ Wrappers must implement this by injecting a one-shot failure into the
 `publish()`. Whether pending survives is the SDK's own behaviour and must not be
 simulated by short-circuiting `/publish` in the wrapper.
 
-Go note (verified against the CI-pinned `go-sdk` `fix/all-tests-passing`,
+Go note (verified against the CI-pinned `go-sdk` `main` 693ac79,
 `sdk/Context.go`): the SDK requeues exposures and goals and restores the pending
 count when the publisher fails. The go-wrapper uses the real-publisher mechanism,
 so scenario 193 verifies that SDK behavior rather than simulating it.
@@ -1537,6 +1537,10 @@ exposure, for the winner, and none from `peekVariableValue`. The PHP wrapper als
 requires it and derives it from `php-wrapper/SharedVariableKeysSelfTest.php`, which
 checks these cases and a no-winner case, including pending counts. Scenario 343
 still requires `variableKeysMap`, which PHP does not support.
+The go wrapper derives it from the same cases plus a no-winner case
+(`go-wrapper/shared_variable_keys_selftest.go`), checking each value, the single
+exposure for the winner (none when nothing wins), the pending count and a silent
+`PeekVariableValue`.
 
 ### Capability: `singleFinalizeEvent`
 

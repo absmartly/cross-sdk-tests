@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -98,4 +99,160 @@ func TestHoldoutBatteriesCloseTheirContexts(t *testing.T) {
 	if opened != 2 {
 		t.Fatalf("ran %d passing batteries", opened)
 	}
+}
+
+func TestSharedVariableKeysBatteryPasses(t *testing.T) {
+	if err := sharedVariableKeysBattery(); err != nil {
+		t.Fatal(err)
+	}
+	if !sharedVariableKeysSupported() {
+		t.Fatal("capability false")
+	}
+}
+
+// Each check compares the value and the single exposure, so a different
+// winner, a fall-through value or a winner where nothing should win fails the battery.
+func TestSharedVariableKeysCheckIsNotVacuous(t *testing.T) {
+	for _, c := range svkBattery {
+		var wrongWinner = c
+		if c.wantId == 0 {
+			wrongWinner.wantId = c.experiments[0].id
+		} else {
+			wrongWinner.wantId = c.experiments[1].id + c.experiments[0].id - c.wantId
+		}
+		if svkCheck("test", wrongWinner) == nil {
+			t.Errorf("%s: a different winner passed", c.label)
+		}
+		var wrongValue = c
+		wrongValue.wantValue = "fall-through"
+		if svkCheck("test", wrongValue) == nil {
+			t.Errorf("%s: a different value passed", c.label)
+		}
+	}
+}
+
+// svkVerdict rejects each single deviation from a correct observation.
+func TestSharedVariableKeysVerdictPinsEveryComparison(t *testing.T) {
+	var winner = svkCase{label: "winner", wantValue: "v", wantId: 7}
+	var none = svkCase{label: "none", wantValue: svkDefault}
+	var good = func(c svkCase) svkObserved {
+		if c.wantId == 0 {
+			return svkObserved{peeked: c.wantValue, value: c.wantValue}
+		}
+		return svkObserved{peeked: c.wantValue, value: c.wantValue, pending: 1,
+			exposures: []probeExposure{{Id: c.wantId, Variant: 1}}}
+	}
+	for _, c := range []svkCase{winner, none} {
+		if err := svkVerdict(c, good(c)); err != nil {
+			t.Fatalf("%s: correct observation rejected: %v", c.label, err)
+		}
+	}
+	var deviations = []struct {
+		label  string
+		c      svkCase
+		mutate func(*svkObserved)
+	}{
+		{"peek value", winner, func(o *svkObserved) { o.peeked = "other" }},
+		{"peek exposed", winner, func(o *svkObserved) { o.peekExposures = 1 }},
+		{"value", winner, func(o *svkObserved) { o.value = "other" }},
+		{"pending", winner, func(o *svkObserved) { o.pending = 2 }},
+		{"extra exposure", winner, func(o *svkObserved) { o.exposures = append(o.exposures, probeExposure{Id: 8, Variant: 1}) }},
+		{"no exposure", winner, func(o *svkObserved) { o.exposures = nil }},
+		{"other winner", winner, func(o *svkObserved) { o.exposures[0].Id = 8 }},
+		{"variant", winner, func(o *svkObserved) { o.exposures[0].Variant = 0 }},
+		{"no-winner exposure", none, func(o *svkObserved) { o.exposures = []probeExposure{{Id: 8, Variant: 0}} }},
+		{"no-winner pending", none, func(o *svkObserved) { o.pending = 1 }},
+		{"no-winner value", none, func(o *svkObserved) { o.value = "control" }},
+	}
+	for _, d := range deviations {
+		var got = good(d.c)
+		d.mutate(&got)
+		if svkVerdict(d.c, got) == nil {
+			t.Errorf("%s: deviation accepted", d.label)
+		}
+	}
+}
+
+// Matching the strict audience changes the outcome, so a check that ignored
+// its attributes would pass this flipped case and fail the test.
+func TestSharedVariableKeysAttributesMatter(t *testing.T) {
+	for _, c := range svkBattery {
+		if c.attributes == nil {
+			continue
+		}
+		var matching = c
+		matching.attributes = map[string]interface{}{"Country": "US"}
+		if svkCheck("test", matching) == nil {
+			t.Errorf("%s: passed with the strict audience matching", c.label)
+		}
+	}
+}
+
+// Every shared-variable-key check closes its context, whether it passes or fails.
+func TestSharedVariableKeysChecksCloseTheirContexts(t *testing.T) {
+	var real = closeProbeContext
+	defer func() { closeProbeContext = real }()
+	var closed = []*sdk.Context{}
+	closeProbeContext = func(context *sdk.Context) {
+		closed = append(closed, context)
+		real(context)
+	}
+	for _, c := range svkBattery {
+		for _, pass := range []bool{true, false} {
+			var check = c
+			if !pass {
+				check.wantValue = "fall-through"
+			}
+			closed = closed[:0]
+			if err := svkCheck("test", check); (err == nil) != pass {
+				t.Fatalf("%s (pass=%v): %v", c.label, pass, err)
+			}
+			if len(closed) != 1 || !closed[0].IsClosed() {
+				t.Fatalf("%s (pass=%v): closed %d contexts", c.label, pass, len(closed))
+			}
+		}
+	}
+
+	// An error return before GetVariableValue, and a panic, still close the context.
+	var realPeek = probePeek
+	defer func() { probePeek = realPeek }()
+	for _, mode := range []string{"error", "panic"} {
+		mode := mode
+		probePeek = func(context *sdk.Context, key string, defaultValue interface{}) (interface{}, error) {
+			if mode == "panic" {
+				panic("peek panicked")
+			}
+			return nil, errors.New("peek failed")
+		}
+		closed = closed[:0]
+		if runProbe("[test]", sharedVariableKeysBattery) {
+			t.Fatalf("%s: the battery should not pass", mode)
+		}
+		if len(closed) != 1 || !closed[0].IsClosed() {
+			t.Fatalf("%s: closed %d contexts", mode, len(closed))
+		}
+	}
+}
+
+// A peek that exposes must fail the battery: the peek's own exposures are
+// counted, not just the total after GetVariableValue.
+func TestSharedVariableKeysBatteryRejectsAnExposingPeek(t *testing.T) {
+	var realPeek = probePeek
+	defer func() { probePeek = realPeek }()
+	probePeek = func(context *sdk.Context, key string, defaultValue interface{}) (interface{}, error) {
+		return context.GetVariableValue(key, defaultValue)
+	}
+	if sharedVariableKeysBattery() == nil {
+		t.Fatal("a peek that exposes passed the battery")
+	}
+}
+
+// The battery keeps a case where nothing wins (scenario 340).
+func TestSharedVariableKeysBatteryHasANoWinnerCase(t *testing.T) {
+	for _, c := range svkBattery {
+		if c.wantId == 0 {
+			return
+		}
+	}
+	t.Fatal("no case expects nothing to win")
 }
