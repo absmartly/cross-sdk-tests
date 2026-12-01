@@ -199,14 +199,14 @@
         "rejectsSettersAfterFinalize",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "sharedVariableKeys"
       ],
       "unsupported": {
         "holdouts": "the liquid wrapper has no holdout self-test yet, so it does not advertise holdouts (the ruby lane covers ruby-sdk's holdout resolution)",
         "switchback": "switchback serving not implemented in liquid (ruby-sdk)",
         "holdout_arms": "depends on holdouts, which the liquid wrapper does not advertise",
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "liquid-wrapper does not advertise it yet; it wraps ruby-sdk, which resolves shared keys as java-sdk from 1.5.0 (feat/switchbacks-1.5); follow-up: advertise it in liquid-wrapper and require it",
         "integralFloatAttributes": "depends on switchback, which the liquid lane does not serve yet",
         "contextFetchBrotli": "observed: wraps ruby-sdk; Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder"
       },

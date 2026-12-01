@@ -649,11 +649,11 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
         # go only at the go-sdk v1.4.0 merge commit, from the wrapper's behavioural self-test, and ruby
-        # on ruby-sdk 1.5.0 (feat/switchbacks-1.5, ruby-sdk#48), measured passing 340-368.
+        # and liquid (which wraps it) on ruby-sdk 1.5.0 (feat/switchbacks-1.5, ruby-sdk#48), measured passing 340-368.
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript", "kotlin",
-                                   "php", "react", "ruby", "vue2", "vue3"])
+                                   "liquid", "php", "react", "ruby", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
