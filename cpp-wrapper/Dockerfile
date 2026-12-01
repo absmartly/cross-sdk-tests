@@ -1,7 +1,7 @@
 FROM ubuntu:22.04 AS build
 
 RUN apt-get update && \
-    apt-get install -y cmake g++ git curl ca-certificates libcurl4-openssl-dev && \
+    apt-get install -y cmake g++ git curl ca-certificates libcurl4-openssl-dev python3 && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -20,8 +20,6 @@ RUN mkdir -p /app/build-tests && cd /app/build-tests && \
 WORKDIR /app/build-tests
 CMD ["sh", "-c", "./tests/absmartly_tests --reporter JUnit 2>&1"]
 
-# The wrapper build registers test_probes.cpp with ctest (BUILD_TESTING). The runtime stage copies the
-# binary from here, so a failing probe regression fails the image build.
 FROM build AS wrapper-tests
 RUN cd /app/build && ctest --output-on-failure
 

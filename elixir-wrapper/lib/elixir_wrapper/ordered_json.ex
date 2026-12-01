@@ -20,14 +20,15 @@ defmodule ElixirWrapper.OrderedJson do
   end
 
   def decode(body) do
-    with {:ok, %{"data" => %{"experiments" => experiments}} = decoded} when is_list(experiments) <-
-           Jason.decode(body),
-         true <- Code.ensure_loaded?(ABSmartly.Switchback.Json) do
-      {:ok, %{decoded | "data" => ordered_data(body)}}
-    else
-      {:ok, decoded} -> {:ok, decoded}
-      {:error, _} = error -> error
-      false -> Jason.decode(body)
+    case Jason.decode(body) do
+      {:ok, %{"data" => %{"experiments" => experiments}} = decoded} = plain
+      when is_list(experiments) ->
+        if Code.ensure_loaded?(ABSmartly.Switchback.Json),
+          do: {:ok, %{decoded | "data" => ordered_data(body)}},
+          else: plain
+
+      plain ->
+        plain
     end
   end
 

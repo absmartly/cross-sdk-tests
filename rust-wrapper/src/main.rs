@@ -20,6 +20,7 @@ use absmartly::{
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
+mod holdout_self_test;
 mod switchback_self_test;
 
 /// The `switchback` capability: a behavioural self-test, run once on first use.
@@ -28,6 +29,11 @@ static SWITCHBACK_SELF_TEST: OnceLock<bool> = OnceLock::new();
 fn switchback_capability() -> bool {
     *SWITCHBACK_SELF_TEST.get_or_init(switchback_self_test::run)
 }
+
+/// The remaining holdout/shared-key probe caches; the two-arm cache lives
+/// behind run_holdouts so the three-arm prerequisite shares its verdict.
+static HOLDOUT_ARMS_SELF_TEST: OnceLock<bool> = OnceLock::new();
+static SHARED_VARIABLE_KEYS_SELF_TEST: OnceLock<bool> = OnceLock::new();
 
 /// Fails the next publish once when armed by /publishFail. Otherwise, in e2e
 /// mode it sends through the SDK's own `ABsmartly::publish` (same request and
@@ -379,6 +385,11 @@ async fn capabilities_handler(State(state): State<Arc<AppState>>) -> impl IntoRe
         "xAgentHeader": true,
         "clientRejectsBlankApplication": true,
         "clientAcceptsBlankApplication": false,
+        "holdouts": tokio::task::block_in_place(holdout_self_test::run_holdouts),
+        "holdout_arms": tokio::task::block_in_place(|| *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms)),
+        "sharedVariableKeys": tokio::task::block_in_place(|| {
+            *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
+        }),
         "switchback": tokio::task::block_in_place(state.switchback_probe),
         // The switchback battery checks that a 3.0 attribute keys no cluster (switchback_self_test.rs).
         "integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)
@@ -416,7 +427,6 @@ fn switchback_response(result: Result<Value, String>) -> axum::response::Respons
     }
 }
 
-/// POST /switchback/assign: the SDK's assigner over the unchanged cluster unit.
 async fn switchback_assign_handler(body: Result<Json<Value>, JsonRejection>) -> axum::response::Response {
     let req = match body {
         Ok(Json(req)) => req,
@@ -429,7 +439,6 @@ async fn switchback_assign_handler(body: Result<Json<Value>, JsonRejection>) -> 
     }))
 }
 
-/// POST /switchback/permutation: the SDK's cycle permutation.
 async fn switchback_permutation_handler(body: Result<Json<Value>, JsonRejection>) -> axum::response::Response {
     let req = match body {
         Ok(Json(req)) => req,

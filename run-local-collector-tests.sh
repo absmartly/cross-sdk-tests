@@ -4,11 +4,12 @@
 # Usage: ./run-local-collector-tests.sh --sdk swift[,javascript,...] [--skip-build]
 set -euo pipefail
 cd "$(dirname "$0")"
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-csdk}"
 SDKS=""; SKIP_BUILD=false
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --sdk) SDKS="$2"; shift 2 ;;
+    --sdk)
+      [[ $# -ge 2 && "$2" != -* ]] || { echo "--sdk requires a comma-separated SDK list" >&2; exit 1; }
+      SDKS="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=true; shift ;;
     -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -21,9 +22,52 @@ SERVICES=""; for s in ${SDKS//,/ }; do SERVICES="$SERVICES $s-sdk"; done
 # A report from an earlier run must never stand in for this one if a later step fails.
 mkdir -p test-results
 rm -f test-results/local-collector.json
+# Compose project names allow only [a-z0-9_-] and must start with a letter or digit; Podman Compose
+# strips the other characters (csdk.review -> csdkreview). Export the normalized name so both providers
+# use it verbatim and the cleanup filters match.
+COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
+[ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
+export COMPOSE_PROJECT_NAME
 [ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
-trap '"${COMPOSE[@]}" down --remove-orphans --volumes >/dev/null 2>&1 || true' EXIT
+# Keep the shared csdk images and unrelated services. Both Compose providers label containers
+# this way; engine-level removal avoids version-specific scoped down / rm support.
+run_ids() {
+  docker ps --all --quiet \
+    --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter "label=com.docker.compose.service=$1"
+}
+# Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
+# up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
+PREEXISTING=" "; UP_DONE=false
+for service in $SERVICES local-collector; do
+  ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
+  for id in $ids; do PREEXISTING="$PREEXISTING$id "; done
+done
+cleanup() {
+  local status=$? cleanup_status=0 service ids id remove
+  # Wrappers depend on the collector; Podman requires dependents to be removed first.
+  for service in $SERVICES local-collector; do
+    if ids=$(run_ids "$service"); then
+      remove=""
+      for id in $ids; do
+        if [ "$UP_DONE" = true ] || [[ "$PREEXISTING" != *" $id "* ]]; then remove="$remove $id"; fi
+      done
+      if [ -n "$remove" ]; then
+        docker rm --force --volumes $remove || cleanup_status=1
+      fi
+    else
+      cleanup_status=1
+    fi
+  done
+  if [ "$cleanup_status" -ne 0 ]; then
+    echo "Local collector cleanup failed; selected run containers may remain" >&2
+    [ "$status" -ne 0 ] || status=1
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
 "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
+UP_DONE=true
 for service in $SERVICES; do
   ready=false
   for _ in {1..60}; do
@@ -38,6 +82,6 @@ for service in $SERVICES; do
   [ "$ready" = true ] || { echo "${service} did not become ready" >&2; exit 1; }
 done
 "${COMPOSE[@]}" run --rm --no-deps \
-  -v "$PWD/local-collector:/local-collector:ro" -v "$PWD/test-results:/app/test-results" \
+  -v "$PWD/local-collector:/local-collector:ro" \
   -e LOCAL_COLLECTOR_URL=http://local-collector:8090 \
-  orchestrator python3 local_collector_gate.py --sdk "$SDKS" --report test-results/local-collector.json
+  orchestrator python3 local_collector_gate.py --sdk "$SDKS" --report /results/local-collector.json

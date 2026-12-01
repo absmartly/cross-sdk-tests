@@ -1244,28 +1244,267 @@ class EmptySelectionTest(unittest.TestCase):
             gate.run({}, "http://c", "e2e-tests", "production", "r")
 
 
-class LauncherStaleReportTest(unittest.TestCase):
-    def test_a_failed_launch_never_leaves_an_earlier_pass_report(self):
+class LauncherCleanupTest(unittest.TestCase):
+    def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust",
+                     existing=None, seeded_report=None, extra=(), effective=None):
         # The launcher runs from a temporary checkout copy, so the real release report is never touched.
         import shutil
         import subprocess
         import tempfile
-        with tempfile.TemporaryDirectory() as checkout, tempfile.TemporaryDirectory() as bin_dir:
+        effective = effective or project
+        with tempfile.TemporaryDirectory() as checkout:
             launcher = os.path.join(checkout, "run-local-collector-tests.sh")
             shutil.copy2(os.path.join(ROOT, "run-local-collector-tests.sh"), launcher)
             report = os.path.join(checkout, "test-results", "local-collector.json")
-            os.makedirs(os.path.dirname(report))
-            with open(report, "w") as out:
-                json.dump({"run_id": "previous-run", "overall_pass": True}, out)
-            stub = os.path.join(bin_dir, "docker")
+            if seeded_report is not None:
+                os.makedirs(os.path.dirname(report))
+                with open(report, "w") as out:
+                    json.dump(seeded_report, out)
+            stub = os.path.join(checkout, "docker")
+            calls_path = os.path.join(checkout, "calls.jsonl")
+            state_path = os.path.join(checkout, "state.json")
+            unrelated = {
+                "context": [effective, "context-server"],
+                "javascript": [effective, "javascript-sdk"],
+                "other-project": ["other-project", "swift-sdk"],
+            }
+            with open(state_path, "w") as out:
+                json.dump({**unrelated, **(existing or {})}, out)
             with open(stub, "w") as out:
-                out.write("#!/bin/sh\ncase \"$*\" in *\" up \"*) exit 37;; esac\nexit 0\n")
+                out.write("#!" + sys.executable + "\n" + r"""
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ['CALLS'], 'a') as out:
+    out.write(json.dumps([os.environ['COMPOSE_PROJECT_NAME'], args]) + '\n')
+with open(os.environ['STATE']) as src:
+    state = json.load(src)
+failure = os.environ.get('FAILURE')
+if args[0] == 'compose':
+    command, *params = args[5:]
+    # Model both reported incompatibilities; neither provider should need these commands.
+    if command == 'down' and os.environ['PROVIDER'] == 'docker-v2.18':
+        sys.exit('down accepts no service arguments')
+    if command == 'rm' and os.environ['PROVIDER'] == 'podman':
+        sys.exit('podman-compose has no rm subcommand')
+    if command == 'up':
+        # Rejected before creating anything, e.g. a selected service missing from the Compose file.
+        if failure == 'up-before-create':
+            sys.exit(37)
+        project = os.environ['COMPOSE_PROJECT_NAME']
+        # Succeeds but keeps the existing containers, so only UP_DONE marks them as this run's.
+        if failure == 'up-keeps-existing':
+            sys.exit(0)
+        for service in params[2:]:
+            # --force-recreate replaces any existing container for the service with a new one.
+            state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
+            state['run-' + service] = [project, service]
+        if failure == 'up':
+            with open(os.environ['STATE'], 'w') as out:
+                json.dump(state, out)
+            sys.exit(37)
+    elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
+        sys.exit(38)
+elif args[0] == 'ps':
+    assert args[1:3] == ['--all', '--quiet'], args
+    assert args[3] == args[5] == '--filter' and len(args) == 7, args
+    project = args[4].removeprefix('label=com.docker.compose.project=')
+    service = args[6].removeprefix('label=com.docker.compose.service=')
+    if failure == 'ps' and service == 'local-collector' and 'run-local-collector' in state:
+        sys.exit('cannot list containers')
+    if failure == 'ps-before-up' and not any(cid.startswith('run-') for cid in state):
+        sys.exit('cannot list containers')
+    print('\n'.join(cid for cid, labels in state.items() if labels == [project, service]))
+elif args[0] == 'rm':
+    assert args[1:3] == ['--force', '--volumes'], args
+    if failure in ('rm', 'gate+rm') and 'run-local-collector' in args[3:]:
+        sys.exit('cannot remove collector')
+    for cid in args[3:]:
+        if cid == 'run-local-collector' and any(key.startswith('run-') and key != cid for key in state):
+            sys.exit('collector has dependent wrapper containers')
+        del state[cid]
+else:
+    sys.exit('unexpected engine command: ' + str(args))
+with open(os.environ['STATE'], 'w') as out:
+    json.dump(state, out)
+""")
             os.chmod(stub, 0o755)
-            done = subprocess.run([shutil.which("bash"), launcher, "--sdk", "swift", "--skip-build"],
-                                  capture_output=True, text=True, timeout=60,
-                                  env=dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}"))
-            self.assertEqual(done.returncode, 37, done.stderr)
-            self.assertFalse(os.path.exists(report), "the earlier PASS report must be gone")
+            args = [shutil.which("bash"), launcher, "--sdk", selection]
+            if skip_build:
+                args.append("--skip-build")
+            args.extend(extra)
+            done = subprocess.run(args, capture_output=True, text=True, timeout=30,
+                                  env=dict(os.environ, PATH=f"{checkout}:{os.environ['PATH']}",
+                                           COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
+                                           CALLS=calls_path, STATE=state_path))
+            calls = []
+            if os.path.exists(calls_path):
+                with open(calls_path) as src:
+                    calls = [json.loads(line) for line in src]
+            with open(state_path) as src:
+                state = json.load(src)
+            done.report_exists = os.path.exists(report)
+        return done, calls, state, unrelated
+
+    def test_the_report_reaches_the_host_through_the_orchestrator_results_mount(self):
+        import re
+        with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
+            compose = src.read()
+        # The orchestrator service block, up to the next top-level service key.
+        start = compose.index("\n  orchestrator:") + 1
+        following = re.search(r"(?m)^  [A-Za-z0-9_-]+:\s*$", compose[start + 1:])
+        orchestrator = compose[start:start + 1 + following.start()] if following else compose[start:]
+        # Writable: a :ro suffix would make the gate unable to write the report.
+        self.assertRegex(orchestrator, r"(?m)^\s*- \./test-results:/results\s*$")
+        with open(os.path.join(ROOT, "run-local-collector-tests.sh"), encoding="utf-8") as src:
+            launcher = src.read()
+        self.assertRegex(launcher, r"--report /results/local-collector\.json")
+        self.assertIn("rm -f test-results/local-collector.json", launcher)
+        self.assertNotIn("/app/test-results", launcher)
+
+    def test_a_failed_launch_never_leaves_an_earlier_pass_report(self):
+        done, _, state, unrelated = self.run_launcher(
+            "podman", failure="up", selection="swift",
+            seeded_report={"run_id": "previous-run", "overall_pass": True})
+        self.assertEqual(done.returncode, 37, done.stderr)
+        self.assertFalse(done.report_exists, "the earlier PASS report must be gone")
+        self.assertEqual(state, unrelated)
+
+    def test_selected_containers_only_are_removed_with_both_providers(self):
+        for provider in ("docker-v2.18", "podman"):
+            for skip_build, project, selection in ((True, "csdk", "swift,rust"),
+                                                   (False, "csdk-local-gate", "swift")):
+                with self.subTest(provider=provider, skip_build=skip_build):
+                    done, calls, state, unrelated = self.run_launcher(
+                        provider, skip_build=skip_build, project=project, selection=selection)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(state, unrelated)
+                    self.assertTrue(all(call_project == project for call_project, _ in calls))
+                    compose_commands = [args[5] for _, args in calls if args[0] == "compose"]
+                    self.assertEqual("build" in compose_commands, not skip_build)
+                    self.assertNotIn("down", compose_commands)
+                    self.assertNotIn("rm", compose_commands)
+                    removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
+                    self.assertCountEqual(removed, ["run-local-collector"] +
+                                          [f"run-{sdk}-sdk" for sdk in selection.split(",")])
+
+    def test_cleanup_runs_on_launch_or_gate_failure_and_preserves_the_exit_status(self):
+        for failure, status in (("up", 37), ("gate", 38), ("gate+rm", 38)):
+            with self.subTest(failure=failure):
+                done, _, state, unrelated = self.run_launcher("podman", failure=failure)
+                self.assertEqual(done.returncode, status, done.stderr)
+                for cid, labels in unrelated.items():
+                    self.assertEqual(state[cid], labels)
+                self.assertNotIn("run-swift-sdk", state)
+                self.assertNotIn("run-rust-sdk", state)
+                if failure == "gate+rm":
+                    self.assertIn("cleanup failed", done.stderr)
+                else:
+                    self.assertEqual(state, unrelated)
+
+    def test_a_startup_failure_that_created_nothing_keeps_existing_selected_containers(self):
+        # e.g. the rust wrapper left running in csdk by verify_sdk.sh rust.
+        existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-collector": ["csdk", "local-collector"]}
+        for provider in ("docker-v2.18", "podman"):
+            with self.subTest(provider=provider):
+                done, calls, state, unrelated = self.run_launcher(
+                    provider, failure="up-before-create", existing=existing)
+                self.assertEqual(done.returncode, 37, done.stderr)
+                self.assertEqual(state, {**unrelated, **existing})
+                self.assertFalse([args for _, args in calls if args[0] == "rm"])
+
+    def test_a_partial_startup_removes_only_what_it_created_or_replaced(self):
+        existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-go": ["csdk", "go-sdk"]}
+        done, calls, state, unrelated = self.run_launcher("podman", failure="up", existing=existing)
+        self.assertEqual(done.returncode, 37, done.stderr)
+        self.assertEqual(state, {**unrelated, "existing-go": ["csdk", "go-sdk"]})
+        removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
+        self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk"])
+
+    def test_a_successful_run_removes_the_selected_containers_it_recreated(self):
+        existing = {"existing-rust": ["csdk", "rust-sdk"]}
+        done, _, state, unrelated = self.run_launcher("docker-v2.18", existing=existing)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(state, unrelated)
+
+    def test_cleanup_filters_use_the_project_name_compose_normalizes(self):
+        for project, effective in (("csdk.review", "csdkreview"), ("CSDK-R62_x", "csdk-r62_x")):
+            with self.subTest(project=project):
+                done, calls, state, unrelated = self.run_launcher("podman", project=project, failure="gate",
+                                                                  effective=effective)
+                self.assertEqual(done.returncode, 38, done.stderr)
+                self.assertTrue(all(call_project == effective for call_project, _ in calls))
+                filters = [args[4] for _, args in calls if args[0] == "ps"]
+                self.assertTrue(filters)
+                self.assertEqual(set(filters), {f"label=com.docker.compose.project={effective}"})
+                self.assertEqual(state, unrelated)
+
+    def test_a_project_name_without_valid_characters_is_rejected_before_any_engine_call(self):
+        for project in ("...", "-_-"):
+            with self.subTest(project=project):
+                done, calls, _, _ = self.run_launcher(
+                    "podman", project=project, seeded_report={"run_id": "previous-run", "overall_pass": True})
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("COMPOSE_PROJECT_NAME", done.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse(done.report_exists, "an earlier PASS must not survive a rejected project name")
+
+    def test_help_and_bad_arguments_keep_the_earlier_report(self):
+        for args in ({"selection": "rust", "extra": ["--help"]}, {"selection": "rust", "extra": ["--bogus"]}):
+            with self.subTest(args=args["extra"]):
+                done, calls, _, _ = self.run_launcher(
+                    "podman", selection=args["selection"], extra=args["extra"],
+                    seeded_report={"run_id": "previous-run", "overall_pass": True})
+                self.assertTrue(done.report_exists, "help and invalid arguments must not touch the report")
+                self.assertEqual(calls, [])
+
+    def test_a_missing_sdk_value_is_an_argument_error_before_the_report_is_touched(self):
+        for project in ("csdk", "-_-"):
+            with self.subTest(project=project):
+                done, calls, _, _ = self.run_launcher(
+                    "podman", selection="--skip-build", skip_build=False, project=project,
+                    seeded_report={"run_id": "previous-run", "overall_pass": True})
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("--sdk requires", done.stderr)
+                self.assertTrue(done.report_exists)
+                self.assertEqual(calls, [])
+
+    def test_a_leading_separator_is_stripped_as_compose_requires(self):
+        done, calls, state, unrelated = self.run_launcher("podman", project="-_csdk.review", failure="gate",
+                                                          effective="csdkreview")
+        self.assertEqual(done.returncode, 38, done.stderr)
+        self.assertTrue(calls)
+        self.assertTrue(all(call_project == "csdkreview" for call_project, _ in calls))
+        self.assertEqual(state, unrelated)
+
+    def test_a_listing_failure_before_startup_aborts_without_starting_or_removing(self):
+        done, calls, state, unrelated = self.run_launcher("podman", failure="ps-before-up")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("Cannot list existing", done.stderr)
+        commands = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
+        self.assertNotIn("up", commands)
+        self.assertNotIn("rm", commands)
+        self.assertEqual(state, unrelated)
+
+    def test_after_a_successful_startup_the_run_removes_selected_containers_it_kept(self):
+        existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-collector": ["csdk", "local-collector"]}
+        done, calls, state, unrelated = self.run_launcher("podman", failure="up-keeps-existing", existing=existing,
+                                                          selection="rust")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(state, unrelated)
+        removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
+        self.assertCountEqual(removed, ["existing-rust", "existing-collector"])
+
+    def test_cleanup_failures_are_visible_and_fail_an_otherwise_successful_run(self):
+        for failure in ("ps", "rm"):
+            with self.subTest(failure=failure):
+                done, _, state, unrelated = self.run_launcher("docker-v2.18", failure=failure)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("cleanup failed", done.stderr)
+                self.assertIn("run-local-collector", state)
+                self.assertNotIn("run-swift-sdk", state)
+                self.assertNotIn("run-rust-sdk", state)
+                for cid, labels in unrelated.items():
+                    self.assertEqual(state[cid], labels)
 
 
 class CollectorResetTest(unittest.TestCase):

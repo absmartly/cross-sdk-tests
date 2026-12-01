@@ -242,15 +242,21 @@ across languages.
   the per-mutant kill counts locally).
   java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2 and dotnet require the capability (dotnet from
   dotnet-sdk 1.4.1, [dotnet-sdk#17](https://github.com/absmartly/dotnet-sdk/pull/17),
-  merged; the lane is pinned to the dotnet-sdk#16 merge commit 31fb143 on `main`), and so do
+  merged; the lane is pinned to the dotnet-sdk v1.6.1 release commit 048ac30 on `main`), and so do
   javascript, react, vue2, vue3 and angular, which build javascript-sdk
   [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged) pinned at its merge commit 95fe105
   and report it from a behavioral self-test (`sharedVariableKeysSelfTest.js`).
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
   winner-only behavior and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
-  it also requires `variableKeysMap`. Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
+  it also requires `variableKeysMap`. Rust (rust-sdk v0.3.0, 85ef025) and C++ (cpp-sdk v1.1.0, ebb286b)
+  require it from behavioral self-tests (`rust-wrapper/src/holdout_self_test.rs`,
+  `cpp-wrapper/shared_variable_keys_self_test.h`). Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
+  On ruby-sdk 1.5.0 ([ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48), head 76ca0d1) ruby passed
+  all of 340-368 and liquid the 22 it can run (its holdouts and switchback exceptions skip the rest). Both
+  keep a reviewed exception, and skip the group, until #48 merges and the lane is pinned to its merge
+  commit, so the required gate never rests on a mutable branch.
   Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper
@@ -400,8 +406,8 @@ This verifies what the SDK emits and transports, not the analysis backend. A
 release requires this gate to pass. The report is written to
 `test-results/local-collector.json`.
 
-PR CI runs this gate automatically for javascript, python, java and java-v1 (the
-`local-collector-gate` job). Every other wrapper is configured for it in
+PR CI runs this gate automatically for javascript, python, java, java-v1, dart-v2 and flutter-v2
+(the `local-collector-gate` job). Every other wrapper is configured for it in
 `docker-compose.local-collector.yml`; run it locally with `--sdk <name>` before
 releasing that SDK, as no separate automated release check covers those lanes yet.
 

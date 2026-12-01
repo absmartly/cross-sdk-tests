@@ -106,9 +106,7 @@ func svkData(experiments []svkExperiment) (jsonmodels.ContextData, error) {
 
 // probePeek is the battery's peek hook; tests replace it to reach the error
 // exits before GetVariableValue.
-var probePeek = func(context *sdk.Context, key string, defaultValue interface{}) (interface{}, error) {
-	return context.PeekVariableValue(key, defaultValue)
-}
+var probePeek = (*sdk.Context).PeekVariableValue
 
 // svkObserved is what one check read from the SDK.
 type svkObserved struct {

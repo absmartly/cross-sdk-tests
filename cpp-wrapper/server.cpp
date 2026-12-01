@@ -17,6 +17,7 @@
 
 #include "holdout_self_test.h"
 #include "payload_store.h"
+#include "shared_variable_keys_self_test.h"
 #include "switchback_self_test.h"
 
 #include <atomic>
@@ -385,6 +386,7 @@ int main() {
                     {"assignmentRules", true}, {"semverOperators", true},
                     {"holdouts", holdout_self_test::holdouts()},
                     {"holdout_arms", holdout_self_test::holdout_arms()},
+                    {"sharedVariableKeys", shared_variable_keys_self_test::shared_variable_keys()},
                     {"switchback", switchback_self_test::switchback()},
                     // The switchback battery checks that a 3.0 attribute keys no cluster.
                     {"integralFloatAttributes", switchback_self_test::switchback()},
@@ -394,6 +396,7 @@ int main() {
                 res.set_content(resp.dump(), "application/json");
             });
 
+#if ABSMARTLY_WRAPPER_HAS_SWITCHBACK
     const auto switchback_endpoint = [](bool permutation) {
         return [permutation](const httplib::Request& req, httplib::Response& res) {
             const auto bad_request = [&res](const std::string& message) {
@@ -437,6 +440,15 @@ int main() {
     };
     svr.Post("/switchback/assign", switchback_endpoint(false));
     svr.Post("/switchback/permutation", switchback_endpoint(true));
+#else
+    const auto unsupported_switchback = [](const httplib::Request&, httplib::Response& res) {
+        res.status = 501;
+        res.set_content(make_error_response("This SDK does not support switchbacks", "NOT_SUPPORTED").dump(),
+                        "application/json");
+    };
+    svr.Post("/switchback/assign", unsupported_switchback);
+    svr.Post("/switchback/permutation", unsupported_switchback);
+#endif
 
     svr.Post("/diagnostic",
              [](const httplib::Request& req, httplib::Response& res) {

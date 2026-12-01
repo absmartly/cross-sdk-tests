@@ -59,6 +59,34 @@ Future<Context> _readyContext(WidgetTester tester) async {
   return context;
 }
 
+class _FailingDataProvider implements ContextDataProvider {
+  @override
+  Completer<ContextData> getContextData() =>
+      Completer<ContextData>()..completeError(Exception('Context load failed'));
+}
+
+// A context whose load failed: the SDK leaves it ready with empty data.
+Future<Context> _failedContext(WidgetTester tester) async {
+  final client = Client.create(ClientConfig.create()
+      .setEndpoint('http://localhost:1')
+      .setAPIKey('test')
+      .setApplication('website')
+      .setEnvironment('test'));
+  final sdk = ABSmartly(ABSmartlyConfig.create()
+      .setClient(client)
+      .setContextPublisher(_NoopPublisher())
+      .setContextDataProvider(_FailingDataProvider()));
+  final config = ContextConfig()
+    ..setUnits({'session_id': 'driver-test'})
+    ..setPublishDelay(-1)
+    ..setRefreshInterval(0);
+  final context = sdk.createContext(config);
+  await tester.runAsync(() => context.waitUntilReady());
+  expect(context.isReady(), isTrue);
+  expect(context.isFailed(), isTrue);
+  return context;
+}
+
 // Close the context so the SDK's publish timer is cancelled before the
 // widget binding checks for pending timers.
 Future<void> _close(WidgetTester tester, Context context) async {
@@ -103,6 +131,24 @@ void main() {
     context.setOverride('exp_full_on', 5);
 
     expect(await renderTreatment(tester, context, 'exp_full_on'), 5);
+    await _close(tester, context);
+  });
+
+  testWidgets('a failed load still renders an override and exposes that variant',
+      (tester) async {
+    final context = await _failedContext(tester);
+    context.setOverride('exp_full_on', 1);
+
+    expect(await renderTreatment(tester, context, 'exp_full_on'), 1);
+    expect(context.getPendingCount(), 1);
+    await _close(tester, context);
+  });
+
+  testWidgets('a failed load without an override renders control',
+      (tester) async {
+    final context = await _failedContext(tester);
+
+    expect(await renderTreatment(tester, context, 'exp_full_on'), 0);
     await _close(tester, context);
   });
 

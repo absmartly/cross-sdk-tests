@@ -188,9 +188,8 @@ final class SwitchbackSelfTest {
         return true;
     }
 
-    // The R33 wire model: an ordered switchbackClusters map and switchbackClusterValues, and none of
-    // the abandoned Phase 1E bucket fields. A core-api that still has switchbackClusterCount serves
-    // the bucket design, which the Collector no longer emits.
+    // The R33 wire model: an ordered switchbackClusters map and switchbackClusterValues, with no
+    // switchbackClusterCount (the bucket design's field).
     static boolean hasR33WireModel(Class<?> experimentClass) {
         return HoldoutProbeSupport.findField(experimentClass, "randomizationType") != null
             && HoldoutProbeSupport.findField(experimentClass, "switchbackClusters") != null

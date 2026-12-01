@@ -163,8 +163,8 @@
         "integralFloatAttributes"
       ],
       "unsupported": {
+        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: the lane follows the open ruby-sdk#48 branch feat/switchbacks-1.5, whose head 76ca0d1 passes 340-368; required once #48 merges and the lane is pinned to its merge commit",
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "ruby-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in ruby-sdk",
         "contextFetchBrotli": "observed: Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder; the SDK's Faraday stack adds none"
       },
       "e2e": {
@@ -202,11 +202,11 @@
         "contextFetchCompression"
       ],
       "unsupported": {
+        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: liquid builds the ruby-sdk checkout, which follows the open ruby-sdk#48 branch feat/switchbacks-1.5; at head 76ca0d1 liquid passed the 22 of 340-368 its holdouts/switchback exceptions do not skip; required once #48 merges and the lane is pinned to its merge commit",
         "holdouts": "the liquid wrapper has no holdout self-test yet, so it does not advertise holdouts (the ruby lane covers ruby-sdk's holdout resolution)",
         "switchback": "switchback serving not implemented in liquid (ruby-sdk)",
         "holdout_arms": "depends on holdouts, which the liquid wrapper does not advertise",
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "wraps ruby-sdk, which exposes every visited candidate and falls through past a winner whose variant lacks the key; follow-up in ruby-sdk",
         "integralFloatAttributes": "depends on switchback, which the liquid lane does not serve yet",
         "contextFetchBrotli": "observed: wraps ruby-sdk; Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder"
       },
@@ -328,14 +328,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "switchback",
-        "integralFloatAttributes"
+        "integralFloatAttributes",
+        "holdouts",
+        "holdout_arms",
+        "sharedVariableKeys"
       ],
       "unsupported": {
-        "holdouts": "the rust wrapper does not advertise holdouts yet (rust-sdk holdouts are in rust-sdk#11 and on the pinned branch; the wrapper self-test lands with the holdouts companion PR)",
-        "holdout_arms": "depends on holdouts, which the rust wrapper does not advertise yet",
         "clientNoEnvironment": "rust-sdk returns a ConfigError when environment is missing and exposes no no-environment client, so the wrapper cannot build the case black-box; rust-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "rust-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "rust-sdk visits candidates in payload order, exposes every candidate it visits and falls through past a winner whose variant lacks the key (340-341, 343, 347-351, 356, 361-362); follow-up in rust-sdk",
         "contextFetchCompression": "observed: rust-sdk builds reqwest 0.12 without the gzip feature, so no Accept-Encoding is sent and gzip is not decoded; fix pending",
         "contextFetchBrotli": "observed: rust-sdk builds reqwest 0.12 with only the `json` feature: no Accept-Encoding, no br decoder (needs the reqwest `brotli` feature)"
       },
@@ -758,16 +758,16 @@
         "semverNumericOperands",
         "holdouts",
         "holdout_arms",
-        "switchback",
-        "integralFloatAttributes"
+        "sharedVariableKeys"
       ],
       "unsupported": {
         "diagnosticsUtf8": "cpp-sdk has no utf8Bytes helper (include/absmartly/hashing.h exposes only hash_unit and base64url_no_padding)",
         "clientNoEnvironment": "cpp-sdk's Client throws 'Missing environment configuration' and exposes no no-environment client, so the wrapper cannot build the case black-box; cpp-sdk's own tests cover it internally",
         "clientAcceptsBlankApplication": "cpp-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "sharedVariableKeys": "cpp-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in cpp-sdk",
         "contextFetchCompression": "observed: cpp-sdk DefaultHTTPClient (libcurl) sets no CURLOPT_ACCEPT_ENCODING, so none is sent and gzip is not decoded; fix pending",
-        "contextFetchBrotli": "observed: cpp-sdk libcurl handle sets no CURLOPT_ACCEPT_ENCODING, so none is sent and nothing decoded; `\"\"` would enable every coding the system libcurl has"
+        "contextFetchBrotli": "observed: cpp-sdk libcurl handle sets no CURLOPT_ACCEPT_ENCODING, so none is sent and nothing decoded; `\"\"` would enable every coding the system libcurl has",
+        "switchback": "cpp-sdk 1.1.0 (the pinned release) has no switchback support (no absmartly/switchback.h); switchbacks are cpp-sdk#6, due in 1.2.0, and become required when the lane is pinned to it",
+        "integralFloatAttributes": "measured by the switchback battery, which needs switchback support; cpp-sdk 1.1.0 has none (cpp-sdk#6, 1.2.0)"
       },
       "e2e": {
         "required": [

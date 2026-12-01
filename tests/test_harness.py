@@ -26,6 +26,13 @@ from test_runner import MISSING, TestOrchestrator, values_match, result_matches 
 SCENARIOS_PATH = os.path.join(REPO_ROOT, "test_scenarios_complete.json")
 
 
+def sdk_pins(name):
+    """An associative array as sdk-branches.sh defines it (sourced by bash)."""
+    script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
+    out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+    return dict(line.split("=", 1) for line in out.splitlines() if line)
+
+
 def make_policy(sdks=None):
     return {
         "capabilities": {"diagnostics": "d", "holdouts": "h"},
@@ -596,7 +603,7 @@ class CapabilityPolicyTests(unittest.TestCase):
             with self.subTest(sdk=sdk):
                 self.assertLessEqual({"holdouts", "holdout_arms"}, set(policy["sdks"][sdk]["required"]))
         # php: php-wrapper/HoldoutSelfTest.php gates both flags on the built php-sdk's behaviour.
-        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "swift-v1", "vue2", "vue3"])
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "rust", "swift-v1", "vue2", "vue3"])
         ready_error_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
@@ -644,15 +651,17 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_switchback_required_only_where_evidenced(self):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
-        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
+        # cpp is pinned to cpp-sdk 1.1.0, which has no switchbacks (cpp-sdk#6 lands in 1.2.0).
+        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
-        # and go only at the go-sdk v1.4.0 merge commit, from the wrapper's behavioural self-test.
+        # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.1.0, each from the wrapper's
+        # behavioural self-test. Ruby and liquid wait for an immutable ruby-sdk pin (ruby-sdk#48 merged).
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
-        self.assertEqual(holders, ["angular", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript", "kotlin",
-                                   "php", "python", "react", "vue2", "vue3"])
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
+                                   "kotlin", "php", "python", "react", "rust", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1603,26 +1612,20 @@ class ConsistencyTests(unittest.TestCase):
         self.assertEqual(setup.count('https://github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git'), 1)
         self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 2)
         matrix = json.loads(re.search(r"matrix='(.*?)'", workflow, re.DOTALL).group(1))
-        pins = self.sdk_pins("SDK_BRANCHES")
+        pins = sdk_pins("SDK_BRANCHES")
         for lane in matrix["include"]:
             for repo in lane["repos"].split():
                 with self.subTest(repo=repo):
                     self.assertIn(repo, pins)
-        self.assertEqual(self.sdk_pins("SDK_REPO_SOURCES"),
+        self.assertEqual(sdk_pins("SDK_REPO_SOURCES"),
                          {"java-sdk-v1": "java-sdk", "swift-sdk-v1": "swift-sdk", "flutter-sdk-v2": "flutter-sdk"})
 
-    @staticmethod
-    def sdk_pins(name):
-        """An associative array as sdk-branches.sh defines it (sourced by bash)."""
-        script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
-        out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
-        return dict(line.split("=", 1) for line in out.splitlines() if line)
 
     def test_swift_v1_lane_is_pinned_to_an_immutable_1x_ref(self):
         """swift-sdk main is 2.x, so the 1.x lane must never track main:
         it is pinned to a full commit SHA (SDK_REVISIONS), a v1.* tag, or a release/1.* branch."""
-        revision = self.sdk_pins("SDK_REVISIONS").get("swift-sdk-v1")
-        branch = self.sdk_pins("SDK_BRANCHES").get("swift-sdk-v1")
+        revision = sdk_pins("SDK_REVISIONS").get("swift-sdk-v1")
+        branch = sdk_pins("SDK_BRANCHES").get("swift-sdk-v1")
         self.assertIsNotNone(branch, "swift-sdk-v1 has no pin, so CI would fall back to main")
         if revision is not None:
             self.assertRegex(revision, r"^[0-9a-f]{40}$")
@@ -1893,7 +1896,8 @@ class StaticRepoChecks(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         requiring = {sdk for sdk, e in policy["sdks"].items() if "integralFloatAttributes" in e["required"]}
         paths = {path.split("-wrapper/")[0] for path in self.INTEGRAL_FLOAT_SOURCES}
-        self.assertEqual(requiring - {"java-v1"}, paths)
+        # cpp keeps the wiring but excepts the capability: cpp-sdk 1.1.0 has no switchbacks to measure it.
+        self.assertEqual(requiring - {"java-v1"}, paths - {"cpp"})
         for table in (self.INTEGRAL_FLOAT_SOURCES, self.INTEGRAL_FLOAT_PROBES, self.INTEGRAL_FLOAT_WIRING):
             for path, needle in table.items():
                 with self.subTest(path=path):
@@ -1943,8 +1947,8 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
-        "cpp-sdk": ("feat/switchbacks", "52125e0c02b817f92818038fd052497c30866f1a"),
-        "dotnet-sdk": ("main", "31fb143461498521d7f583f0689db90443c41066"),
+        "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
+        "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
         "elixir-sdk": ("feat/switchbacks", None),
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
@@ -1952,9 +1956,9 @@ class StaticRepoChecks(unittest.TestCase):
         "java-sdk-v1": ("v1.9.0", None),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
-        "python3-sdk": ("feat/switchbacks", "586312b78a5b7eab8cd515c210f5b3c3b0931b54"),
-        "ruby-sdk": ("feat/switchbacks", None),
-        "rust-sdk": ("feat/switchbacks", None),
+        "python3-sdk": ("feat/switchbacks", "135b0ac67aaaecba059a06477257a876e6994c7c"),
+        "ruby-sdk": ("feat/switchbacks-1.5", None),
+        "rust-sdk": ("main", "85ef02527c26099e073a32ef82035d3c71f8438d"),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
     }
@@ -2000,12 +2004,7 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertIn("COPY flutter-sdk-v2/", src.read())
 
     def test_round_pins_match_the_expected_table(self):
-        def pins(name):
-            script = f'source sdk-branches.sh; for k in "${{!{name}[@]}}"; do printf "%s=%s\\n" "$k" "${{{name}[$k]}}"; done'
-            out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True,
-                                 check=True).stdout
-            return dict(line.split("=", 1) for line in out.splitlines() if line)
-        branches, revisions = pins("SDK_BRANCHES"), pins("SDK_REVISIONS")
+        branches, revisions = sdk_pins("SDK_BRANCHES"), sdk_pins("SDK_REVISIONS")
         for repo, (branch, revision) in self.EXPECTED_PINS.items():
             with self.subTest(repo=repo):
                 self.assertEqual(branches.get(repo), branch)
@@ -2068,6 +2067,18 @@ class StaticRepoChecks(unittest.TestCase):
             for cap in measured:
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
+
+    def test_ruby_family_withholds_shared_variable_keys_until_its_pin(self):
+        # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
+        # real /capabilities handler, so a key added under any spelling fails the ruby or liquid lane.
+        policy = test_runner.load_capability_policy()
+        for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
+            with self.subTest(sdk=sdk):
+                self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["unsupported"])
+                with open(os.path.join(REPO_ROOT, dockerfile), encoding="utf-8") as src:
+                    self.assertIn("ruby capabilities_test.rb server.rb", src.read())
+        with open(os.path.join(REPO_ROOT, "ruby-wrapper", "capabilities_test.rb"), encoding="utf-8") as src:
+            self.assertIn("WITHHELD = %w[sharedVariableKeys]", src.read())
 
     def test_finalize_scenarios_require_single_finalize_event(self):
         """Every scenario that seals a context asserts exactly one `finalize` event, so it is gated on

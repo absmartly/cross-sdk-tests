@@ -11,8 +11,17 @@
 #include <absmartly/context_event_logger.h>
 #include <absmartly/hashing.h>
 #include <absmartly/models.h>
-#include <absmartly/switchback.h>
 #include <nlohmann/json.hpp>
+
+// cpp-sdk 1.1.0 (holdouts) has no switchback support; its lane builds without the battery and
+// reports the capability false. ABSMARTLY_WRAPPER_HAS_SWITCHBACK tells server.cpp whether the
+// /switchback endpoints can call the SDK rather than return unsupported.
+#if __has_include(<absmartly/switchback.h>)
+#include <absmartly/switchback.h>
+#define ABSMARTLY_WRAPPER_HAS_SWITCHBACK 1
+#else
+#define ABSMARTLY_WRAPPER_HAS_SWITCHBACK 0
+#endif
 
 #include "payload_store.h"
 
@@ -28,6 +37,8 @@ namespace switchback_self_test {
 
 using json = nlohmann::json;
 using ordered_json = nlohmann::ordered_json;
+
+#if ABSMARTLY_WRAPPER_HAS_SWITCHBACK
 
 inline const char* PREFIX = "[switchback probe]";
 
@@ -388,4 +399,9 @@ inline bool switchback() {
     return result;
 }
 
+#else
+
+inline bool switchback() { return false; }
+
+#endif
 }
