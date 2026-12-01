@@ -12,7 +12,9 @@ package main
 //   - two assigned candidates, the lower id listed second in the payload: the
 //     candidates are visited in id order, so the lower id still wins;
 //   - the winner's variant lacks the key: the default is returned (no
-//     fall-through to the later candidate) and only the winner is exposed.
+//     fall-through to the later candidate) and only the winner is exposed;
+//   - no candidate is assigned (both strict-mismatched): the default is
+//     returned and nothing is exposed (scenario 340).
 //
 // PeekVariableValue must expose nothing in any of them. The result is cached;
 // a panic makes the capability false.
@@ -40,6 +42,8 @@ type svkExperiment struct {
 	audience string
 }
 
+// wantId is the single exposed winner; 0 means no candidate wins, so nothing
+// is exposed or pending.
 type svkCase struct {
 	label       string
 	experiments []svkExperiment
@@ -63,6 +67,10 @@ var svkBattery = []svkCase{
 		{195, "svk_lacks_key", []map[string]interface{}{{svkKey: "lacks-control"}, {"other.key": "x"}}, ""},
 		{196, "svk_after", []map[string]interface{}{{svkKey: "after-control"}, {svkKey: "after-treatment"}}, ""},
 	}, nil, svkDefault, 195},
+	{"no candidate wins", []svkExperiment{
+		{197, "svk_strict_low", []map[string]interface{}{{svkKey: "low-control"}, {svkKey: "low-treatment"}}, svkUSAudience},
+		{198, "svk_strict_high", []map[string]interface{}{{svkKey: "high-control"}, {svkKey: "high-treatment"}}, svkUSAudience},
+	}, map[string]interface{}{"Country": "IE"}, svkDefault, 0},
 }
 
 // svkData builds the payload as JSON, in the collector's shape; split [0, 1]
@@ -96,6 +104,38 @@ func svkData(experiments []svkExperiment) (jsonmodels.ContextData, error) {
 	return sdk.DefaultContextDataDeserializer{}.Deserialize(raw)
 }
 
+// probePeek is the battery's peek hook; tests replace it to reach the error
+// exits before GetVariableValue.
+var probePeek = func(context *sdk.Context, key string, defaultValue interface{}) (interface{}, error) {
+	return context.PeekVariableValue(key, defaultValue)
+}
+
+// svkObserved is what one check read from the SDK.
+type svkObserved struct {
+	peeked        interface{}
+	peekExposures int
+	value         interface{}
+	pending       int
+	exposures     []probeExposure
+}
+
+// svkVerdict compares one observation with the case: both reads return the
+// expected value, the peek exposes nothing, and exactly the winner (variant 1)
+// is exposed and pending, or nothing when no candidate wins.
+func svkVerdict(c svkCase, got svkObserved) error {
+	var wantExposures = 1
+	if c.wantId == 0 {
+		wantExposures = 0
+	}
+	if got.peeked != c.wantValue || got.peekExposures != 0 || got.value != c.wantValue ||
+		got.pending != wantExposures || len(got.exposures) != wantExposures ||
+		(wantExposures == 1 && (got.exposures[0].Id != c.wantId || got.exposures[0].Variant != 1)) {
+		return fmt.Errorf("want %v from %d with %d exposure(s), got peek %v (%d exposures), value %v, exposures %v, pending %d",
+			c.wantValue, c.wantId, wantExposures, got.peeked, got.peekExposures, got.value, got.exposures, got.pending)
+	}
+	return nil
+}
+
 func svkCheck(prefix string, c svkCase) error {
 	var data, err = svkData(c.experiments)
 	if err != nil {
@@ -108,20 +148,20 @@ func svkCheck(prefix string, c svkCase) error {
 			return fmt.Errorf("%s FAILED (%s): %v", prefix, c.label, err)
 		}
 	}
-	peeked, err := context.PeekVariableValue(svkKey, svkDefault)
+	var got svkObserved
+	got.peeked, err = probePeek(context, svkKey, svkDefault)
 	if err != nil {
 		return fmt.Errorf("%s FAILED (%s): peek: %v", prefix, c.label, err)
 	}
-	var peekExposures = logger.len()
-	value, err := context.GetVariableValue(svkKey, svkDefault)
+	got.peekExposures = logger.len()
+	got.value, err = context.GetVariableValue(svkKey, svkDefault)
 	if err != nil {
 		return fmt.Errorf("%s FAILED (%s): %v", prefix, c.label, err)
 	}
-	var exposures = logger.since(0)
-	if peeked != c.wantValue || peekExposures != 0 || value != c.wantValue || context.GetPendingCount() != 1 ||
-		len(exposures) != 1 || exposures[0].Id != c.wantId || exposures[0].Variant != 1 {
-		return fmt.Errorf("%s FAILED (%s): want %v from %d with one exposure, got peek %v (%d exposures), value %v, exposures %v, pending %d",
-			prefix, c.label, c.wantValue, c.wantId, peeked, peekExposures, value, exposures, context.GetPendingCount())
+	got.exposures = logger.since(0)
+	got.pending = int(context.GetPendingCount())
+	if err := svkVerdict(c, got); err != nil {
+		return fmt.Errorf("%s FAILED (%s): %v", prefix, c.label, err)
 	}
 	return nil
 }

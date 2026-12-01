@@ -1537,9 +1537,10 @@ exposure, for the winner, and none from `peekVariableValue`. The PHP wrapper als
 requires it and derives it from `php-wrapper/SharedVariableKeysSelfTest.php`, which
 checks these cases and a no-winner case, including pending counts. Scenario 343
 still requires `variableKeysMap`, which PHP does not support.
-The go wrapper derives it from the same cases
+The go wrapper derives it from the same cases plus a no-winner case
 (`go-wrapper/shared_variable_keys_selftest.go`), checking each value, the single
-exposure for the winner, the pending count and a silent `PeekVariableValue`.
+exposure for the winner (none when nothing wins), the pending count and a silent
+`PeekVariableValue`.
 
 ### Capability: `singleFinalizeEvent`
 

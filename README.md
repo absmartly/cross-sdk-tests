@@ -250,7 +250,7 @@ across languages.
   winner-only behavior and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
   it also requires `variableKeysMap`. Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
-  measured by `go-wrapper/shared_variable_keys_selftest.go` (the same cases as scenarios 341, 350 and 351).
+  measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
   Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper
