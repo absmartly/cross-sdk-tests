@@ -1246,7 +1246,7 @@ class EmptySelectionTest(unittest.TestCase):
 
 class LauncherCleanupTest(unittest.TestCase):
     def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust",
-                     existing=None, seeded_report=None):
+                     existing=None, seeded_report=None, extra=()):
         # The launcher runs from a temporary checkout copy, so the real release report is never touched.
         import shutil
         import subprocess
@@ -1331,6 +1331,7 @@ with open(os.environ['STATE'], 'w') as out:
             args = [shutil.which("bash"), launcher, "--sdk", selection]
             if skip_build:
                 args.append("--skip-build")
+            args.extend(extra)
             done = subprocess.run(args, capture_output=True, text=True, timeout=30,
                                   env=dict(os.environ, PATH=f"{checkout}:{os.environ['PATH']}",
                                            COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
@@ -1395,11 +1396,12 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertEqual(state, {**unrelated, **existing})
                 self.assertFalse([args for _, args in calls if args[0] == "rm"])
 
-    def test_containers_created_or_replaced_by_a_failed_startup_are_removed(self):
-        existing = {"existing-rust": ["csdk", "rust-sdk"]}
+    def test_a_partial_startup_removes_only_what_it_created_or_replaced(self):
+        # rust is replaced by up --force-recreate; an unselected service's container is never touched.
+        existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-go": ["csdk", "go-sdk"]}
         done, calls, state, unrelated = self.run_launcher("podman", failure="up", existing=existing)
         self.assertEqual(done.returncode, 37, done.stderr)
-        self.assertEqual(state, unrelated)
+        self.assertEqual(state, {**unrelated, "existing-go": ["csdk", "go-sdk"]})
         removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
         self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk"])
 
@@ -1423,9 +1425,20 @@ with open(os.environ['STATE'], 'w') as out:
     def test_a_project_name_without_valid_characters_is_rejected_before_any_engine_call(self):
         for project in ("...", "-_-"):
             with self.subTest(project=project):
-                done, calls, _, _ = self.run_launcher("podman", project=project)
+                done, calls, _, _ = self.run_launcher(
+                    "podman", project=project, seeded_report={"run_id": "previous-run", "overall_pass": True})
                 self.assertEqual(done.returncode, 1, done.stderr)
                 self.assertIn("COMPOSE_PROJECT_NAME", done.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse(done.report_exists, "an earlier PASS must not survive a rejected project name")
+
+    def test_help_and_bad_arguments_keep_the_earlier_report(self):
+        for args in ({"selection": "rust", "extra": ["--help"]}, {"selection": "rust", "extra": ["--bogus"]}):
+            with self.subTest(args=args["extra"]):
+                done, calls, _, _ = self.run_launcher(
+                    "podman", selection=args["selection"], extra=args["extra"],
+                    seeded_report={"run_id": "previous-run", "overall_pass": True})
+                self.assertTrue(done.report_exists, "help and invalid arguments must not touch the report")
                 self.assertEqual(calls, [])
 
     def test_a_leading_separator_is_stripped_as_compose_requires(self):
@@ -1445,7 +1458,6 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertEqual(state, unrelated)
 
     def test_after_a_successful_startup_the_run_removes_selected_containers_it_kept(self):
-        # Even if up keeps an existing container rather than recreating it, the run owns it afterwards.
         existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-collector": ["csdk", "local-collector"]}
         done, calls, state, unrelated = self.run_launcher("podman", failure="up-keeps-existing", existing=existing,
                                                           selection="rust")

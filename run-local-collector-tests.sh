@@ -4,12 +4,6 @@
 # Usage: ./run-local-collector-tests.sh --sdk swift[,javascript,...] [--skip-build]
 set -euo pipefail
 cd "$(dirname "$0")"
-# Compose project names allow only [a-z0-9_-] and must start with a letter or digit; Podman Compose
-# strips the other characters (csdk.review -> csdkreview). Export the normalized name so both providers
-# use it verbatim and the cleanup filters match.
-COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
-[ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
-export COMPOSE_PROJECT_NAME
 SDKS=""; SKIP_BUILD=false
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -26,6 +20,12 @@ SERVICES=""; for s in ${SDKS//,/ }; do SERVICES="$SERVICES $s-sdk"; done
 # A report from an earlier run must never stand in for this one if a later step fails.
 mkdir -p test-results
 rm -f test-results/local-collector.json
+# Compose project names allow only [a-z0-9_-] and must start with a letter or digit; Podman Compose
+# strips the other characters (csdk.review -> csdkreview). Export the normalized name so both providers
+# use it verbatim and the cleanup filters match.
+COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
+[ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
+export COMPOSE_PROJECT_NAME
 [ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
 # Keep the shared csdk images and unrelated services. Both Compose providers label containers
 # this way; engine-level removal avoids version-specific scoped down / rm support.
