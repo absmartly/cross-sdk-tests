@@ -20,10 +20,7 @@ RUN mkdir -p /app/build-tests && cd /app/build-tests && \
 WORKDIR /app/build-tests
 CMD ["sh", "-c", "./tests/absmartly_tests --reporter JUnit 2>&1"]
 
-# CTest runs the probe and live HTTP regressions. The runtime depends on this stage,
-# so either regression suite failing prevents the image from building.
 FROM build AS wrapper-tests
-COPY cross-sdk-tests/test_scenarios_complete.json /app/cross-sdk-tests/test_scenarios_complete.json
 RUN cd /app/build && ctest --output-on-failure
 
 FROM ubuntu:22.04

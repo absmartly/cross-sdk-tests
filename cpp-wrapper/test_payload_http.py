@@ -1,6 +1,8 @@
-"""HTTP regressions for the running C++ wrapper (also run by the C++ CI lane).
+"""HTTP regressions for the running C++ wrapper.
 
+The C++ CI lane runs the payload tests against the final container:
 CPP_WRAPPER_URL=http://127.0.0.1:3000 python3 cpp-wrapper/test_payload_http.py -v
+The image build runs only the switchback fallback tests (--fallback-only) when the SDK lacks switchback.
 """
 
 import argparse
@@ -108,7 +110,7 @@ class UnsupportedSwitchbackHTTPTests(WrapperHTTPTests):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--server-binary")
-    parser.add_argument("--no-switchback", action="store_true")
+    parser.add_argument("--fallback-only", action="store_true")
     args, unittest_args = parser.parse_known_args()
     server = None
     try:
@@ -120,9 +122,8 @@ if __name__ == "__main__":
             server = subprocess.Popen([args.server_binary], env=dict(os.environ, PORT=str(port)))
         suite = unittest.TestSuite()
         loader = unittest.defaultTestLoader
-        suite.addTests(loader.loadTestsFromTestCase(PayloadHTTPTests))
-        if args.no_switchback:
-            suite.addTests(loader.loadTestsFromTestCase(UnsupportedSwitchbackHTTPTests))
+        suite.addTests(loader.loadTestsFromTestCase(
+            UnsupportedSwitchbackHTTPTests if args.fallback_only else PayloadHTTPTests))
         unittest.main(argv=[__file__, *unittest_args], defaultTest="suite")
     finally:
         if server is not None:

@@ -427,7 +427,6 @@ fn switchback_response(result: Result<Value, String>) -> axum::response::Respons
     }
 }
 
-/// POST /switchback/assign: the SDK's assigner over the unchanged cluster unit.
 async fn switchback_assign_handler(body: Result<Json<Value>, JsonRejection>) -> axum::response::Response {
     let req = match body {
         Ok(Json(req)) => req,
@@ -440,7 +439,6 @@ async fn switchback_assign_handler(body: Result<Json<Value>, JsonRejection>) -> 
     }))
 }
 
-/// POST /switchback/permutation: the SDK's cycle permutation.
 async fn switchback_permutation_handler(body: Result<Json<Value>, JsonRejection>) -> axum::response::Response {
     let req = match body {
         Ok(Json(req)) => req,

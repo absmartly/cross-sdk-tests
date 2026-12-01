@@ -4,7 +4,11 @@
 # Usage: ./run-local-collector-tests.sh --sdk swift[,javascript,...] [--skip-build]
 set -euo pipefail
 cd "$(dirname "$0")"
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-csdk}"
+# Compose project names allow only [a-z0-9_-]; Podman Compose strips the rest (csdk.review -> csdkreview).
+# Export the normalized name so Compose uses it verbatim and the cleanup filters match.
+COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')
+[ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
+export COMPOSE_PROJECT_NAME
 SDKS=""; SKIP_BUILD=false
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -24,15 +28,29 @@ rm -f test-results/local-collector.json
 [ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
 # Keep the shared csdk images and unrelated services. Both Compose providers label containers
 # this way; engine-level removal avoids version-specific scoped down / rm support.
+run_ids() {
+  docker ps --all --quiet \
+    --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter "label=com.docker.compose.service=$1"
+}
+# Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
+# up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
+PREEXISTING=" "; UP_DONE=false
+for service in $SERVICES local-collector; do
+  ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
+  for id in $ids; do PREEXISTING="$PREEXISTING$id "; done
+done
 cleanup() {
-  local status=$? cleanup_status=0 service ids
+  local status=$? cleanup_status=0 service ids id remove
   # Wrappers depend on the collector; Podman requires dependents to be removed first.
   for service in $SERVICES local-collector; do
-    if ids=$(docker ps --all --quiet \
-      --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
-      --filter "label=com.docker.compose.service=$service"); then
-      if [ -n "$ids" ]; then
-        docker rm --force --volumes $ids || cleanup_status=1
+    if ids=$(run_ids "$service"); then
+      remove=""
+      for id in $ids; do
+        if [ "$UP_DONE" = true ] || [[ "$PREEXISTING" != *" $id "* ]]; then remove="$remove $id"; fi
+      done
+      if [ -n "$remove" ]; then
+        docker rm --force --volumes $remove || cleanup_status=1
       fi
     else
       cleanup_status=1
@@ -46,6 +64,7 @@ cleanup() {
 }
 trap cleanup EXIT
 "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
+UP_DONE=true
 for service in $SERVICES; do
   ready=false
   for _ in {1..60}; do

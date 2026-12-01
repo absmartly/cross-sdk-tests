@@ -22,8 +22,7 @@
 # lane's clone fails:
 #   cpp-sdk        main @ ebb286b    cpp-sdk 1.1.0 (holdouts, #5 with 1.0.1), tag v1.1.0, the SDK_REVISIONS commit.
 #                                    Switchbacks (cpp-sdk#6) come in 1.2.0; until then the lane is holdouts-only.
-#   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1, tag v1.6.1, the SDK_REVISIONS commit: #16 (switchbacks, with
-#                                    holdouts #15 and 1.4.1 #17) merged as 31fb143, then 1.6.0 (#21) and 1.6.1.
+#   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 MERGED), tag v1.6.1, the SDK_REVISIONS commit.
 #   elixir-sdk     feat/switchbacks  elixir-sdk#6 (stacked on #5 holdouts)
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks, on #15 holdouts) MERGED; the SDK_REVISIONS commit is
@@ -31,14 +30,13 @@
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 MERGED; the SDK_REVISIONS commit is its merge commit. It
 #                                    carries the java-sdk shared-variable-key rule, so the JS-family lanes
 #                                    require `sharedVariableKeys` (340-368).
-#   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
-#                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
+#   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) MERGED; the SDK_REVISIONS commit is its merge commit,
+#                                    tag v1.3.0.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0)
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
-#   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
-#                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
-#                                    Sources/ and Package.swift match a52ddaf. The `swift` lane runs the 2.x wrapper.
+#   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 MERGED), tag v2.2.0, the SDK_REVISIONS commit.
+#                                    The `swift` lane runs the 2.x wrapper.
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0: #15 (switchbacks, on 1.5.0's holdouts) MERGED into
 #                                    release/1.x as ce06f74, the SDK_REVISIONS commit and tag v1.6.0. The
 #                                    `swift-v1` lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires

@@ -24,13 +24,12 @@ if(BUILD_TESTING)
   target_link_libraries(test-probes PRIVATE absmartly-sdk)
   add_test(NAME probe-regressions COMMAND test-probes)
 
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  set(http_test_args)
+  # The final-container CI step covers the payload routes; the build gates only the fallback.
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../cpp-sdk/include/absmartly/switchback.h")
-    list(APPEND http_test_args --no-switchback)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME switchback-fallback-http
+      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_payload_http.py
+        --server-binary $<TARGET_FILE:cpp-wrapper> --fallback-only -v)
+    set_tests_properties(switchback-fallback-http PROPERTIES TIMEOUT 90)
   endif()
-  add_test(NAME http-regressions
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_payload_http.py
-      --server-binary $<TARGET_FILE:cpp-wrapper> ${http_test_args} -v)
-  set_tests_properties(http-regressions PROPERTIES TIMEOUT 90)
 endif()
