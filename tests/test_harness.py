@@ -2070,6 +2070,17 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
 
+    def test_ruby_family_does_not_advertise_shared_variable_keys_before_its_pin(self):
+        """ruby and liquid keep sharedVariableKeys a reviewed exception until ruby-sdk#48 merges and the
+        lane is pinned to its merge commit, so neither wrapper may advertise it: the required gate must
+        never rest on the mutable feat/switchbacks-1.5 branch."""
+        policy = test_runner.load_capability_policy()
+        for sdk in ("ruby", "liquid"):
+            with self.subTest(sdk=sdk):
+                self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["unsupported"])
+                with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
+                    self.assertNotRegex(src.read(), r"\bsharedVariableKeys\b")
+
     def test_finalize_scenarios_require_single_finalize_event(self):
         """Every scenario that seals a context asserts exactly one `finalize` event, so it is gated on
         singleFinalizeEvent: an SDK that logs a second lifecycle event is a reviewed exception, never
