@@ -1349,8 +1349,12 @@ with open(os.environ['STATE'], 'w') as out:
         import re
         with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
             compose = src.read()
-        orchestrator = compose[compose.index("\n  orchestrator:"):]
-        self.assertIn("- ./test-results:/results", orchestrator)
+        # The orchestrator service block, up to the next top-level service key.
+        start = compose.index("\n  orchestrator:") + 1
+        following = re.search(r"(?m)^  [A-Za-z0-9_-]+:\s*$", compose[start + 1:])
+        orchestrator = compose[start:start + 1 + following.start()] if following else compose[start:]
+        # Writable: a :ro suffix would make the gate unable to write the report.
+        self.assertRegex(orchestrator, r"(?m)^\s*- \./test-results:/results\s*$")
         with open(os.path.join(ROOT, "run-local-collector-tests.sh"), encoding="utf-8") as src:
             launcher = src.read()
         self.assertRegex(launcher, r"--report /results/local-collector\.json")
