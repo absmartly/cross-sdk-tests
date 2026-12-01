@@ -1442,7 +1442,6 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertEqual(calls, [])
 
     def test_a_missing_sdk_value_is_an_argument_error_before_the_report_is_touched(self):
-        # --sdk --skip-build must not take --skip-build as the selection, even with a bad project name.
         for project in ("csdk", "-_-"):
             with self.subTest(project=project):
                 done, calls, _, _ = self.run_launcher(

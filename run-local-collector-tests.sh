@@ -8,7 +8,6 @@ SDKS=""; SKIP_BUILD=false
 while [[ $# -gt 0 ]]; do
   case $1 in
     --sdk)
-      # A missing or option-shaped value is an argument error, caught before the report is touched.
       [[ $# -ge 2 && "$2" != -* ]] || { echo "--sdk requires a comma-separated SDK list" >&2; exit 1; }
       SDKS="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=true; shift ;;
