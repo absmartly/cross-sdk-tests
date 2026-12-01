@@ -36,7 +36,8 @@
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0; replaces the
 #                                    closed #47, which was stacked on the abandoned 2.0.0 line)
-#   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
+#   rust-sdk       main @ cea8d35    rust-sdk#12 (switchbacks, on #11 holdouts) MERGED; the SDK_REVISIONS commit is
+#                                    its merge commit, whose tree is the PR head c8fed06.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
 #                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
 #                                    Sources/ and Package.swift match a52ddaf. The `swift` lane runs the 2.x wrapper.
@@ -57,6 +58,7 @@ declare -A SDK_REVISIONS=(
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
+  ["rust-sdk"]="cea8d357f41da52937f4d6677e4b4926ccce9380"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -90,7 +92,7 @@ declare -A SDK_BRANCHES=(
   ["python3-sdk"]="feat/switchbacks"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="feat/switchbacks-1.5"
-  ["rust-sdk"]="feat/switchbacks"
+  ["rust-sdk"]="main"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
   ["swift-sdk-v1"]="release/1.x"
