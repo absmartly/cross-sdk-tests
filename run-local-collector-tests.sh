@@ -4,9 +4,10 @@
 # Usage: ./run-local-collector-tests.sh --sdk swift[,javascript,...] [--skip-build]
 set -euo pipefail
 cd "$(dirname "$0")"
-# Compose project names allow only [a-z0-9_-]; Podman Compose strips the rest (csdk.review -> csdkreview).
-# Export the normalized name so Compose uses it verbatim and the cleanup filters match.
-COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')
+# Compose project names allow only [a-z0-9_-] and must start with a letter or digit; Podman Compose
+# strips the other characters (csdk.review -> csdkreview). Export the normalized name so both providers
+# use it verbatim and the cleanup filters match.
+COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
 SDKS=""; SKIP_BUILD=false

@@ -1251,7 +1251,7 @@ class LauncherCleanupTest(unittest.TestCase):
         import shutil
         import subprocess
         import tempfile
-        effective = "".join(c for c in project.lower() if c.isalnum() or c in "_-")
+        effective = "".join(c for c in project.lower() if c.isalnum() or c in "_-").lstrip("_-")
         with tempfile.TemporaryDirectory() as checkout:
             launcher = os.path.join(checkout, "run-local-collector-tests.sh")
             shutil.copy2(os.path.join(ROOT, "run-local-collector-tests.sh"), launcher)
@@ -1291,6 +1291,9 @@ if args[0] == 'compose':
         if failure == 'up-before-create':
             sys.exit(37)
         project = os.environ['COMPOSE_PROJECT_NAME']
+        # Succeeds but keeps the existing containers, so only UP_DONE marks them as this run's.
+        if failure == 'up-keeps-existing':
+            sys.exit(0)
         for service in params[2:]:
             # --force-recreate replaces any existing container for the service with a new one.
             state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
@@ -1307,6 +1310,8 @@ elif args[0] == 'ps':
     project = args[4].removeprefix('label=com.docker.compose.project=')
     service = args[6].removeprefix('label=com.docker.compose.service=')
     if failure == 'ps' and service == 'local-collector' and 'run-local-collector' in state:
+        sys.exit('cannot list containers')
+    if failure == 'ps-before-up' and not any(cid.startswith('run-') for cid in state):
         sys.exit('cannot list containers')
     print('\n'.join(cid for cid, labels in state.items() if labels == [project, service]))
 elif args[0] == 'rm':
@@ -1416,10 +1421,38 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertEqual(state, unrelated)
 
     def test_a_project_name_without_valid_characters_is_rejected_before_any_engine_call(self):
-        done, calls, _, _ = self.run_launcher("podman", project="...")
+        for project in ("...", "-_-"):
+            with self.subTest(project=project):
+                done, calls, _, _ = self.run_launcher("podman", project=project)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("COMPOSE_PROJECT_NAME", done.stderr)
+                self.assertEqual(calls, [])
+
+    def test_a_leading_separator_is_stripped_as_compose_requires(self):
+        done, calls, state, unrelated = self.run_launcher("podman", project="-_csdk.review", failure="gate")
+        self.assertEqual(done.returncode, 38, done.stderr)
+        self.assertTrue(calls)
+        self.assertTrue(all(call_project == "csdkreview" for call_project, _ in calls))
+        self.assertEqual(state, unrelated)
+
+    def test_a_listing_failure_before_startup_aborts_without_starting_or_removing(self):
+        done, calls, state, unrelated = self.run_launcher("podman", failure="ps-before-up")
         self.assertEqual(done.returncode, 1, done.stderr)
-        self.assertIn("COMPOSE_PROJECT_NAME", done.stderr)
-        self.assertEqual(calls, [])
+        self.assertIn("Cannot list existing", done.stderr)
+        commands = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
+        self.assertNotIn("up", commands)
+        self.assertNotIn("rm", commands)
+        self.assertEqual(state, unrelated)
+
+    def test_after_a_successful_startup_the_run_removes_selected_containers_it_kept(self):
+        # Even if up keeps an existing container rather than recreating it, the run owns it afterwards.
+        existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-collector": ["csdk", "local-collector"]}
+        done, calls, state, unrelated = self.run_launcher("podman", failure="up-keeps-existing", existing=existing,
+                                                          selection="rust")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(state, unrelated)
+        removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
+        self.assertCountEqual(removed, ["existing-rust", "existing-collector"])
 
     def test_cleanup_failures_are_visible_and_fail_an_otherwise_successful_run(self):
         for failure in ("ps", "rm"):
