@@ -15,7 +15,7 @@ module HoldoutSelfTest
     end
   end
 
-  RecordingPublisher = Class.new(ContextPublisher) do
+  RecordingPublisher = Class.new(ContextEventHandler) do
     attr_reader :events
 
     def initialize

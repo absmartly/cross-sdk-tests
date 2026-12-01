@@ -251,6 +251,9 @@ across languages.
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
   it also requires `variableKeysMap`. Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
+  Ruby requires it on ruby-sdk 1.5.0 (`feat/switchbacks-1.5`,
+  [ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48)), measured passing 340-368. Liquid
+  builds the same ruby-sdk but does not advertise it yet, so it keeps its exception and skips 340-368.
   Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper

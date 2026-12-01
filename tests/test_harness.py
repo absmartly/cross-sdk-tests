@@ -648,11 +648,12 @@ class CapabilityPolicyTests(unittest.TestCase):
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
-        # and go only at the go-sdk v1.4.0 merge commit, from the wrapper's behavioural self-test.
+        # go only at the go-sdk v1.4.0 merge commit, from the wrapper's behavioural self-test, and ruby
+        # on ruby-sdk 1.5.0 (feat/switchbacks-1.5, ruby-sdk#48), measured passing 340-368.
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript", "kotlin",
-                                   "php", "react", "vue2", "vue3"])
+                                   "php", "react", "ruby", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1953,7 +1954,7 @@ class StaticRepoChecks(unittest.TestCase):
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
         "python3-sdk": ("feat/switchbacks", None),
-        "ruby-sdk": ("feat/switchbacks", None),
+        "ruby-sdk": ("feat/switchbacks-1.5", None),
         "rust-sdk": ("feat/switchbacks", None),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),

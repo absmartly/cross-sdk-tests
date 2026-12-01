@@ -34,7 +34,8 @@
 #   php-sdk        main @ 7f68f86    php-sdk#13 MERGED (additive switchbacks 1.3.0, over holdouts #11 in 1.2.0): the
 #                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
-#   ruby-sdk       feat/switchbacks  ruby-sdk#47 (holdouts ruby-sdk#43 merged)
+#   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0; replaces the
+#                                    closed #47, which was stacked on the abandoned 2.0.0 line)
 #   rust-sdk       feat/switchbacks  rust-sdk#12 (holdouts rust-sdk#11 merged)
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
 #                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
@@ -88,7 +89,7 @@ declare -A SDK_BRANCHES=(
   ["php-sdk"]="main"
   ["python3-sdk"]="feat/switchbacks"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
-  ["ruby-sdk"]="feat/switchbacks"
+  ["ruby-sdk"]="feat/switchbacks-1.5"
   ["rust-sdk"]="feat/switchbacks"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
