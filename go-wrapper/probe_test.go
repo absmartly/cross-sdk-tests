@@ -99,3 +99,58 @@ func TestHoldoutBatteriesCloseTheirContexts(t *testing.T) {
 		t.Fatalf("ran %d passing batteries", opened)
 	}
 }
+
+func TestSharedVariableKeysBatteryPasses(t *testing.T) {
+	if err := sharedVariableKeysBattery(); err != nil {
+		t.Fatal(err)
+	}
+	if !sharedVariableKeysSupported() {
+		t.Fatal("capability false")
+	}
+}
+
+// Each check compares the value and the single exposure, so a different
+// winner, a fall-through value or an extra exposure fails the battery.
+func TestSharedVariableKeysCheckIsNotVacuous(t *testing.T) {
+	for _, c := range svkBattery {
+		var wrongWinner = c
+		wrongWinner.wantId = c.experiments[1].id + c.experiments[0].id - c.wantId
+		if wrongWinner.wantId == c.wantId {
+			wrongWinner.wantId++
+		}
+		if svkCheck("test", wrongWinner) == nil {
+			t.Errorf("%s: a different winner passed", c.label)
+		}
+		var wrongValue = c
+		wrongValue.wantValue = "fall-through"
+		if svkCheck("test", wrongValue) == nil {
+			t.Errorf("%s: a different value passed", c.label)
+		}
+	}
+}
+
+// Every shared-variable-key check closes its context, whether it passes or fails.
+func TestSharedVariableKeysChecksCloseTheirContexts(t *testing.T) {
+	var real = closeProbeContext
+	defer func() { closeProbeContext = real }()
+	var closed = []*sdk.Context{}
+	closeProbeContext = func(context *sdk.Context) {
+		closed = append(closed, context)
+		real(context)
+	}
+	for _, c := range svkBattery {
+		for _, pass := range []bool{true, false} {
+			var check = c
+			if !pass {
+				check.wantValue = "fall-through"
+			}
+			closed = closed[:0]
+			if err := svkCheck("test", check); (err == nil) != pass {
+				t.Fatalf("%s (pass=%v): %v", c.label, pass, err)
+			}
+			if len(closed) != 1 || !closed[0].IsClosed() {
+				t.Fatalf("%s (pass=%v): closed %d contexts", c.label, pass, len(closed))
+			}
+		}
+	}
+}

@@ -126,7 +126,7 @@ across languages.
   `v1.9.0`, which predates switchback, so it lists switchback as unsupported
   until `release/1.x` is cut from main.
   The go lane pins `go-sdk` to `main` at the go-sdk#17 (switchbacks) merge
-  commit 693ac79. The go wrapper decodes attribute values with `UseNumber`, so a
+  commit 693ac79, released as v1.4.0. The go wrapper decodes attribute values with `UseNumber`, so a
   JSON integer reaches the SDK as an integer and `3.0` as a float (scenario
   411), and advertises `switchback` from a behavioural self-test
   (`go-wrapper/switchback.go`) that fails closed on a sorted cluster map.
@@ -249,7 +249,9 @@ across languages.
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
   winner-only behavior and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
-  it also requires `variableKeysMap`. Every other SDK lists a reviewed exception naming its divergence.
+  it also requires `variableKeysMap`. Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
+  measured by `go-wrapper/shared_variable_keys_selftest.go` (the same cases as scenarios 341, 350 and 351).
+  Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper
   over HTTP and validates responses against the expected results baked into the

@@ -27,7 +27,7 @@
 #   elixir-sdk     feat/switchbacks  elixir-sdk#6 (stacked on #5 holdouts)
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks, on #15 holdouts) MERGED; the SDK_REVISIONS commit is
-#                                    its merge commit.
+#                                    its merge commit, tag v1.4.0.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 MERGED; the SDK_REVISIONS commit is its merge commit. It
 #                                    carries the java-sdk shared-variable-key rule, so the JS-family lanes
 #                                    require `sharedVariableKeys` (340-368).
