@@ -255,8 +255,6 @@ get '/capabilities' do
     switchback: SwitchbackSelfTest.switchback?,
     # The switchback battery checks that a 3.0 attribute keys no cluster (switchback_self_test.rb).
     integralFloatAttributes: SwitchbackSelfTest.switchback?,
-    # ruby-sdk 1.4.0+ (the lane builds 1.5.0) resolves a shared variable key as java-sdk getVariableAssignment does.
-    sharedVariableKeys: true,
     semverOperators: true,
     xAgentHeader: true }.to_json
 end

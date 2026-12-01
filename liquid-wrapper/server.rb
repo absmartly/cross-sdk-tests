@@ -246,9 +246,6 @@ get '/capabilities' do
     clientRejectsBlankApplication: true,
     clientAcceptsBlankApplication: false,
     assignmentRules: true,
-    # absmartly_variable reads ruby-sdk's variable_value, which resolves a shared
-    # key as java-sdk getVariableAssignment does from ruby-sdk 1.4.0.
-    sharedVariableKeys: true,
     semverOperators: true,
     xAgentHeader: true,
     passThroughOperations: [

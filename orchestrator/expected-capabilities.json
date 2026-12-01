@@ -160,10 +160,10 @@
         "holdout_arms",
         "switchback",
         "contextFetchCompression",
-        "integralFloatAttributes",
-        "sharedVariableKeys"
+        "integralFloatAttributes"
       ],
       "unsupported": {
+        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: the lane follows the open ruby-sdk#48 branch feat/switchbacks-1.5, whose head 76ca0d1 passes 340-368; required once #48 merges and the lane is pinned to its merge commit",
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "contextFetchBrotli": "observed: Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder; the SDK's Faraday stack adds none"
       },
@@ -199,10 +199,10 @@
         "rejectsSettersAfterFinalize",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression",
-        "sharedVariableKeys"
+        "contextFetchCompression"
       ],
       "unsupported": {
+        "sharedVariableKeys": "gated on an immutable ruby-sdk pin: liquid builds the ruby-sdk checkout, which follows the open ruby-sdk#48 branch feat/switchbacks-1.5 (head 76ca0d1 passes 340-368); required once #48 merges and the lane is pinned to its merge commit",
         "holdouts": "the liquid wrapper has no holdout self-test yet, so it does not advertise holdouts (the ruby lane covers ruby-sdk's holdout resolution)",
         "switchback": "switchback serving not implemented in liquid (ruby-sdk)",
         "holdout_arms": "depends on holdouts, which the liquid wrapper does not advertise",
