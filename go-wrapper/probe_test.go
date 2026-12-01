@@ -233,3 +233,26 @@ func TestSharedVariableKeysChecksCloseTheirContexts(t *testing.T) {
 		}
 	}
 }
+
+// A peek that exposes must fail the battery: the peek's own exposures are
+// counted, not just the total after GetVariableValue.
+func TestSharedVariableKeysBatteryRejectsAnExposingPeek(t *testing.T) {
+	var realPeek = probePeek
+	defer func() { probePeek = realPeek }()
+	probePeek = func(context *sdk.Context, key string, defaultValue interface{}) (interface{}, error) {
+		return context.GetVariableValue(key, defaultValue)
+	}
+	if sharedVariableKeysBattery() == nil {
+		t.Fatal("a peek that exposes passed the battery")
+	}
+}
+
+// The battery keeps a case where nothing wins (scenario 340).
+func TestSharedVariableKeysBatteryHasANoWinnerCase(t *testing.T) {
+	for _, c := range svkBattery {
+		if c.wantId == 0 {
+			return
+		}
+	}
+	t.Fatal("no case expects nothing to win")
+}
