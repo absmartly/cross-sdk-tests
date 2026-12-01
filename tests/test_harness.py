@@ -596,7 +596,7 @@ class CapabilityPolicyTests(unittest.TestCase):
             with self.subTest(sdk=sdk):
                 self.assertLessEqual({"holdouts", "holdout_arms"}, set(policy["sdks"][sdk]["required"]))
         # php: php-wrapper/HoldoutSelfTest.php gates both flags on the built php-sdk's behaviour.
-        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "swift-v1", "vue2", "vue3"])
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "rust", "swift-v1", "vue2", "vue3"])
         ready_error_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
@@ -644,16 +644,17 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_switchback_required_only_where_evidenced(self):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
-        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
+        # cpp is pinned to cpp-sdk 1.1.0, which has no switchbacks (cpp-sdk#6 lands in 1.2.0).
+        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
-        # and go only at the go-sdk v1.4.0 merge commit, from the wrapper's behavioural self-test. Ruby and
-        # liquid wait for an immutable ruby-sdk pin (ruby-sdk#48 merged).
+        # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.1.0, each from the wrapper's
+        # behavioural self-test. Ruby and liquid wait for an immutable ruby-sdk pin (ruby-sdk#48 merged).
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
-        self.assertEqual(holders, ["angular", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript", "kotlin",
-                                   "php", "react", "vue2", "vue3"])
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
+                                   "kotlin", "php", "react", "rust", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1894,7 +1895,8 @@ class StaticRepoChecks(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         requiring = {sdk for sdk, e in policy["sdks"].items() if "integralFloatAttributes" in e["required"]}
         paths = {path.split("-wrapper/")[0] for path in self.INTEGRAL_FLOAT_SOURCES}
-        self.assertEqual(requiring - {"java-v1"}, paths)
+        # cpp keeps the wiring but excepts the capability: cpp-sdk 1.1.0 has no switchbacks to measure it.
+        self.assertEqual(requiring - {"java-v1"}, paths - {"cpp"})
         for table in (self.INTEGRAL_FLOAT_SOURCES, self.INTEGRAL_FLOAT_PROBES, self.INTEGRAL_FLOAT_WIRING):
             for path, needle in table.items():
                 with self.subTest(path=path):
@@ -1944,8 +1946,8 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
-        "cpp-sdk": ("feat/switchbacks", "52125e0c02b817f92818038fd052497c30866f1a"),
-        "dotnet-sdk": ("main", "31fb143461498521d7f583f0689db90443c41066"),
+        "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
+        "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
         "elixir-sdk": ("feat/switchbacks", None),
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
@@ -1955,7 +1957,7 @@ class StaticRepoChecks(unittest.TestCase):
         "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
         "python3-sdk": ("feat/switchbacks", None),
         "ruby-sdk": ("feat/switchbacks-1.5", None),
-        "rust-sdk": ("main", "cea8d357f41da52937f4d6677e4b4926ccce9380"),
+        "rust-sdk": ("main", "85ef02527c26099e073a32ef82035d3c71f8438d"),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
     }
