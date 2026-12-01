@@ -1246,12 +1246,12 @@ class EmptySelectionTest(unittest.TestCase):
 
 class LauncherCleanupTest(unittest.TestCase):
     def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust",
-                     existing=None, seeded_report=None, extra=()):
+                     existing=None, seeded_report=None, extra=(), effective=None):
         # The launcher runs from a temporary checkout copy, so the real release report is never touched.
         import shutil
         import subprocess
         import tempfile
-        effective = "".join(c for c in project.lower() if c.isalnum() or c in "_-").lstrip("_-")
+        effective = effective or project
         with tempfile.TemporaryDirectory() as checkout:
             launcher = os.path.join(checkout, "run-local-collector-tests.sh")
             shutil.copy2(os.path.join(ROOT, "run-local-collector-tests.sh"), launcher)
@@ -1397,7 +1397,6 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertFalse([args for _, args in calls if args[0] == "rm"])
 
     def test_a_partial_startup_removes_only_what_it_created_or_replaced(self):
-        # rust is replaced by up --force-recreate; an unselected service's container is never touched.
         existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-go": ["csdk", "go-sdk"]}
         done, calls, state, unrelated = self.run_launcher("podman", failure="up", existing=existing)
         self.assertEqual(done.returncode, 37, done.stderr)
@@ -1414,7 +1413,8 @@ with open(os.environ['STATE'], 'w') as out:
     def test_cleanup_filters_use_the_project_name_compose_normalizes(self):
         for project, effective in (("csdk.review", "csdkreview"), ("CSDK-R62_x", "csdk-r62_x")):
             with self.subTest(project=project):
-                done, calls, state, unrelated = self.run_launcher("podman", project=project, failure="gate")
+                done, calls, state, unrelated = self.run_launcher("podman", project=project, failure="gate",
+                                                                  effective=effective)
                 self.assertEqual(done.returncode, 38, done.stderr)
                 self.assertTrue(all(call_project == effective for call_project, _ in calls))
                 filters = [args[4] for _, args in calls if args[0] == "ps"]
@@ -1441,8 +1441,21 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertTrue(done.report_exists, "help and invalid arguments must not touch the report")
                 self.assertEqual(calls, [])
 
+    def test_a_missing_sdk_value_is_an_argument_error_before_the_report_is_touched(self):
+        # --sdk --skip-build must not take --skip-build as the selection, even with a bad project name.
+        for project in ("csdk", "-_-"):
+            with self.subTest(project=project):
+                done, calls, _, _ = self.run_launcher(
+                    "podman", selection="--skip-build", skip_build=False, project=project,
+                    seeded_report={"run_id": "previous-run", "overall_pass": True})
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("--sdk requires", done.stderr)
+                self.assertTrue(done.report_exists)
+                self.assertEqual(calls, [])
+
     def test_a_leading_separator_is_stripped_as_compose_requires(self):
-        done, calls, state, unrelated = self.run_launcher("podman", project="-_csdk.review", failure="gate")
+        done, calls, state, unrelated = self.run_launcher("podman", project="-_csdk.review", failure="gate",
+                                                          effective="csdkreview")
         self.assertEqual(done.returncode, 38, done.stderr)
         self.assertTrue(calls)
         self.assertTrue(all(call_project == "csdkreview" for call_project, _ in calls))

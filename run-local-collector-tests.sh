@@ -7,7 +7,10 @@ cd "$(dirname "$0")"
 SDKS=""; SKIP_BUILD=false
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --sdk) SDKS="$2"; shift 2 ;;
+    --sdk)
+      # A missing or option-shaped value is an argument error, caught before the report is touched.
+      [[ $# -ge 2 && "$2" != -* ]] || { echo "--sdk requires a comma-separated SDK list" >&2; exit 1; }
+      SDKS="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=true; shift ;;
     -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
