@@ -22,9 +22,29 @@ SERVICES=""; for s in ${SDKS//,/ }; do SERVICES="$SERVICES $s-sdk"; done
 mkdir -p test-results
 rm -f test-results/local-collector.json
 [ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
-# Remove only what this run started: the project (default csdk) is shared with verify_sdk.sh and
-# run-tests.sh, whose images --skip-build reuses, so a project-wide down would stop their services.
-trap '"${COMPOSE[@]}" down --volumes local-collector $SERVICES >/dev/null 2>&1 || true' EXIT
+# Keep the shared csdk images and unrelated services. Both Compose providers label containers
+# this way; engine-level removal avoids version-specific scoped down / rm support.
+cleanup() {
+  local status=$? cleanup_status=0 service ids
+  # Wrappers depend on the collector; Podman requires dependents to be removed first.
+  for service in $SERVICES local-collector; do
+    if ids=$(docker ps --all --quiet \
+      --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+      --filter "label=com.docker.compose.service=$service"); then
+      if [ -n "$ids" ]; then
+        docker rm --force --volumes $ids || cleanup_status=1
+      fi
+    else
+      cleanup_status=1
+    fi
+  done
+  if [ "$cleanup_status" -ne 0 ]; then
+    echo "Local collector cleanup failed; selected run containers may remain" >&2
+    [ "$status" -ne 0 ] || status=1
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
 "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
 for service in $SERVICES; do
   ready=false

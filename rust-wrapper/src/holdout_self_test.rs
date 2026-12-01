@@ -8,10 +8,15 @@
 //! the behaviour fails the checks, so the capability reports false. Each runs
 //! once per process and fails closed, a panic included.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use absmartly::{Context, ContextData, ContextOptions};
 use serde_json::{json, Value};
+
+static HOLDOUTS_SELF_TEST: OnceLock<bool> = OnceLock::new();
+#[cfg(test)]
+static HOLDOUTS_BATTERY_RUNS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 const HELD_OUT_UID: &str = "e791e240fcd3df7d238cfc285f475e8152fcc0ec";
 const NOT_HELD_OUT_UID: &str = "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3";
@@ -138,7 +143,7 @@ fn fail_closed(prefix: &str, battery: fn() -> bool) -> bool {
 }
 
 pub fn run_holdouts() -> bool {
-    fail_closed("[holdouts probe]", holdouts_battery)
+    *HOLDOUTS_SELF_TEST.get_or_init(|| fail_closed("[holdouts probe]", holdouts_battery))
 }
 
 pub fn run_holdout_arms() -> bool {
@@ -153,6 +158,8 @@ pub fn run_shared_variable_keys() -> bool {
 /// Scenarios 203-208 and 221 on one context, with collision-free ids; every
 /// value that drives assignment is the scenario's own.
 fn holdouts_battery() -> bool {
+    #[cfg(test)]
+    HOLDOUTS_BATTERY_RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let (held, not_held, late) = ("session_id", "session_id_b", "user_id");
     let half = [0.5, 0.5];
     let ten = [0.1, 0.9];
@@ -495,6 +502,17 @@ mod tests {
         assert!(run_holdouts());
         assert!(run_holdout_arms());
         assert!(run_shared_variable_keys());
+    }
+
+    #[test]
+    fn two_arm_verdict_is_shared_with_the_three_arm_prerequisite() {
+        assert!(run_holdout_arms());
+        assert!(run_holdouts());
+        assert!(run_holdout_arms());
+        assert_eq!(
+            HOLDOUTS_BATTERY_RUNS.load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
     }
 
     #[test]

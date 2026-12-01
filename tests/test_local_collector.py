@@ -1268,6 +1268,129 @@ class LauncherStaleReportTest(unittest.TestCase):
             self.assertFalse(os.path.exists(report), "the earlier PASS report must be gone")
 
 
+class LauncherCleanupTest(unittest.TestCase):
+    def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust"):
+        import shutil
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as checkout:
+            launcher = os.path.join(checkout, "run-local-collector-tests.sh")
+            shutil.copy2(os.path.join(ROOT, "run-local-collector-tests.sh"), launcher)
+            stub = os.path.join(checkout, "docker")
+            calls_path = os.path.join(checkout, "calls.jsonl")
+            state_path = os.path.join(checkout, "state.json")
+            unrelated = {
+                "context": [project, "context-server"],
+                "javascript": [project, "javascript-sdk"],
+                "other-project": ["other-project", "swift-sdk"],
+            }
+            with open(state_path, "w") as out:
+                json.dump(unrelated, out)
+            with open(stub, "w") as out:
+                out.write("#!" + sys.executable + "\n" + r"""
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ['CALLS'], 'a') as out:
+    out.write(json.dumps([os.environ['COMPOSE_PROJECT_NAME'], args]) + '\n')
+with open(os.environ['STATE']) as src:
+    state = json.load(src)
+failure = os.environ.get('FAILURE')
+if args[0] == 'compose':
+    command, *params = args[5:]
+    # Model both reported incompatibilities; neither provider should need these commands.
+    if command == 'down' and os.environ['PROVIDER'] == 'docker-v2.18':
+        sys.exit('down accepts no service arguments')
+    if command == 'rm' and os.environ['PROVIDER'] == 'podman':
+        sys.exit('podman-compose has no rm subcommand')
+    if command == 'up':
+        for service in params[2:]:
+            state['run-' + service] = [os.environ['COMPOSE_PROJECT_NAME'], service]
+        if failure == 'up':
+            with open(os.environ['STATE'], 'w') as out:
+                json.dump(state, out)
+            sys.exit(37)
+    elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
+        sys.exit(38)
+elif args[0] == 'ps':
+    assert args[1:3] == ['--all', '--quiet'], args
+    assert args[3] == args[5] == '--filter' and len(args) == 7, args
+    project = args[4].removeprefix('label=com.docker.compose.project=')
+    service = args[6].removeprefix('label=com.docker.compose.service=')
+    if failure == 'ps' and service == 'local-collector':
+        sys.exit('cannot list containers')
+    print('\n'.join(cid for cid, labels in state.items() if labels == [project, service]))
+elif args[0] == 'rm':
+    assert args[1:3] == ['--force', '--volumes'], args
+    if failure in ('rm', 'gate+rm') and 'run-local-collector' in args[3:]:
+        sys.exit('cannot remove collector')
+    for cid in args[3:]:
+        if cid == 'run-local-collector' and any(key.startswith('run-') and key != cid for key in state):
+            sys.exit('collector has dependent wrapper containers')
+        del state[cid]
+else:
+    sys.exit('unexpected engine command: ' + str(args))
+with open(os.environ['STATE'], 'w') as out:
+    json.dump(state, out)
+""")
+            os.chmod(stub, 0o755)
+            args = [shutil.which("bash"), launcher, "--sdk", selection]
+            if skip_build:
+                args.append("--skip-build")
+            done = subprocess.run(args, capture_output=True, text=True, timeout=30,
+                                  env=dict(os.environ, PATH=f"{checkout}:{os.environ['PATH']}",
+                                           COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
+                                           CALLS=calls_path, STATE=state_path))
+            with open(calls_path) as src:
+                calls = [json.loads(line) for line in src]
+            with open(state_path) as src:
+                state = json.load(src)
+        return done, calls, state, unrelated
+
+    def test_selected_containers_only_are_removed_with_both_providers(self):
+        for provider in ("docker-v2.18", "podman"):
+            for skip_build, project, selection in ((True, "csdk", "swift,rust"),
+                                                   (False, "csdk-local-gate", "swift")):
+                with self.subTest(provider=provider, skip_build=skip_build):
+                    done, calls, state, unrelated = self.run_launcher(
+                        provider, skip_build=skip_build, project=project, selection=selection)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(state, unrelated)
+                    self.assertTrue(all(call_project == project for call_project, _ in calls))
+                    compose_commands = [args[5] for _, args in calls if args[0] == "compose"]
+                    self.assertEqual("build" in compose_commands, not skip_build)
+                    self.assertNotIn("down", compose_commands)
+                    self.assertNotIn("rm", compose_commands)
+                    removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
+                    self.assertCountEqual(removed, ["run-local-collector"] +
+                                          [f"run-{sdk}-sdk" for sdk in selection.split(",")])
+
+    def test_cleanup_runs_on_launch_or_gate_failure_and_preserves_the_exit_status(self):
+        for failure, status in (("up", 37), ("gate", 38), ("gate+rm", 38)):
+            with self.subTest(failure=failure):
+                done, _, state, unrelated = self.run_launcher("podman", failure=failure)
+                self.assertEqual(done.returncode, status, done.stderr)
+                for cid, labels in unrelated.items():
+                    self.assertEqual(state[cid], labels)
+                self.assertNotIn("run-swift-sdk", state)
+                self.assertNotIn("run-rust-sdk", state)
+                if failure == "gate+rm":
+                    self.assertIn("cleanup failed", done.stderr)
+                else:
+                    self.assertEqual(state, unrelated)
+
+    def test_cleanup_failures_are_visible_and_fail_an_otherwise_successful_run(self):
+        for failure in ("ps", "rm"):
+            with self.subTest(failure=failure):
+                done, _, state, unrelated = self.run_launcher("docker-v2.18", failure=failure)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("cleanup failed", done.stderr)
+                self.assertIn("run-local-collector", state)
+                self.assertNotIn("run-swift-sdk", state)
+                self.assertNotIn("run-rust-sdk", state)
+                for cid, labels in unrelated.items():
+                    self.assertEqual(state[cid], labels)
+
+
 class CollectorResetTest(unittest.TestCase):
     def test_a_failed_reset_writes_a_fresh_failing_report_and_drives_no_sdk(self):
         import subprocess

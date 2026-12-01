@@ -30,9 +30,8 @@ fn switchback_capability() -> bool {
     *SWITCHBACK_SELF_TEST.get_or_init(switchback_self_test::run)
 }
 
-/// The `holdouts`, `holdout_arms` and `sharedVariableKeys` capabilities:
-/// behavioural self-tests (holdout_self_test.rs), each run once on first use.
-static HOLDOUTS_SELF_TEST: OnceLock<bool> = OnceLock::new();
+/// The remaining holdout/shared-key probe caches; the two-arm cache lives
+/// behind run_holdouts so the three-arm prerequisite shares its verdict.
 static HOLDOUT_ARMS_SELF_TEST: OnceLock<bool> = OnceLock::new();
 static SHARED_VARIABLE_KEYS_SELF_TEST: OnceLock<bool> = OnceLock::new();
 
@@ -386,7 +385,7 @@ async fn capabilities_handler(State(state): State<Arc<AppState>>) -> impl IntoRe
         "xAgentHeader": true,
         "clientRejectsBlankApplication": true,
         "clientAcceptsBlankApplication": false,
-        "holdouts": tokio::task::block_in_place(|| *HOLDOUTS_SELF_TEST.get_or_init(holdout_self_test::run_holdouts)),
+        "holdouts": tokio::task::block_in_place(holdout_self_test::run_holdouts),
         "holdout_arms": tokio::task::block_in_place(|| *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms)),
         "sharedVariableKeys": tokio::task::block_in_place(|| {
             *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)

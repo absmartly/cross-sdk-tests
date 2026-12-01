@@ -15,7 +15,7 @@
 
 // cpp-sdk 1.1.0 (holdouts) has no switchback support; its lane builds without the battery and
 // reports the capability false. ABSMARTLY_WRAPPER_HAS_SWITCHBACK tells server.cpp whether the
-// /switchback endpoints can be served.
+// /switchback endpoints can call the SDK rather than return unsupported.
 #if __has_include(<absmartly/switchback.h>)
 #include <absmartly/switchback.h>
 #define ABSMARTLY_WRAPPER_HAS_SWITCHBACK 1
@@ -400,13 +400,6 @@ inline bool switchback() {
 }
 
 #else
-
-inline bool parse_exact_int64(const std::string&, int64_t&) { return false; }
-
-inline bool run_safely() {
-    std::cout << "[switchback probe] skipped: this cpp-sdk has no absmartly/switchback.h" << std::endl;
-    return false;
-}
 
 inline bool switchback() { return false; }
 

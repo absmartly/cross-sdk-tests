@@ -11,9 +11,10 @@
 #include <absmartly/models.h>
 #include <nlohmann/json.hpp>
 
+#include "holdout_self_test.h"
+
 #include <iostream>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <vector>
 
@@ -122,17 +123,7 @@ inline bool run_battery() {
 }
 
 inline bool shared_variable_keys() {
-    static std::once_flag once;
-    static bool result = false;
-    std::call_once(once, [] {
-        try {
-            result = run_battery();
-        } catch (const std::exception& e) {
-            std::cout << PREFIX << " behavioral self-test FAILED with error: " << e.what() << std::endl;
-        } catch (...) {
-            std::cout << PREFIX << " behavioral self-test FAILED with an unknown error" << std::endl;
-        }
-    });
+    static const bool result = holdout_self_test::run_safely(PREFIX, run_battery);
     return result;
 }
 

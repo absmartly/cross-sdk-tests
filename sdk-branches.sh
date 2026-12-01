@@ -35,8 +35,7 @@
 #                                    SDK_REVISIONS commit is its merge commit, whose tree is the PR head 25155d9.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
 #   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0)
-#   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0, the SDK_REVISIONS commit: #12 (switchbacks, on #11
-#                                    holdouts) merged as cea8d35, plus the dated CHANGELOG.
+#   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0: #19 (switchbacks) MERGED as c8d0f05, #20 (release date) as a52ddaf,
 #                                    then #21 (SwiftPM-only) as a3d8f05, the SDK_REVISIONS commit and tag v2.2.0.
 #                                    Sources/ and Package.swift match a52ddaf. The `swift` lane runs the 2.x wrapper.

@@ -3,16 +3,20 @@
 CPP_WRAPPER_URL=http://127.0.0.1:3000 python3 cpp-wrapper/test_payload_http.py -v
 """
 
+import argparse
 import json
 import os
 from pathlib import Path
+import socket
+import subprocess
 import time
 import unittest
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
-class PayloadHTTPTests(unittest.TestCase):
+class WrapperHTTPTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base_url = os.environ.get("CPP_WRAPPER_URL", "http://127.0.0.1:3000").rstrip("/")
@@ -27,6 +31,11 @@ class PayloadHTTPTests(unittest.TestCase):
                 raise RuntimeError(f"C++ wrapper did not become ready at {cls.base_url}")
             time.sleep(1)
 
+
+class PayloadHTTPTests(WrapperHTTPTests):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
         scenarios = json.loads((Path(__file__).resolve().parents[1] / "test_scenarios_complete.json").read_text())
         cls.payload = next(s["contextData"] for s in scenarios if s["name"].startswith("413 - "))
         null_experiment = next(e for e in cls.payload["experiments"] if e["name"] == "exp_sb_allow_null")
@@ -66,5 +75,60 @@ class PayloadHTTPTests(unittest.TestCase):
                     self.assertEqual(list(actual["switchbackClusters"]), list(expected["switchbackClusters"]))
 
 
+class UnsupportedSwitchbackHTTPTests(WrapperHTTPTests):
+    def test_no_header_capabilities_stay_false(self):
+        with urlopen(self.base_url + "/capabilities", timeout=5) as response:
+            capabilities = json.load(response)
+        self.assertIs(capabilities["switchback"], False)
+        self.assertIs(capabilities["integralFloatAttributes"], False)
+
+    def assert_unsupported(self, route, index):
+        for body in (json.dumps({"clusterUnit": "u", index: "0", "seed": "0", "armCount": 2}), "{"):
+            with self.subTest(body=body):
+                request = Request(self.base_url + route, data=body.encode(),
+                                  headers={"Content-Type": "application/json"}, method="POST")
+                with self.assertRaises(HTTPError) as caught:
+                    urlopen(request, timeout=5)
+                with caught.exception as response:
+                    self.assertEqual(response.code, 501)
+                    self.assertEqual(response.headers.get_content_type(), "application/json")
+                    envelope = json.load(response)
+                self.assertEqual(set(envelope), {"error", "events"})
+                self.assertIsInstance(envelope["error"], str)
+                self.assertTrue(envelope["error"])
+                self.assertEqual(envelope["events"], [])
+
+    def test_assign_returns_structured_501(self):
+        self.assert_unsupported("/switchback/assign", "periodIndex")
+
+    def test_permutation_returns_structured_501(self):
+        self.assert_unsupported("/switchback/permutation", "cycleIndex")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--server-binary")
+    parser.add_argument("--no-switchback", action="store_true")
+    args, unittest_args = parser.parse_known_args()
+    server = None
+    try:
+        if args.server_binary:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            os.environ["CPP_WRAPPER_URL"] = f"http://127.0.0.1:{port}"
+            server = subprocess.Popen([args.server_binary], env=dict(os.environ, PORT=str(port)))
+        suite = unittest.TestSuite()
+        loader = unittest.defaultTestLoader
+        suite.addTests(loader.loadTestsFromTestCase(PayloadHTTPTests))
+        if args.no_switchback:
+            suite.addTests(loader.loadTestsFromTestCase(UnsupportedSwitchbackHTTPTests))
+        unittest.main(argv=[__file__, *unittest_args], defaultTest="suite")
+    finally:
+        if server is not None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()

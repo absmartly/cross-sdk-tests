@@ -440,6 +440,14 @@ int main() {
     };
     svr.Post("/switchback/assign", switchback_endpoint(false));
     svr.Post("/switchback/permutation", switchback_endpoint(true));
+#else
+    const auto unsupported_switchback = [](const httplib::Request&, httplib::Response& res) {
+        res.status = 501;
+        res.set_content(make_error_response("This SDK does not support switchbacks", "NOT_SUPPORTED").dump(),
+                        "application/json");
+    };
+    svr.Post("/switchback/assign", unsupported_switchback);
+    svr.Post("/switchback/permutation", unsupported_switchback);
 #endif
 
     svr.Post("/diagnostic",
