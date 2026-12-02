@@ -1016,6 +1016,18 @@ class WrapperResponseTest(unittest.TestCase):
                 self.assertIn("invalid /context response", errors[0])
                 self.assertEqual(posts, 1)
 
+    def test_a_response_without_a_context_id_does_not_trigger_cleanup(self):
+        for result in ({"ready": True}, {"contextId": "", "ready": True}):
+            with self.subTest(result=result):
+                created = mock.Mock(status_code=200, text=str(result), json=lambda: {"result": result})
+                with mock.patch.object(gate.requests, "post", return_value=created) as post, \
+                     mock.patch.object(gate.requests, "delete") as delete:
+                    errors = gate.drive("javascript", "http://w", gate.plan("r", "javascript")[:1])
+                self.assertEqual(post.call_count, 1)
+                delete.assert_not_called()
+                self.assertEqual(len(errors), 1)
+                self.assertIn("context not ready", errors[0])
+
     def test_a_registered_failed_context_is_cleaned_up_before_the_next_case(self):
         cases = gate.plan("r", "javascript")[:2]
         for ready, failed in ((False, False), (True, True), ("false", False)):

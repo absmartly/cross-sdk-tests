@@ -33,6 +33,16 @@ def sdk_pins(name):
     return dict(line.split("=", 1) for line in out.splitlines() if line)
 
 
+def pin_comment_rows(text):
+    row_pattern = re.compile(r"^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+([^\s@]+)(?:\s*@\s*(\S*))?")
+    for line in text.splitlines():
+        if match := row_pattern.match(line):
+            repo, branch, sha = match.groups()
+            if sha is not None and not re.fullmatch(r"[0-9a-f]{7,40}", sha):
+                raise ValueError(f"{repo}: invalid revision annotation {sha!r}")
+            yield repo, branch, sha
+
+
 def make_policy(sdks=None):
     return {
         "capabilities": {"diagnostics": "d", "holdouts": "h"},
@@ -2015,8 +2025,7 @@ class StaticRepoChecks(unittest.TestCase):
         """The sdk-branches.sh comment table has one row per round input, matching the maps it documents."""
         with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
             text = src.read()
-        row_pattern = re.compile(r"^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+([^\s@]+)(?:\s*@\s*(\S*))?")
-        rows = [match.groups() for line in text.splitlines() if (match := row_pattern.match(line))]
+        rows = list(pin_comment_rows(text))
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
         repos = [repo for repo, _, _ in rows]
         self.assertEqual(len(repos), len(set(repos)), "a repo has more than one row")
@@ -2025,7 +2034,6 @@ class StaticRepoChecks(unittest.TestCase):
                 self.assertEqual(branches.get(repo), branch)
                 revision = revisions.get(repo)
                 if sha is not None:
-                    self.assertRegex(sha, r"\A[0-9a-f]{7,40}\Z")
                     self.assertTrue(revision and revision.startswith(sha), f"{repo}: {sha} is not a prefix of {revision}")
                 else:
                     self.assertIsNone(revision)
@@ -2035,6 +2043,13 @@ class StaticRepoChecks(unittest.TestCase):
                     and (repo not in {"react-sdk", "vue2-sdk", "vue3-sdk", "java-sdk-v1"}
                          or branch.startswith("feat/switchbacks"))}
         self.assertEqual(set(repos), (set(revisions) - {"flutter-sdk-v2"}) | unmerged)
+
+    def test_pin_comment_revision_annotations_must_be_complete(self):
+        for annotation in ("@", "@ NOT-A-SHA", "@ 00eb80a-typo"):
+            with self.subTest(annotation=annotation):
+                with self.assertRaisesRegex(ValueError, "invalid revision annotation"):
+                    list(pin_comment_rows(f"#   elixir-sdk main {annotation}"))
+        self.assertEqual(list(pin_comment_rows("#   java-sdk next/major")), [("java-sdk", "next/major", None)])
 
     def test_readme_scenario_count(self):
         with open(os.path.join(REPO_ROOT, "README.md")) as src:
