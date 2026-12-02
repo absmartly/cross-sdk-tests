@@ -217,7 +217,8 @@ def make_handler(store):
                 if self.close_connection:
                     self.send_header("Connection", "close")
                 self.end_headers()
-                self.wfile.write(raw)
+                if self.command != "HEAD":
+                    self.wfile.write(raw)
             except (BrokenPipeError, ConnectionResetError):
                 # The client went away; there is nobody left to answer.
                 self.close_connection = True
@@ -262,14 +263,23 @@ def make_handler(store):
                     raise ValueError(length_error)
                 raw = self._read_exact(length)
                 self.body_consumed = True
-                decoded = gunzip_capped(raw) if (self.headers.get("Content-Encoding") or "").lower() == "gzip" else raw
+                encodings = self.headers.get_all("Content-Encoding") or []
+                encoding = encodings[0].strip().lower() if encodings else "identity"
+                if len(encodings) > 1 or encoding not in ("identity", "gzip"):
+                    raise ValueError(f"unsupported Content-Encoding: {encodings!r}")
+                decoded = gunzip_capped(raw) if encoding == "gzip" else raw
                 return raw, decoded, None
             except (ValueError, EOFError, OSError, zlib.error) as exc:
                 return raw, b"", str(exc)
 
         def parse_request(self):
             self.body_consumed = False
-            return super().parse_request()
+            if not super().parse_request():
+                return False
+            if self.command not in ("GET", "PUT") and _strip_prefix(urlsplit(self.path).path) == "/context":
+                self._receive_publish()
+                return False
+            return True
 
         def do_GET(self):
             path = urlsplit(self.path).path
@@ -291,19 +301,21 @@ def make_handler(store):
             store.add_publish(record)
             return self._send(400, {"error": error})
 
-        def do_PUT(self):
+        def _receive_publish(self):
             path = urlsplit(self.path).path
             if _strip_prefix(path) != "/context":
                 return self._send(404, {"error": "not found"})
             raw, decoded, body_error = self._read_body()
-            record = {"method": "PUT", "path": self.path, "headers": self._headers(),
+            record = {"method": self.command, "path": self.path, "headers": self._headers(),
                       "receivedAt": int(time.time() * 1000),
                       "rawBodyBytes": base64.b64encode(raw).decode("ascii"),
                       "decodedBodyBytes": base64.b64encode(decoded).decode("ascii"),
                       "contentEncoding": self.headers.get("Content-Encoding")}
             if body_error:
-                # Broken framing leaves the stream position unknown; never reuse it.
                 self.close_connection = True
+            if self.command != "PUT":
+                return self._reject(record, f"publish requires PUT, got {self.command}")
+            if body_error:
                 return self._reject(record, body_error)
             try:
                 record["rawBody"] = decoded.decode("utf-8", errors="strict")
@@ -325,7 +337,7 @@ def make_handler(store):
             store.add_publish(record)
             return self._send(200, {})
 
-        do_POST = do_PUT
+        do_PUT = _receive_publish
 
         def do_DELETE(self):
             if urlsplit(self.path).path == "/publishes":

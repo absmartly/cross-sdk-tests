@@ -38,7 +38,7 @@ run_ids() {
 }
 # Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
 # up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
-PREEXISTING=" "; UP_DONE=false
+PREEXISTING=" "
 for service in $SERVICES local-collector; do
   ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
   for id in $ids; do PREEXISTING="$PREEXISTING$id "; done
@@ -50,7 +50,7 @@ cleanup() {
     if ids=$(run_ids "$service"); then
       remove=""
       for id in $ids; do
-        if [ "$UP_DONE" = true ] || [[ "$PREEXISTING" != *" $id "* ]]; then remove="$remove $id"; fi
+        if [[ "$PREEXISTING" != *" $id "* ]]; then remove="$remove $id"; fi
       done
       if [ -n "$remove" ]; then
         docker rm --force --volumes $remove || cleanup_status=1
@@ -67,7 +67,7 @@ cleanup() {
 }
 trap cleanup EXIT
 "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
-UP_DONE=true
+PREEXISTING=" "
 for service in $SERVICES; do
   ready=false
   for _ in {1..60}; do

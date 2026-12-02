@@ -1090,22 +1090,27 @@ class CollectorEndToEndTest(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def put(self, body_text, headers, compress=False):
+    def put(self, body_text, headers, compress=False, method="PUT"):
         body = body_text.encode("utf-8")
         headers = dict(headers, **{"Content-Type": "application/json"})
         if compress:
             body = gzip.compress(body)
             headers["Content-Encoding"] = "gzip"
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
-        conn.request("PUT", "/v1/context", body=body, headers=headers)
-        conn.getresponse().read()
+        conn.request(method, "/v1/context", body=body, headers=headers)
+        response = conn.getresponse()
+        response.read()
         conn.close()
+        return response.status
 
-    def run_gate(self, edit=lambda text: text, compress=False):
+    def run_gate(self, edit=lambda text: text, compress=False, extra_publish=None):
         gate.requests.delete(f"{self.url}/publishes", timeout=5).raise_for_status()
         cases = gate.plan("r", "javascript")
         for record in _publishes_for("javascript", cases):
             self.put(edit(json.dumps(record["json"], ensure_ascii=False)), dict(record["headers"]), compress)
+        if extra_publish:
+            record = _publishes_for("javascript", cases)[0]
+            extra_publish(json.dumps(record["json"]), dict(record["headers"]))
         with mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.time, "sleep"):
@@ -1117,6 +1122,29 @@ class CollectorEndToEndTest(unittest.TestCase):
                 result = self.run_gate(compress=compress)
                 self.assertTrue(result["overall_pass"], result)
                 self.assertEqual(result["sdks"]["javascript"]["revenue"], "1000021.6")
+
+    def test_invalid_publish_transport_fails_even_with_a_complete_valid_plan(self):
+        for method, encoding, diagnostic in (
+                ("POST", None, "publish requires PUT, got POST"),
+                ("PATCH", None, "publish requires PUT, got PATCH"),
+                ("PUT", "gzip, gzip", "unsupported Content-Encoding"),
+                ("PUT", "br", "unsupported Content-Encoding"),
+                ("PUT", "", "unsupported Content-Encoding")):
+            with self.subTest(method=method, encoding=encoding):
+                def send_invalid(text, headers):
+                    if encoding is not None:
+                        headers["Content-Encoding"] = encoding
+                    self.assertEqual(self.put(text, headers, method=method), 400)
+
+                result = self.run_gate(extra_publish=send_invalid)
+                self.assertFalse(result["overall_pass"])
+                errors = result["sdks"]["javascript"]["errors"]
+                self.assertTrue(any(diagnostic in error for error in errors), errors)
+                response = gate.requests.get(f"{self.url}/publishes", timeout=5)
+                response.raise_for_status()
+                rejected = response.json()["publishes"][-1]
+                self.assertEqual(rejected["method"], method)
+                self.assertIsNone(rejected["json"])
 
     def test_a_numerically_distinct_wire_amount_fails(self):
         # 0.1 and 0.100000000000000001 are the same float; only the raw body distinguishes them.
@@ -1345,7 +1373,7 @@ if args[0] == 'compose':
         if failure == 'up-before-create':
             sys.exit(37)
         project = os.environ['COMPOSE_PROJECT_NAME']
-        # Succeeds but keeps the existing containers, so only UP_DONE marks them as this run's.
+        # Succeeds but keeps existing containers; successful up makes them this run's.
         if failure == 'up-keeps-existing':
             sys.exit(0)
         for service in params[2:]:
@@ -1400,14 +1428,11 @@ with open(os.environ['STATE'], 'w') as out:
         return done, calls, state, unrelated
 
     def test_the_report_reaches_the_host_through_the_orchestrator_results_mount(self):
-        import re
+        import yaml
         with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
-            compose = src.read()
-        start = compose.index("\n  orchestrator:") + 1
-        following = re.search(r"(?m)^  [A-Za-z0-9_-]+:\s*$", compose[start + 1:])
-        orchestrator = compose[start:start + 1 + following.start()] if following else compose[start:]
-        # Writable: a :ro suffix would make the gate unable to write the report.
-        self.assertRegex(orchestrator, r"(?m)^\s*- \./test-results:/results\s*$")
+            compose = yaml.safe_load(src)
+        # Exact short-form mount: a :ro suffix would prevent writing the report.
+        self.assertIn("./test-results:/results", compose["services"]["orchestrator"]["volumes"])
         with open(os.path.join(ROOT, "run-local-collector-tests.sh"), encoding="utf-8") as src:
             launcher = src.read()
         self.assertRegex(launcher, r"--report /results/local-collector\.json")

@@ -22,8 +22,8 @@ final class WrapperTransport implements Transport {
 
     // The one HTTP transport both routes share, or null when neither goes over HTTP; closed once.
     private final Transport http;
-    private final Transport fetchDelegate;
-    private final Transport publishDelegate;
+    private final boolean fetchOverHttp;
+    private final boolean publishOverHttp;
     private final boolean failLoad;
     private final long throttleMs;
     private final ConcurrentLinkedQueue<String> nextPayloads = new ConcurrentLinkedQueue<>();
@@ -35,8 +35,8 @@ final class WrapperTransport implements Transport {
      */
     WrapperTransport(boolean fetchOverHttp, boolean publishOverHttp, boolean failLoad, long throttleMs) {
         this.http = (fetchOverHttp || publishOverHttp) ? JdkHttpTransport.create() : null;
-        this.fetchDelegate = fetchOverHttp ? http : null;
-        this.publishDelegate = publishOverHttp ? http : null;
+        this.fetchOverHttp = fetchOverHttp;
+        this.publishOverHttp = publishOverHttp;
         this.failLoad = failLoad;
         this.throttleMs = throttleMs;
     }
@@ -46,7 +46,7 @@ final class WrapperTransport implements Transport {
     }
 
     boolean fetchesFromMemory() {
-        return fetchDelegate == null;
+        return !fetchOverHttp;
     }
 
     void queuePayload(String json) {
@@ -71,15 +71,15 @@ final class WrapperTransport implements Transport {
         if (failNextPublish.compareAndSet(true, false)) {
             return CompletableFuture.completedFuture(new Response(500, "Publish failed", null));
         }
-        if (publishDelegate == null) {
+        if (!publishOverHttp) {
             return CompletableFuture.completedFuture(new Response(200, "OK", new byte[0]));
         }
-        return publishDelegate.send(request);
+        return http.send(request);
     }
 
     private CompletableFuture<Response> fetch(Request request) {
-        if (fetchDelegate != null) {
-            return fetchDelegate.send(request);
+        if (fetchOverHttp) {
+            return http.send(request);
         }
         String next = nextPayloads.poll();
         return CompletableFuture.completedFuture(new Response(200, "OK",
