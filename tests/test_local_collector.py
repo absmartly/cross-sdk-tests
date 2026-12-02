@@ -1386,7 +1386,6 @@ with open(os.environ['STATE'], 'w') as out:
         import re
         with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
             compose = src.read()
-        # The orchestrator service block, up to the next top-level service key.
         start = compose.index("\n  orchestrator:") + 1
         following = re.search(r"(?m)^  [A-Za-z0-9_-]+:\s*$", compose[start + 1:])
         orchestrator = compose[start:start + 1 + following.start()] if following else compose[start:]

@@ -1949,7 +1949,7 @@ class StaticRepoChecks(unittest.TestCase):
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
         "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
         "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
-        "elixir-sdk": ("feat/switchbacks", None),
+        "elixir-sdk": ("main", "00eb80ae330d39507696be4ca1a5f21892964f42"),
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
         "java-sdk": ("next/major", None),
@@ -2010,6 +2010,25 @@ class StaticRepoChecks(unittest.TestCase):
                 self.assertEqual(branches.get(repo), branch)
                 self.assertEqual(revisions.get(repo), revision)
         self.assertEqual(set(revisions), {r for r, (_, rev) in self.EXPECTED_PINS.items() if rev})
+
+    def test_pin_comment_table_matches_sdk_revisions(self):
+        """The sdk-branches.sh comment table has one row per round input, matching the maps it documents."""
+        with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
+            text = src.read()
+        rows = re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)(?:\s+@\s+([0-9a-f]{7,40})\b)?", text)
+        revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
+        repos = [repo for repo, _, _ in rows]
+        self.assertEqual(len(repos), len(set(repos)), "a repo has more than one row")
+        for repo, branch, sha in rows:
+            with self.subTest(repo=repo):
+                self.assertEqual(branches.get(repo), branch)
+                self.assertEqual(revisions.get(repo, "")[:len(sha)] if sha else revisions.get(repo), sha or None)
+        # Every pinned repo and every repo still on an open companion branch has a row. The JS-family
+        # wrapper branches and the java-v1 tag have their own paragraphs.
+        unmerged = {repo for repo, branch in branches.items() if repo not in revisions and branch != "main"
+                    and (repo not in {"react-sdk", "vue2-sdk", "vue3-sdk", "java-sdk-v1"}
+                         or branch.startswith("feat/switchbacks"))}
+        self.assertEqual(set(repos), (set(revisions) - {"flutter-sdk-v2"}) | unmerged)
 
     def test_readme_scenario_count(self):
         with open(os.path.join(REPO_ROOT, "README.md")) as src:

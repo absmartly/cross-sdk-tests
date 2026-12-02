@@ -22,9 +22,10 @@
 # lane's clone fails:
 #   cpp-sdk        main @ ebb286b    cpp-sdk 1.1.0 (holdouts), tag v1.1.0. Holdouts-only until 1.2.0 (cpp-sdk#6).
 #   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
-#   elixir-sdk     feat/switchbacks  elixir-sdk#6 (stacked on #5 holdouts)
+#   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks) merge commit, tag v1.4.0.
+#   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
@@ -34,9 +35,6 @@
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0 (switchbacks #15 merged), tag v1.6.0; the `swift-v1`
 #                                    lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires holdouts.
-# Not every switchbacks branch contains its holdouts PR's latest head: elixir feat/switchbacks is
-# behind its feat/holdouts, so that lane tests switchback over an older holdouts port. Merge holdouts
-# into switchbacks in that SDK repo and re-run the lane before merge.
 # SDK_REVISIONS pins a repo to an exact commit, so a later push to its branch cannot change
 # what this commit tests.
 # Flutter 2.2.0 compatibility is separate from flutter-sdk 3.x. The v2 checkout pins
@@ -48,6 +46,7 @@ declare -A SDK_REVISIONS=(
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
+  ["elixir-sdk"]="00eb80ae330d39507696be4ca1a5f21892964f42"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -66,7 +65,7 @@ declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"
   ["dotnet-sdk"]="main"
-  ["elixir-sdk"]="feat/switchbacks"
+  ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
   ["go-sdk"]="main"
   # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
