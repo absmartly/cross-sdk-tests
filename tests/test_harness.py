@@ -2019,9 +2019,13 @@ class StaticRepoChecks(unittest.TestCase):
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
         self.assertTrue(rows)
         # Every row, pinned or not, names the branch the lane checks out.
-        for repo, branch in re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)\s", text):
+        branch_rows = re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)\s", text)
+        for repo, branch in branch_rows:
             with self.subTest(repo=repo, row="branch"):
                 self.assertEqual(branches.get(repo), branch)
+        # The table covers every pinned repo and every repo still on an open switchback branch.
+        unmerged = {repo for repo, branch in branches.items() if branch.startswith("feat/switchbacks")}
+        self.assertLessEqual((set(revisions) - {"flutter-sdk-v2"}) | unmerged, {repo for repo, _ in branch_rows})
         for repo, branch, sha in rows:
             with self.subTest(repo=repo):
                 self.assertIn(repo, revisions, f"{repo} has a pinned row but no SDK_REVISIONS entry")
