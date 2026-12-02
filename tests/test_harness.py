@@ -1973,6 +1973,18 @@ class StaticRepoChecks(unittest.TestCase):
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
     }
 
+    def test_ci_wrapper_build_checkouts_do_not_persist_job_credentials(self):
+        import yaml
+        with open(os.path.join(REPO_ROOT, ".github/workflows/cross-sdk.yml")) as src:
+            jobs = yaml.safe_load(src)["jobs"]
+        for job in ("cross-sdk", "local-collector-gate"):
+            with self.subTest(job=job):
+                steps = jobs[job]["steps"]
+                checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+                self.assertIs(checkout["with"]["persist-credentials"], False)
+                sdk_checkout = next(step for step in steps if 'checkout_sdk "$repo"' in step.get("run", ""))
+                self.assertNotIn("SDK_CLONE_PREFIX", json.dumps(sdk_checkout))
+
     def test_flutter_v2_collector_and_unit_registration(self):
         import yaml
         with open(os.path.join(REPO_ROOT, ".github/workflows/cross-sdk.yml")) as src:
