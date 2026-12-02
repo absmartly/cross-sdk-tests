@@ -2025,8 +2025,9 @@ class StaticRepoChecks(unittest.TestCase):
                 self.assertEqual(branches.get(repo), branch)
         # The table covers every pinned repo and every repo still on an open companion branch. The
         # JS-family wrapper branches and the java-v1 tag have their own paragraphs.
-        unmerged = {repo for repo, branch in branches.items() if repo not in revisions and branch != "main"}
-        unmerged -= {"react-sdk", "vue2-sdk", "vue3-sdk", "java-sdk-v1"}
+        unmerged = {repo for repo, branch in branches.items() if repo not in revisions and branch != "main"
+                    and (repo not in {"react-sdk", "vue2-sdk", "vue3-sdk", "java-sdk-v1"}
+                         or branch.startswith("feat/switchbacks"))}
         self.assertLessEqual((set(revisions) - {"flutter-sdk-v2"}) | unmerged, {repo for repo, _ in branch_rows})
         for repo, branch, sha in rows:
             with self.subTest(repo=repo):
