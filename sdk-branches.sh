@@ -25,6 +25,7 @@
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks) merge commit, tag v1.4.0.
+#   java-sdk       next/major        java-sdk#27 (2.0.0, next/major -> main); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
