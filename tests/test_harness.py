@@ -2014,9 +2014,14 @@ class StaticRepoChecks(unittest.TestCase):
     def test_pin_comment_table_matches_sdk_revisions(self):
         """Each "<repo>  <branch> @ <sha>" row in the sdk-branches.sh comment table names the pinned revision."""
         with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
-            rows = re.findall(r"(?m)^#   ([a-z0-9-]+)\s+(\S+) @ ([0-9a-f]{7,40})\b", src.read())
+            text = src.read()
+        rows = re.findall(r"(?m)^#   ([a-z0-9-]+)\s+(\S+) @ ([0-9a-f]{7,40})\b", text)
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
         self.assertTrue(rows)
+        # Every row, pinned or not, names the branch the lane checks out.
+        for repo, branch in re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)\s", text):
+            with self.subTest(repo=repo, row="branch"):
+                self.assertEqual(branches.get(repo), branch)
         for repo, branch, sha in rows:
             with self.subTest(repo=repo):
                 self.assertIn(repo, revisions, f"{repo} has a pinned row but no SDK_REVISIONS entry")
