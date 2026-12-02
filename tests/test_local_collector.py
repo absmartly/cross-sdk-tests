@@ -60,6 +60,14 @@ class CollectorServerTest(unittest.TestCase):
         self.assertEqual(len(recorded["requests"]), 3)
         self.assertIn(["X-Agent", "absmartly-go-sdk/1.2.0"], recorded["requests"][0]["headers"])
 
+    def test_context_get_with_zero_content_length_is_a_fetch(self):
+        for length in ("0", "00"):
+            with self.subTest(length=length):
+                status, body = self.request("GET", "/v1/context", headers={"Content-Length": length})
+                self.assertEqual((status, body), (200, collector.context_data()))
+        self.assertEqual(self.request("GET", "/publishes")[1], {"publishes": []})
+        self.assertEqual(len(self.request("GET", "/requests")[1]["requests"]), 2)
+
     def test_publish_body_and_headers_stored_verbatim(self):
         raw = '{"hashed":true,"goals":[{"name":"purchase","properties":{"amount":0.1,"n":null,"u":"用戶🧪","x":10.0}}]}'
         headers = {"X-Agent": "absmartly-python-sdk/0.4.0", "X-API-Key": "k", "X-Application": "e2e-tests",
@@ -929,22 +937,15 @@ class GateRunTest(unittest.TestCase):
         cases = gate.plan("r", "javascript")
         for label, body in (("null requests", {"requests": None}), ("bare list", ["x"]), ("bad row", {"requests": ["x"]})):
             with self.subTest(label):
-                with mock.patch.object(gate, "drive", return_value=[]), \
-                     mock.patch.object(gate, "fetch_publishes", return_value=(_publishes_for("javascript", cases), None)), \
-                     mock.patch.object(gate.requests, "delete"), \
-                     mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda body=body: body)):
-                    result = gate.run({"javascript": "http://w"}, "http://c", "e2e-tests", "production", "r")
+                response = mock.Mock(json=lambda: body)
+                result = self.run_with_logs("javascript", _publishes_for("javascript", cases), response)
                 self.assertFalse(result["overall_pass"])
 
     def test_an_http_error_from_the_request_log_fails_even_with_a_valid_looking_body(self):
         cases = gate.plan("r", "javascript")
         error = gate.requests.HTTPError("503 Server Error: Service Unavailable")
         response = mock.Mock(json=lambda: {"requests": []}, raise_for_status=mock.Mock(side_effect=error))
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(_publishes_for("javascript", cases), None)), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.requests, "get", return_value=response):
-            result = gate.run({"javascript": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        result = self.run_with_logs("javascript", _publishes_for("javascript", cases), response)
         self.assertFalse(result["overall_pass"])
         self.assertTrue(any(e.startswith("collector request log unavailable") for e in result["transport_errors"]),
                         result.get("transport_errors"))
