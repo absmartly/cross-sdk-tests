@@ -288,11 +288,14 @@ def drive(sdk: str, base_url: str, cases: List[Dict[str, Any]], timeout: float =
                 errors.append(f"{case['name']}: wrapper returned an invalid /context response: {created.text[:200]}")
                 continue
             context_id = result.get("contextId")
-            if not context_id or result.get("ready") is not True or result.get("failed"):
+            if not context_id:
                 errors.append(f"{case['name']}: context not ready: {created.text[:200]}")
                 continue
             url = f"{base_url}/context/{context_id}"
             try:
+                if result.get("ready") is not True or result.get("failed"):
+                    errors.append(f"{case['name']}: context not ready: {created.text[:200]}")
+                    continue
                 requests.post(f"{url}/treatment", json={"experimentName": EXPERIMENT_NAME},
                               timeout=timeout).raise_for_status()
                 if "session_id" in case["units"]:
