@@ -288,12 +288,9 @@ def drive(sdk: str, base_url: str, cases: List[Dict[str, Any]], timeout: float =
                 errors.append(f"{case['name']}: wrapper returned an invalid /context response: {created.text[:200]}")
                 continue
             context_id = result.get("contextId")
-            if not context_id:
-                errors.append(f"{case['name']}: context not ready: {created.text[:200]}")
-                continue
-            url = f"{base_url}/context/{context_id}"
+            url = f"{base_url}/context/{context_id}" if context_id else None
             try:
-                if result.get("ready") is not True or result.get("failed"):
+                if url is None or result.get("ready") is not True or result.get("failed"):
                     errors.append(f"{case['name']}: context not ready: {created.text[:200]}")
                     continue
                 requests.post(f"{url}/treatment", json={"experimentName": EXPERIMENT_NAME},
@@ -308,10 +305,11 @@ def drive(sdk: str, base_url: str, cases: List[Dict[str, Any]], timeout: float =
                     requests.post(f"{url}/track", json=body, timeout=timeout).raise_for_status()
                 requests.post(f"{url}/publish", timeout=timeout).raise_for_status()
             finally:
-                try:
-                    requests.delete(url, timeout=10).raise_for_status()
-                except requests.RequestException as cleanup_exc:
-                    errors.append(f"{case['name']}: context cleanup failed: {cleanup_exc}")
+                if url is not None:
+                    try:
+                        requests.delete(url, timeout=10).raise_for_status()
+                    except requests.RequestException as cleanup_exc:
+                        errors.append(f"{case['name']}: context cleanup failed: {cleanup_exc}")
         except requests.RequestException as exc:
             errors.append(f"{case['name']}: wrapper call failed: {exc}")
     return errors

@@ -2015,16 +2015,16 @@ class StaticRepoChecks(unittest.TestCase):
         """The sdk-branches.sh comment table has one row per round input, matching the maps it documents."""
         with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
             text = src.read()
-        row_pattern = re.compile(r"^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+([^\s@]+)(?:\s*(@)\s*(\S*))?")
+        row_pattern = re.compile(r"^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+([^\s@]+)(?:\s*@\s*(\S*))?")
         rows = [match.groups() for line in text.splitlines() if (match := row_pattern.match(line))]
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
-        repos = [repo for repo, _, _, _ in rows]
+        repos = [repo for repo, _, _ in rows]
         self.assertEqual(len(repos), len(set(repos)), "a repo has more than one row")
-        for repo, branch, annotation, sha in rows:
+        for repo, branch, sha in rows:
             with self.subTest(repo=repo):
                 self.assertEqual(branches.get(repo), branch)
                 revision = revisions.get(repo)
-                if annotation:
+                if sha is not None:
                     self.assertRegex(sha, r"\A[0-9a-f]{7,40}\Z")
                     self.assertTrue(revision and revision.startswith(sha), f"{repo}: {sha} is not a prefix of {revision}")
                 else:
