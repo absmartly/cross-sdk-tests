@@ -2012,29 +2012,23 @@ class StaticRepoChecks(unittest.TestCase):
         self.assertEqual(set(revisions), {r for r, (_, rev) in self.EXPECTED_PINS.items() if rev})
 
     def test_pin_comment_table_matches_sdk_revisions(self):
-        """Each "<repo>  <branch> @ <sha>" row in the sdk-branches.sh comment table names the pinned revision."""
+        """The sdk-branches.sh comment table has one row per round input, matching the maps it documents."""
         with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
             text = src.read()
-        rows = re.findall(r"(?m)^#   ([a-z0-9-]+)\s+(\S+) @ ([0-9a-f]{7,40})\b", text)
+        rows = re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)(?:\s+@\s+([0-9a-f]{7,40})\b)?", text)
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
-        self.assertTrue(rows)
-        # Every row, pinned or not, names the branch the lane checks out.
-        branch_rows = re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+(\S+)\s", text)
-        for repo, branch in branch_rows:
-            with self.subTest(repo=repo, row="branch"):
+        repos = [repo for repo, _, _ in rows]
+        self.assertEqual(len(repos), len(set(repos)), "a repo has more than one row")
+        for repo, branch, sha in rows:
+            with self.subTest(repo=repo):
                 self.assertEqual(branches.get(repo), branch)
-        # The table covers every pinned repo and every repo still on an open companion branch. The
-        # JS-family wrapper branches and the java-v1 tag have their own paragraphs.
+                self.assertEqual(revisions.get(repo, "")[:len(sha)] if sha else revisions.get(repo), sha or None)
+        # Every pinned repo and every repo still on an open companion branch has a row. The JS-family
+        # wrapper branches and the java-v1 tag have their own paragraphs.
         unmerged = {repo for repo, branch in branches.items() if repo not in revisions and branch != "main"
                     and (repo not in {"react-sdk", "vue2-sdk", "vue3-sdk", "java-sdk-v1"}
                          or branch.startswith("feat/switchbacks"))}
-        self.assertLessEqual((set(revisions) - {"flutter-sdk-v2"}) | unmerged, {repo for repo, _ in branch_rows})
-        for repo, branch, sha in rows:
-            with self.subTest(repo=repo):
-                self.assertIn(repo, revisions, f"{repo} has a pinned row but no SDK_REVISIONS entry")
-                self.assertTrue(revisions[repo].startswith(sha), f"{repo} row names {sha}, pin is {revisions[repo]}")
-                self.assertEqual(branches.get(repo), branch)
-        self.assertEqual({repo for repo, _, _ in rows}, set(revisions) - {"flutter-sdk-v2"})
+        self.assertEqual(set(repos), (set(revisions) - {"flutter-sdk-v2"}) | unmerged)
 
     def test_readme_scenario_count(self):
         with open(os.path.join(REPO_ROOT, "README.md")) as src:
