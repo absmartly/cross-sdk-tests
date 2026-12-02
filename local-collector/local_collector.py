@@ -276,9 +276,10 @@ def make_handler(store):
             self.body_consumed = False
             if not super().parse_request():
                 return False
-            if self.command not in ("GET", "PUT") and _strip_prefix(urlsplit(self.path).path) == "/context":
-                self._receive_publish()
-                return False
+            if _strip_prefix(urlsplit(self.path).path) == "/context":
+                if self.command != "PUT" and (self.command != "GET" or self._unread_body()):
+                    self._receive_publish()
+                    return False
             return True
 
         def do_GET(self):

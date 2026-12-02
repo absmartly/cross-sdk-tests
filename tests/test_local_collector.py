@@ -720,6 +720,15 @@ class GateVerifyTest(unittest.TestCase):
                 self.assertFalse(result["pass"], name)
 
 class GateRunTest(unittest.TestCase):
+    def run_with_logs(self, sdk, publishes, response=None):
+        if response is None:
+            response = mock.Mock(json=lambda: {"requests": []})
+        with mock.patch.object(gate, "drive", return_value=[]), \
+             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
+             mock.patch.object(gate.requests, "delete"), \
+             mock.patch.object(gate.requests, "get", return_value=response):
+            return gate.run({sdk: "http://w"}, "http://c", "e2e-tests", "production", "r")
+
     def test_run_drives_wrapper_and_fails_closed_on_wrapper_errors(self):
         server = collector.make_server("127.0.0.1", 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -739,11 +748,7 @@ class GateRunTest(unittest.TestCase):
         publishes = _publishes_for("python", [c for c in cases if c["name"] != "null_value"])
         for record in publishes:
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
-            result = gate.run({"python": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        result = self.run_with_logs("python", publishes)
         self.assertTrue(result["overall_pass"], result["sdks"]["python"]["errors"])
 
     def test_a_rejected_publish_still_fails_under_an_exception_policy(self):
@@ -754,11 +759,7 @@ class GateRunTest(unittest.TestCase):
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         publishes.append({"seq": 99, "json": None, "parseError": "number out of range: 1e400",
                           "rawBody": '{"amount": 1e400}', "headers": []})
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
-            result = gate.run({"python": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        result = self.run_with_logs("python", publishes)
         self.assertFalse(result["overall_pass"])
         self.assertIn("publish #99 is not a JSON object: number out of range: 1e400",
                       result["sdks"]["python"]["errors"])
@@ -773,11 +774,7 @@ class GateRunTest(unittest.TestCase):
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         if mutate:
             mutate(publishes)
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
-            return gate.run({"python": "http://w"}, "http://c", "e2e-tests", "production", "r"), cases
+        return self.run_with_logs("python", publishes), cases
 
     def test_an_excepted_unit_cannot_ride_on_an_applicable_case_publish(self):
         names = [c["name"] for c in gate.plan("r", "python")]
@@ -831,11 +828,7 @@ class GateRunTest(unittest.TestCase):
     def run_with(self, extra, mutate=None):
         cases = gate.plan("r", "javascript")
         publishes = _publishes_for("javascript", cases, mutate) + extra
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
-            return gate.run({"javascript": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        return self.run_with_logs("javascript", publishes)
 
     def test_every_publish_must_belong_to_the_plan(self):
         self.assertTrue(self.run_with([])["overall_pass"])
@@ -1106,10 +1099,11 @@ class CollectorEndToEndTest(unittest.TestCase):
     def run_gate(self, edit=lambda text: text, compress=False, extra_publish=None):
         gate.requests.delete(f"{self.url}/publishes", timeout=5).raise_for_status()
         cases = gate.plan("r", "javascript")
-        for record in _publishes_for("javascript", cases):
+        publishes = _publishes_for("javascript", cases)
+        for record in publishes:
             self.put(edit(json.dumps(record["json"], ensure_ascii=False)), dict(record["headers"]), compress)
         if extra_publish:
-            record = _publishes_for("javascript", cases)[0]
+            record = publishes[0]
             extra_publish(json.dumps(record["json"]), dict(record["headers"]))
         with mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate.requests, "delete"), \
@@ -1125,6 +1119,7 @@ class CollectorEndToEndTest(unittest.TestCase):
 
     def test_invalid_publish_transport_fails_even_with_a_complete_valid_plan(self):
         for method, encoding, diagnostic in (
+                ("GET", None, "publish requires PUT, got GET"),
                 ("POST", None, "publish requires PUT, got POST"),
                 ("PATCH", None, "publish requires PUT, got PATCH"),
                 ("PUT", "gzip, gzip", "unsupported Content-Encoding"),
