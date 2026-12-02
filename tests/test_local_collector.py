@@ -1017,31 +1017,46 @@ class WrapperResponseTest(unittest.TestCase):
                 self.assertEqual(posts, 1)
 
     def test_a_registered_failed_context_is_cleaned_up_before_the_next_case(self):
-        failed = {"result": {"contextId": "failed", "ready": False, "failed": True}}
-        healthy = {"result": {"contextId": "healthy", "ready": True, "failed": False}}
         cases = gate.plan("r", "javascript")[:2]
-        responses = iter((failed, healthy))
+        for ready, failed in ((False, False), (True, True)):
+            with self.subTest(ready=ready, failed=failed):
+                responses = iter((
+                    {"contextId": "rejected", "ready": ready, "failed": failed},
+                    {"contextId": "healthy", "ready": True, "failed": False},
+                ))
+                trace = []
 
-        def post(url, **kwargs):
-            if url == "http://w/context":
-                payload = next(responses)
-                return mock.Mock(status_code=200, text=str(payload), json=lambda: payload)
-            self.assertTrue(url.startswith("http://w/context/healthy/"), url)
-            return mock.Mock()
+                def post(url, **kwargs):
+                    trace.append(("POST", url))
+                    if url == "http://w/context":
+                        payload = {"result": next(responses)}
+                        return mock.Mock(status_code=200, text=str(payload), json=lambda: payload)
+                    self.assertTrue(url.startswith("http://w/context/healthy/"), url)
+                    return mock.Mock()
 
-        with mock.patch.object(gate.requests, "post", side_effect=post), \
-             mock.patch.object(gate.requests, "delete", side_effect=[
-                 gate.requests.ReadTimeout("cleanup slow"), mock.Mock(),
-             ]) as delete:
-            errors = gate.drive("javascript", "http://w", cases)
+                def delete(url, **kwargs):
+                    trace.append(("DELETE", url))
+                    response = mock.Mock()
+                    if url.endswith("/rejected"):
+                        response.raise_for_status.side_effect = gate.requests.HTTPError("500 cleanup failed")
+                    return response
 
-        self.assertEqual(delete.call_args_list, [
-            mock.call("http://w/context/failed", timeout=10),
-            mock.call("http://w/context/healthy", timeout=10),
-        ])
-        self.assertEqual(len(errors), 2)
-        self.assertIn(f"{cases[0]['name']}: context not ready", errors[0])
-        self.assertIn(f"{cases[0]['name']}: context cleanup failed: cleanup slow", errors[1])
+                with mock.patch.object(gate.requests, "post", side_effect=post), \
+                     mock.patch.object(gate.requests, "delete", side_effect=delete):
+                    errors = gate.drive("javascript", "http://w", cases)
+
+                self.assertEqual(trace[:3], [
+                    ("POST", "http://w/context"),
+                    ("DELETE", "http://w/context/rejected"),
+                    ("POST", "http://w/context"),
+                ])
+                self.assertEqual(trace[-2:], [
+                    ("POST", "http://w/context/healthy/publish"),
+                    ("DELETE", "http://w/context/healthy"),
+                ])
+                self.assertEqual(len(errors), 2)
+                self.assertIn(f"{cases[0]['name']}: context not ready", errors[0])
+                self.assertIn(f"{cases[0]['name']}: context cleanup failed: 500 cleanup failed", errors[1])
 
     def test_malformed_json_in_a_2xx_context_response_is_a_reported_wrapper_failure(self):
         created = mock.Mock(status_code=200, text="{not json", json=mock.Mock(side_effect=ValueError("bad json")))

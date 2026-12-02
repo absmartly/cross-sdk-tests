@@ -2015,7 +2015,8 @@ class StaticRepoChecks(unittest.TestCase):
         """The sdk-branches.sh comment table has one row per round input, matching the maps it documents."""
         with open(os.path.join(REPO_ROOT, "sdk-branches.sh"), encoding="utf-8") as src:
             text = src.read()
-        rows = re.findall(r"(?m)^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)[ \t]+([^\s@]+)(?:[ \t]*(@)[ \t]*(\S*))?", text)
+        row_pattern = re.compile(r"^#   ([a-z0-9]+(?:-[a-z0-9]+)*-sdk(?:-v\d+)?)\s+([^\s@]+)(?:\s*(@)\s*(\S*))?")
+        rows = [match.groups() for line in text.splitlines() if (match := row_pattern.match(line))]
         revisions, branches = sdk_pins("SDK_REVISIONS"), sdk_pins("SDK_BRANCHES")
         repos = [repo for repo, _, _, _ in rows]
         self.assertEqual(len(repos), len(set(repos)), "a repo has more than one row")
