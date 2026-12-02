@@ -128,8 +128,9 @@ class EventCollector(ContextEventLogger):
 
     def _serialize(self, data):
         if isinstance(data, PublishEvent):
-            # Report a publish as the SDK sends it: its serializer strips
-            # nulls, so a null attribute value is not on the wire.
+            # Report a publish as the SDK sends it: its serializer leaves
+            # out null fields (a null attribute value is not on the wire)
+            # but keeps nulls inside goal properties and attribute values.
             return json.loads(DefaultContextEventSerializer().serialize(data))
         try:
             return jsons.dump(data)

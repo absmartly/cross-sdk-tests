@@ -734,12 +734,47 @@ class GateRunTest(unittest.TestCase):
         self.assertFalse(result["overall_pass"])
         self.assertIn("case: wrapper 500", result["sdks"]["javascript"]["errors"])
 
+    @staticmethod
+    def null_exception_policy():
+        # The policy shape a reviewed nullPropertyValues exception takes. No SDK has one since
+        # python3-sdk 0.5.0 keeps null property values; the mechanism is still tested on python.
+        policy = copy.deepcopy(gate.load_policy())
+        e2e = policy["sdks"]["python"]["e2e"]
+        e2e["required"] = [c for c in e2e["required"] if c != "nullPropertyValues"]
+        e2e.setdefault("unsupported", {})["nullPropertyValues"] = "test fixture: reviewed exception"
+        return policy
+
+    def test_python_verifies_null_property_values(self):
+        # python3-sdk 0.5.0: {"amount": null} reaches the collector as sent, so null_value is verified.
+        self.assertIn("nullPropertyValues", gate.load_policy()["sdks"]["python"]["e2e"]["required"])
+        cases = gate.plan("r", "python")
+        publishes = _publishes_for("python", cases)
+        for record in publishes:
+            record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.5.0"]
+        with mock.patch.object(gate, "drive", return_value=[]), \
+             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
+             mock.patch.object(gate.requests, "delete"), \
+             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
+            result = gate.run({"python": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        self.assertTrue(result["overall_pass"], result["sdks"]["python"]["errors"])
+        self.assertEqual(10, result["sdks"]["python"]["exposures"])
+        self.assertEqual(19, result["sdks"]["python"]["goals"])
+        null_case = cases.index(next(c for c in cases if c["name"] == "null_value"))
+        publishes[null_case]["json"]["goals"][0]["properties"] = {}
+        with mock.patch.object(gate, "drive", return_value=[]), \
+             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
+             mock.patch.object(gate.requests, "delete"), \
+             mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
+            result = gate.run({"python": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        self.assertFalse(result["overall_pass"])
+
     def test_python_null_value_exception_follows_policy(self):
         cases = gate.plan("r", "python")
         publishes = _publishes_for("python", [c for c in cases if c["name"] != "null_value"])
         for record in publishes:
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
-        with mock.patch.object(gate, "drive", return_value=[]), \
+        with mock.patch.object(gate, "load_policy", return_value=self.null_exception_policy()), \
+             mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
@@ -754,7 +789,8 @@ class GateRunTest(unittest.TestCase):
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         publishes.append({"seq": 99, "json": None, "parseError": "number out of range: 1e400",
                           "rawBody": '{"amount": 1e400}', "headers": []})
-        with mock.patch.object(gate, "drive", return_value=[]), \
+        with mock.patch.object(gate, "load_policy", return_value=self.null_exception_policy()), \
+             mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):
@@ -773,7 +809,8 @@ class GateRunTest(unittest.TestCase):
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         if mutate:
             mutate(publishes)
-        with mock.patch.object(gate, "drive", return_value=[]), \
+        with mock.patch.object(gate, "load_policy", return_value=self.null_exception_policy()), \
+             mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.requests, "get", return_value=mock.Mock(json=lambda: {"requests": []})):

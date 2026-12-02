@@ -449,10 +449,20 @@ def test_numbers_compare_by_value_not_spelling(runner):
         assert not runner._verify_arrival("javascript", case)["pass"]
 
 
-def test_python_null_value_is_reviewed_exception(runner):
+def test_python_null_value_is_verified(runner):
+    # python3-sdk 0.5.0 keeps null property values, so python verifies null_value like every lane.
     case = next(c for c in case_specs(runner.run_id, "python") if c["name"] == "null_value")
-    assert "strip_nulls" in runner._case_skip("python", case)
+    assert runner._case_skip("python", case) is None
     assert runner._case_skip("go", next(c for c in case_specs(runner.run_id, "go") if c["name"] == "null_value")) is None
+
+
+def test_null_value_follows_a_reviewed_exception(runner):
+    # The exception mechanism still skips with the policy's reason when an SDK lists one.
+    e2e = runner.capability_policy["sdks"]["python"]["e2e"]
+    e2e["required"] = [c for c in e2e["required"] if c != "nullPropertyValues"]
+    e2e.setdefault("unsupported", {})["nullPropertyValues"] = "fixture: strips null property values"
+    case = next(c for c in case_specs(runner.run_id, "python") if c["name"] == "null_value")
+    assert "strips null" in runner._case_skip("python", case)
 
 
 # --- One test per false-pass mutant: each fails if the matching check is removed. ---

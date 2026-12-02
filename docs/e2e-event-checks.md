@@ -39,8 +39,8 @@ Comparisons use an absolute 1e-9 allowance for arithmetic noise, never rounding 
 - Nested order.total: goal_property path is `order/total` (backend slash path grammar).
 - Booleans: separate true and false property-filtered goal_count metrics.
 - Missing properties, null properties, null amount: goal_count increases, amount sum zero.
-  `null_value` is a reviewed exception for python (`e2e.unsupported.nullPropertyValues`):
-  python3-sdk serializes with `strip_nulls=True` and sends `{}`; that is an SDK release gate.
+  Every SDK lane requires `nullPropertyValues` (python3-sdk 0.5.0 keeps nulls inside goal
+  properties, python3-sdk#18).
 
 Polling is #52's per-SDK readiness loop (participants, goals and revenue per SDK, within
 `--timeout`), plus one condition from the cases: one sentinel query per SDK (the batch case's goal

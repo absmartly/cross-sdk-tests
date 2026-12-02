@@ -126,11 +126,10 @@
       },
       "e2e": {
         "required": [
-          "preReadyGoals"
+          "preReadyGoals",
+          "nullPropertyValues"
         ],
-        "unsupported": {
-          "nullPropertyValues": "python3-sdk serializes publish events with jsons strip_nulls=True, so {\"amount\": null} reaches the collector as {}; reviewed release gate until the SDK keeps null property values"
-        }
+        "unsupported": {}
       }
     },
     "ruby": {
