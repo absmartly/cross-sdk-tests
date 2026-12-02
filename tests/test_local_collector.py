@@ -1018,7 +1018,7 @@ class WrapperResponseTest(unittest.TestCase):
 
     def test_a_registered_failed_context_is_cleaned_up_before_the_next_case(self):
         cases = gate.plan("r", "javascript")[:2]
-        for ready, failed in ((False, False), (True, True)):
+        for ready, failed in ((False, False), (True, True), ("false", False)):
             with self.subTest(ready=ready, failed=failed):
                 responses = iter((
                     {"contextId": "rejected", "ready": ready, "failed": failed},
