@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import base64
-import hashlib
 from collections import Counter
 from decimal import Decimal
 import json
@@ -16,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
-from e2e_cases import AGENT_LANGUAGE, case_specs, eq_filter, exact_json, matches, measured_total, metric_specs
+from e2e_cases import AGENT_LANGUAGE, case_specs, eq_filter, exact_json, matches, measured_total, metric_specs, unit_hash
 
 
 # Pass iff expected <= actual <= expected * OVER_PUBLISH_TOLERANCE. The small
@@ -552,13 +550,9 @@ class E2ERunner:
         payload = {"mode": "e2e", "units": units,
                    "attributes": {"e2e_sdk": sdk, "e2e_case": case["name"]}}
         if case.get("pre_ready"):
-            payload["preReadyGoals"] = [{"goalName": "purchase", "properties": g} for g in case["goals"]]
-        if case.get("pre_ready"):
             # Establish the unit's exposure before the pre-ready achievement:
             # analysis metrics count goals only after first exposure.
-            prime = dict(payload)
-            prime.pop("preReadyGoals")
-            primed = self._wrapper_post(base_url + "/context", prime, deadline=deadline)["result"]["contextId"]
+            primed = self._wrapper_post(base_url + "/context", dict(payload), deadline=deadline)["result"]["contextId"]
             prime_url = base_url + "/context/" + primed
             primed_ok = False
             try:
@@ -567,6 +561,7 @@ class E2ERunner:
                 primed_ok = True
             finally:
                 self._delete_context(prime_url, failing=not primed_ok)
+            payload["preReadyGoals"] = [{"goalName": "purchase", "properties": g} for g in case["goals"]]
         created = self._wrapper_post(base_url + "/context", payload, deadline=deadline)
         result = created.get("result", {})
         context_id = result.get("contextId")
@@ -660,7 +655,7 @@ class E2ERunner:
             units["session_id"] = case["session"]
         errors = []
         for unit_type, uid in units.items():
-            hashed = base64.urlsafe_b64encode(hashlib.md5(str(uid).encode("utf-8")).digest()).decode().rstrip("=")
+            hashed = unit_hash(uid)
             events = []
             for offset in range(0, 5000, 500):
                 rc, output = run_abs(["events", "list", "--from", "1d", "--unit-uid", hashed,

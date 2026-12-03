@@ -25,8 +25,6 @@ SDK's hashed unit, so the expected uids are hashed the same way
 """
 
 import argparse
-import base64
-import hashlib
 import json
 import os
 import sys
@@ -40,7 +38,7 @@ import requests
 for _dir in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "local-collector"), "/local-collector"):
     sys.path.insert(0, _dir)
 from local_collector import EXPERIMENT_ID, EXPERIMENT_NAME, SESSION_EXPERIMENT_ID, SESSION_EXPERIMENT_NAME  # noqa: E402
-from e2e_cases import AGENT_LANGUAGE, exact_json as _canonical  # noqa: E402
+from e2e_cases import AGENT_LANGUAGE, exact_json as _canonical, unit_hash  # noqa: E402
 
 # The planned cases: (case, goals). Properties cover nested objects, booleans,
 # integer/decimal/negative/zero/large numbers, Unicode, null and no properties.
@@ -54,10 +52,6 @@ GOAL_CASES: List[Tuple[str, List[Optional[Dict[str, Any]]]]] = [
     ("no_properties", [None]),
     ("repeated", [{"amount": 1}] * 5),
 ]
-
-
-def unit_hash(uid: Any) -> str:
-    return base64.urlsafe_b64encode(hashlib.md5(str(uid).encode("utf-8")).digest()).decode().rstrip("=")
 
 
 def plan(run_id: str, sdk: str) -> List[Dict[str, Any]]:

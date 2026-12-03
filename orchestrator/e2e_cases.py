@@ -1,4 +1,5 @@
 """Collector-arrival cases. Expectations describe calls planned, never wrapper successes."""
+import base64
 from decimal import Decimal
 import hashlib
 import json
@@ -13,6 +14,11 @@ AGENT_LANGUAGE = {
 }
 
 NUMERIC_VALUES = (10, 10.5, 0.1, -4, 0, 1000000)
+
+
+def unit_hash(uid) -> str:
+    """An SDK's hashed unit uid: MD5 of the UTF-8 string, base64url without padding."""
+    return base64.urlsafe_b64encode(hashlib.md5(str(uid).encode("utf-8")).digest()).decode().rstrip("=")
 
 
 def exact_number(value) -> str:
