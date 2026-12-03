@@ -1,4 +1,5 @@
 """Local collector service and the blocking gate's verifier, without Docker."""
+import contextlib
 import copy
 import gzip
 import http.client
@@ -20,15 +21,22 @@ import local_collector as collector  # noqa: E402
 import local_collector_gate as gate  # noqa: E402
 
 
+@contextlib.contextmanager
+def loopback(server=None):
+    """Serve the real collector (or `server`) on a free loopback port; yields (server, url)."""
+    server = server or collector.make_server("127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server, f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 class CollectorServerTest(unittest.TestCase):
     def setUp(self):
-        self.server = collector.make_server("127.0.0.1", 0)
+        self.server, _ = self.enterContext(loopback())
         self.port = self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
 
     def request(self, method, path, body=None, headers=None, timeout=5):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)
@@ -193,18 +201,12 @@ class CollectorServerTest(unittest.TestCase):
         # before the whole-body deadline.
         import socket, time as clock
         self.assertGreater(collector.REQUEST_DEADLINE_S, 5)
-        with mock.patch.object(collector, "REQUEST_TIMEOUT_S", 1):
-            server = collector.make_server("127.0.0.1", 0)
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            try:
-                with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=15) as sock:
-                    sock.sendall(b"PUT /context HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{}")
-                    started = clock.monotonic()
-                    reply = sock.recv(4096)
-                    elapsed = clock.monotonic() - started
-            finally:
-                server.shutdown()
-                server.server_close()
+        with mock.patch.object(collector, "REQUEST_TIMEOUT_S", 1), loopback() as (server, _):
+            with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=15) as sock:
+                sock.sendall(b"PUT /context HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{}")
+                started = clock.monotonic()
+                reply = sock.recv(4096)
+                elapsed = clock.monotonic() - started
         self.assertTrue(reply.startswith(b"HTTP/1.1 400"), reply[:80])
         self.assertLess(elapsed, 3)
 
@@ -738,16 +740,10 @@ class GateRunTest(unittest.TestCase):
             return gate.run({sdk: "http://w"}, "http://c", "e2e-tests", "production", "r")
 
     def test_run_drives_wrapper_and_fails_closed_on_wrapper_errors(self):
-        server = collector.make_server("127.0.0.1", 0)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{server.server_address[1]}"
-        try:
-            with mock.patch.object(gate, "drive", return_value=["case: wrapper 500"]), \
-                 mock.patch.object(gate, "fetch_publishes", return_value=([], None)):
-                result = gate.run({"javascript": "http://w"}, url, "e2e-tests", "production", "r1")
-        finally:
-            server.shutdown()
-            server.server_close()
+        with loopback() as (_, url), \
+             mock.patch.object(gate, "drive", return_value=["case: wrapper 500"]), \
+             mock.patch.object(gate, "fetch_publishes", return_value=([], None)):
+            result = gate.run({"javascript": "http://w"}, url, "e2e-tests", "production", "r1")
         self.assertFalse(result["overall_pass"])
         self.assertIn("case: wrapper 500", result["sdks"]["javascript"]["errors"])
 
@@ -1076,13 +1072,7 @@ class CollectorEndToEndTest(unittest.TestCase):
     """The plan through the real collector server: what it stores is what the gate judges."""
 
     def setUp(self):
-        self.server = collector.make_server("127.0.0.1", 0)
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
+        self.server, self.url = self.enterContext(loopback())
 
     def put(self, body_text, headers, compress=False, method="PUT"):
         body = body_text.encode("utf-8")
@@ -1098,17 +1088,17 @@ class CollectorEndToEndTest(unittest.TestCase):
         return response.status
 
     def run_gate(self, edit=lambda text: text, compress=False, extra_publish=None):
-        gate.requests.delete(f"{self.url}/publishes", timeout=5).raise_for_status()
-        cases = gate.plan("r", "javascript")
-        publishes = _publishes_for("javascript", cases)
-        for record in publishes:
-            self.put(edit(json.dumps(record["json"], ensure_ascii=False)), dict(record["headers"]), compress)
-        if extra_publish:
-            record = publishes[0]
-            extra_publish(json.dumps(record["json"]), dict(record["headers"]))
-        with mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate.requests, "delete"), \
-             mock.patch.object(gate.time, "sleep"):
+        publishes = _publishes_for("javascript", gate.plan("r", "javascript"))
+
+        def drive(sdk, url, cases, timeout=30):
+            # Sent after the gate's own reset of the collector log, as a wrapper would.
+            for record in publishes:
+                self.put(edit(json.dumps(record["json"], ensure_ascii=False)), dict(record["headers"]), compress)
+            if extra_publish:
+                extra_publish(json.dumps(publishes[0]["json"]), dict(publishes[0]["headers"]))
+            return []
+
+        with mock.patch.object(gate, "drive", side_effect=drive), mock.patch.object(gate.time, "sleep"):
             return gate.run({"javascript": "http://w"}, self.url, "e2e-tests", "production", "r")
 
     def test_the_unchanged_plan_passes_through_the_real_collector(self):
@@ -1245,10 +1235,8 @@ class ReportWriteTest(unittest.TestCase):
     def test_a_lone_surrogate_in_a_property_still_writes_a_parseable_failing_report(self):
         import subprocess
         import tempfile
-        server = collector.make_server("127.0.0.1", 0)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        port = server.server_address[1]
-        try:
+        with loopback() as (server, _):
+            port = server.server_address[1]
             cases = gate.plan("abcd", "javascript")
             records = _publishes_for("javascript", cases)
             for record in records:
@@ -1277,9 +1265,6 @@ class ReportWriteTest(unittest.TestCase):
             self.assertFalse(written["overall_pass"])
             self.assertTrue(any("\ud800" in e for e in written["sdks"]["javascript"]["errors"]))
             self.assertIn("\\ud800", done.stdout)
-        finally:
-            server.shutdown()
-            server.server_close()
 
 
 class EmptySelectionTest(unittest.TestCase):
@@ -1382,6 +1367,11 @@ if args[0] == 'compose':
             sys.exit(37)
     elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
         sys.exit(38)
+    elif command == 'run' and '-c' in params and failure == 'probe':
+        print('noise ' * 40)
+        sys.exit('ConnectionRefusedError: [Errno 111] Connection refused')
+    elif command == 'logs':
+        print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
 elif args[0] == 'ps':
     assert args[1:3] == ['--all', '--quiet'], args
     assert args[3] == args[5] == '--filter' and len(args) == 7, args
@@ -1406,6 +1396,11 @@ with open(os.environ['STATE'], 'w') as out:
     json.dump(state, out)
 """)
             os.chmod(stub, 0o755)
+            if failure == "probe":
+                # 60 readiness attempts, each followed by `sleep 1`: skip the waiting.
+                with open(os.path.join(checkout, "sleep"), "w") as out:
+                    out.write("#!/bin/sh\n")
+                os.chmod(os.path.join(checkout, "sleep"), 0o755)
             args = [shutil.which("bash"), launcher, "--sdk", selection]
             if skip_build:
                 args.append("--skip-build")
@@ -1460,6 +1455,17 @@ with open(os.environ['STATE'], 'w') as out:
                     removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
                     self.assertCountEqual(removed, ["run-local-collector"] +
                                           [f"run-{sdk}-sdk" for sdk in selection.split(",")])
+
+    def test_a_wrapper_that_never_becomes_ready_reports_why_before_cleanup(self):
+        done, calls, state, unrelated = self.run_launcher("podman", failure="probe", selection="swift")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("swift-sdk did not become ready; last probe output:", done.stderr)
+        self.assertIn("Connection refused", done.stderr)
+        self.assertIn("wrapper log for swift-sdk: LoadError", done.stderr)
+        engine = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
+        self.assertLess(engine.index("logs"), engine.index("rm"), "logs are read before teardown")
+        self.assertNotIn("local_collector_gate.py", json.dumps(calls))
+        self.assertEqual(state, unrelated)
 
     def test_cleanup_runs_on_launch_or_gate_failure_and_preserves_the_exit_status(self):
         for failure, status in (("up", 37), ("gate", 38), ("gate+rm", 38)):
@@ -1597,14 +1603,11 @@ class CollectorResetTest(unittest.TestCase):
             def log_message(self, *args):
                 pass
 
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Unavailable)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
+        with loopback(ThreadingHTTPServer(("127.0.0.1", 0), Unavailable)) as (_, url):
             with tempfile.TemporaryDirectory() as tmp:
                 report = os.path.join(tmp, "report.json")
                 with open(report, "w") as out:
                     json.dump({"overall_pass": True, "sdks": {"javascript": {"pass": True}}}, out)
-                url = f"http://127.0.0.1:{server.server_address[1]}"
                 done = subprocess.run([sys.executable, os.path.join(ROOT, "orchestrator", "local_collector_gate.py"),
                                        "--sdk", "javascript", "--collector", url, "--report", report],
                                       capture_output=True, text=True, timeout=60,
@@ -1613,9 +1616,6 @@ class CollectorResetTest(unittest.TestCase):
                 self.assertNotIn("Traceback", done.stderr)
                 with open(report) as src:
                     written = json.load(src)
-        finally:
-            server.shutdown()
-            server.server_close()
         self.assertFalse(written["overall_pass"])
         self.assertEqual(written["sdks"], {})
         self.assertTrue(any("collector reset failed" in e for e in written["transport_errors"]))

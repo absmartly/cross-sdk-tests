@@ -349,9 +349,11 @@ class SdkRevisionPinTest(unittest.TestCase):
             return f.read()
 
     def test_pins_are_full_shas(self):
-        block = re.search(r"declare -A SDK_REVISIONS=\((.*?)\)", self.read("sdk-branches.sh"), re.S)
-        self.assertIsNotNone(block)
-        pins = dict(re.findall(r'\["([^"]+)"\]="([^"]*)"', block.group(1)))
+        # The map bash actually builds when CI sources the file, not a parse of its text.
+        script = 'source sdk-branches.sh; for k in "${!SDK_REVISIONS[@]}"; do printf "%s=%s\\n" "$k" "${SDK_REVISIONS[$k]}"; done'
+        out = subprocess.run(["bash", "-c", script], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout
+        pins = dict(line.split("=", 1) for line in out.splitlines())
+        self.assertTrue(pins)
         for repo, sha in pins.items():
             self.assertRegex(sha, r"^[0-9a-f]{40}$", repo)
 

@@ -71,15 +71,21 @@ PREEXISTING=" "
 for service in $SERVICES; do
   ready=false
   for _ in {1..60}; do
-    if "${COMPOSE[@]}" run --rm --no-deps --entrypoint python3 orchestrator -c \
-      'import socket, sys; socket.create_connection((sys.argv[1], 3000), timeout=2).close()' "$service" \
-      >/dev/null 2>&1; then
+    if probe=$("${COMPOSE[@]}" run --rm --no-deps --entrypoint python3 orchestrator -c \
+      'import socket, sys; socket.create_connection((sys.argv[1], 3000), timeout=2).close()' "$service" 2>&1); then
       ready=true
       break
     fi
     sleep 1
   done
-  [ "$ready" = true ] || { echo "${service} did not become ready" >&2; exit 1; }
+  if [ "$ready" != true ]; then
+    # The exit trap removes the containers, so show why before it does.
+    echo "${service} did not become ready; last probe output:" >&2
+    printf '%s\n' "$probe" | tail -n 20 >&2
+    echo "${service} logs:" >&2
+    "${COMPOSE[@]}" logs --tail 50 "$service" >&2 || echo "(logs unavailable)" >&2
+    exit 1
+  fi
 done
 "${COMPOSE[@]}" run --rm --no-deps \
   -v "$PWD/local-collector:/local-collector:ro" \
