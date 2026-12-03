@@ -36,8 +36,19 @@ def loopback(server=None):
 def enter_loopback(test):
     """loopback() for setUp, closed by the test's cleanups (TestCase.enterContext needs Python 3.11)."""
     context = loopback()
+    server = None
+
+    def assert_closed():
+        # A server left open would hang interpreter exit; close it, then fail the test.
+        if server is not None and server.socket.fileno() != -1:
+            server.shutdown()
+            server.server_close()
+            test.fail("loopback server left open")
+
+    test.addCleanup(assert_closed)  # cleanups run last-in first-out: after the exit below
     test.addCleanup(context.__exit__, None, None, None)
-    return context.__enter__()
+    server, url = context.__enter__()
+    return server, url
 
 
 class CollectorServerTest(unittest.TestCase):
