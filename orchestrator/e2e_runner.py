@@ -532,7 +532,20 @@ class E2ERunner:
                 raise RuntimeError(f"Wrapper call budget exhausted before POST {url}")
             response = requests.post(url, json=body or {}, timeout=min(30, remaining))
             if response.status_code != 429:
-                response.raise_for_status()
+                try:
+                    response.raise_for_status()
+                except requests.HTTPError as exc:
+                    try:
+                        error = response.json()
+                    except ValueError:
+                        raise exc from None
+                    reason = error.get("error") if isinstance(error, dict) else None
+                    # The credentialed smoke report must not include arbitrary response text.
+                    if reason in ("Expected a not-ready context before tracking",
+                                  "Context became ready before tracking"):
+                        raise requests.HTTPError(f"{exc}: {reason}", response=exc.response,
+                                                 request=exc.request) from exc
+                    raise
                 return response.json()
             if attempt == 2 or (deadline is not None and time.time() + RATE_LIMIT_SLEEP >= deadline):
                 break

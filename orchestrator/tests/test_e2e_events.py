@@ -587,6 +587,27 @@ def test_cleanup_archives_every_experiment(runner, monkeypatch):
     assert archived == [501, 502, 100]
 
 
+@pytest.mark.parametrize("body, expected", [
+    ('{"error":"Expected a not-ready context before tracking"}', "Expected a not-ready context before tracking"),
+    ('{"error":"Context became ready before tracking"}', "Context became ready before tracking"),
+    ('{"error":"untrusted response text"}', None),
+    ('{"error":["untrusted response text"]}', None),
+    ('not JSON', None),
+])
+def test_event_case_report_preserves_only_known_wrapper_reasons(runner, body, expected):
+    import requests
+
+    response = requests.Response()
+    response.status_code = 500
+    response.url = "http://wrapper/context"
+    response._content = body.encode("utf-8")
+    with patch("e2e_runner.requests.post", return_value=response):
+        runner.run_event_cases()
+    row = runner.case_results["javascript"]["pre_ready"]
+    generic = "500 Server Error: None for url: http://wrapper/context"
+    assert row == {"status": "fail", "reason": f"{generic}: {expected}" if expected else generic}
+
+
 def test_wrapper_429_stops_at_deadline(runner):
     clock = [0.0]
     limited = Mock(status_code=429)
