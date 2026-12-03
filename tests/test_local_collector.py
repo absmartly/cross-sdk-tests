@@ -33,9 +33,16 @@ def loopback(server=None):
         server.server_close()
 
 
+def enter_loopback(test):
+    """loopback() for setUp, closed by the test's cleanups (TestCase.enterContext needs Python 3.11)."""
+    context = loopback()
+    test.addCleanup(context.__exit__, None, None, None)
+    return context.__enter__()
+
+
 class CollectorServerTest(unittest.TestCase):
     def setUp(self):
-        self.server, _ = self.enterContext(loopback())
+        self.server, _ = enter_loopback(self)
         self.port = self.server.server_address[1]
 
     def request(self, method, path, body=None, headers=None, timeout=5):
@@ -1072,7 +1079,7 @@ class CollectorEndToEndTest(unittest.TestCase):
     """The plan through the real collector server: what it stores is what the gate judges."""
 
     def setUp(self):
-        self.server, self.url = self.enterContext(loopback())
+        self.server, self.url = enter_loopback(self)
 
     def put(self, body_text, headers, compress=False, method="PUT"):
         body = body_text.encode("utf-8")
