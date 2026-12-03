@@ -537,7 +537,7 @@ class E2ERunner:
                 except requests.HTTPError as exc:
                     try:
                         error = response.json()
-                    except ValueError:
+                    except (ValueError, RecursionError):
                         raise exc from None
                     reason = error.get("error") if isinstance(error, dict) else None
                     # The credentialed smoke report must not include arbitrary response text.

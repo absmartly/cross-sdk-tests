@@ -591,6 +591,9 @@ def test_cleanup_archives_every_experiment(runner, monkeypatch):
     ('{"error":"Expected a not-ready context before tracking"}', "Expected a not-ready context before tracking"),
     ('{"error":"Context became ready before tracking"}', "Context became ready before tracking"),
     ('{"error":"untrusted response text"}', None),
+    ('{"error":"Context became ready before tracking: untrusted response text"}', None),
+    ('{"error":"untrusted Expected a not-ready context before tracking"}', None),
+    ("[" * 100000 + "]" * 100000, None),
     ('{"error":["untrusted response text"]}', None),
     ('not JSON', None),
 ])
