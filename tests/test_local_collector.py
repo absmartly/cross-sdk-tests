@@ -1463,7 +1463,6 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("swift-sdk did not become ready; last probe output:", done.stderr)
         self.assertIn("Connection refused", done.stderr)
-        # Bounded to the last 20 lines of the 31-line probe output.
         self.assertIn("early probe line 29", done.stderr)
         self.assertNotIn("early probe line 10", done.stderr)
         self.assertIn("wrapper log for swift-sdk: LoadError", done.stderr)
