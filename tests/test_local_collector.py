@@ -1367,10 +1367,12 @@ if args[0] == 'compose':
             sys.exit(37)
     elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
         sys.exit(38)
-    elif command == 'run' and '-c' in params and failure == 'probe':
-        print('noise ' * 40)
+    elif command == 'run' and '-c' in params and failure.startswith('probe'):
+        print('\n'.join(f'early probe line {n}' for n in range(30)))
         sys.exit('ConnectionRefusedError: [Errno 111] Connection refused')
     elif command == 'logs':
+        if failure == 'probe+logs':
+            sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
 elif args[0] == 'ps':
     assert args[1:3] == ['--all', '--quiet'], args
@@ -1396,7 +1398,7 @@ with open(os.environ['STATE'], 'w') as out:
     json.dump(state, out)
 """)
             os.chmod(stub, 0o755)
-            if failure == "probe":
+            if failure.startswith("probe"):
                 # 60 readiness attempts, each followed by `sleep 1`: skip the waiting.
                 with open(os.path.join(checkout, "sleep"), "w") as out:
                     out.write("#!/bin/sh\n")
@@ -1461,10 +1463,20 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("swift-sdk did not become ready; last probe output:", done.stderr)
         self.assertIn("Connection refused", done.stderr)
+        # Bounded to the last 20 lines of the 31-line probe output.
+        self.assertIn("early probe line 29", done.stderr)
+        self.assertNotIn("early probe line 10", done.stderr)
         self.assertIn("wrapper log for swift-sdk: LoadError", done.stderr)
         engine = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
         self.assertLess(engine.index("logs"), engine.index("rm"), "logs are read before teardown")
         self.assertNotIn("local_collector_gate.py", json.dumps(calls))
+        self.assertEqual(state, unrelated)
+
+    def test_unavailable_wrapper_logs_keep_the_readiness_failure_status(self):
+        done, _, state, unrelated = self.run_launcher("podman", failure="probe+logs", selection="swift")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("Connection refused", done.stderr)
+        self.assertIn("(logs unavailable)", done.stderr)
         self.assertEqual(state, unrelated)
 
     def test_cleanup_runs_on_launch_or_gate_failure_and_preserves_the_exit_status(self):
