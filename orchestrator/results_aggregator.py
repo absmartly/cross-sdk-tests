@@ -72,11 +72,7 @@ UNIT_TEST_PARSERS = {
     },
     "swift": {
         "framework": "swift test",
-        "patterns": [
-            (r"Test Case '.*?' passed", lambda m: (1, 0, None)),
-            (r"Test Case '.*?' failed", lambda m: (0, 1, None)),
-        ],
-        "aggregate": True,
+        "custom_parser": "swift_test",
     },
     "rust": {
         "framework": "cargo test",
@@ -176,6 +172,11 @@ UNIT_TEST_PARSERS = {
     },
 }
 
+UNIT_TEST_PARSERS["java-v1"] = UNIT_TEST_PARSERS["java"]
+UNIT_TEST_PARSERS["swift-v1"] = UNIT_TEST_PARSERS["swift"]
+UNIT_TEST_PARSERS["dart-v2"] = UNIT_TEST_PARSERS["dart"]
+UNIT_TEST_PARSERS["flutter-v2"] = UNIT_TEST_PARSERS["flutter"]
+
 
 def parse_catch2_junit(output):
     output = strip_ansi(output)
@@ -222,6 +223,56 @@ def parse_gradle_junit(output):
     if passed or failed or skipped:
         return passed, failed, passed + failed + skipped
 
+    return None, None, None
+
+
+def parse_swift_test(output):
+    """Parse `swift test` output: XCTest and swift-testing, combined.
+
+    XCTest prints one "Test Case '...' passed/failed" line per test. swift-testing
+    (Swift 6) prints its own lines, one run per test target, ending in a summary:
+      ✔ Test run with 566 tests in 37 suites passed after 8.167 seconds.
+      ✘ Test run with 566 tests in 37 suites failed after 9.244 seconds with 33 issues.
+    and one result line per test (parameterised tests count once):
+      ✔ Test evaluate() passed after 0.001 seconds.
+      ✘ Test retries(count:) with 4 test cases failed after 6.1 seconds with 2 issues.
+    The two formats never share a line, so the counts add up without double
+    counting. The leading symbol is matched loosely (macOS uses SF Symbols).
+    """
+    output = strip_ansi(output)
+    xc_passed = len(re.findall(r"Test Case '.*?' passed", output, re.MULTILINE))
+    xc_failed = len(re.findall(r"Test Case '.*?' failed", output, re.MULTILINE))
+
+    test_line = r"^\S+ Test (?!run with )(?!.* recorded an issue).*? {status} after [\d.]+ seconds"
+    st_passed = st_failed = st_skipped = 0
+    summary = r"^\S+ Test run with (\d+) tests?(?: in \d+ suites?)? (passed|failed) after"
+    # Each target owns its summary and result lines. Completed summaries must not
+    # hide trailing results from a target whose output was truncated.
+    for target in re.split(r"^\S+ Test run started\.\s*$", output, flags=re.MULTILINE):
+        cursor = 0
+        runs = list(re.finditer(summary, target, re.MULTILINE))
+        for run in runs + [None]:
+            section = target[cursor:run.start()] if run else target[cursor:]
+            failed = len(re.findall(test_line.format(status="failed"), section, re.MULTILINE))
+            skipped = len(re.findall(
+                r'^\S+ Test (?!run with ).*? skipped(?:\.|: ".*")?\s*$', section, re.MULTILINE))
+            skipped += len(re.findall(
+                r"^\S+ Test (?!run with ).*? was cancelled after [\d.]+ seconds", section, re.MULTILINE))
+            if run:
+                total = int(run.group(1))
+                failed = min(total, max(failed, int(run.group(2) == "failed")))
+                skipped = min(skipped, total - failed)
+                passed = total - failed - skipped
+                cursor = run.end()
+            else:
+                passed = len(re.findall(test_line.format(status="passed"), section, re.MULTILINE))
+            st_passed += passed
+            st_failed += failed
+            st_skipped += skipped
+
+    passed, failed = xc_passed + st_passed, xc_failed + st_failed
+    if passed or failed or st_skipped:
+        return passed, failed, passed + failed + st_skipped
     return None, None, None
 
 
@@ -289,6 +340,9 @@ def parse_unit_test_output(sdk, output):
     if parser.get("custom_parser") == "gradle_junit":
         return parse_gradle_junit(output)
 
+    if parser.get("custom_parser") == "swift_test":
+        return parse_swift_test(output)
+
     if parser.get("aggregate"):
         passed = 0
         failed = 0
@@ -341,6 +395,12 @@ def run_level_status(stats):
         return "DOWN"
     if stats.get("capabilities_failed"):
         return "CAPS FAIL"
+    if stats.get("measurement_failed"):
+        return "MEASURE FAIL"
+    if stats.get("harness_errors"):
+        # The harness failed during a scenario: the run fails, but the SDK is
+        # not blamed (harness errors are not in the failed tally).
+        return "HARNESS ERROR"
     if stats.get("capability_policy_violations"):
         return "CAPS POLICY"
     if stats.get("no_tests_run"):
@@ -350,6 +410,38 @@ def run_level_status(stats):
     if stats.get("consistency_unchecked"):
         return "UNCHECKED"
     return None
+
+
+def verify_status_lines(report, sdk, total):
+    """verify_sdk.sh's per-SDK lines, from test_runner's report.json.
+
+    The status comes from the scenario results and from the report's run-level
+    measurement failure: a failed measurement skips the scenarios that require
+    the capability (skips count as passes) but fails the SDK, so it must not
+    print PASS.
+    """
+    stats = report.get("sdk_stats", {}).get(sdk, {})
+    if stats.get("service_failed"):
+        return [f"\n{sdk}: DOWN"]
+    not_passed = [(sc["name"], sc["sdks"][sdk]) for sc in report.get("results", [])
+                  if not sc["sdks"].get(sdk, {}).get("passed", True)]
+    # A harness error with no SDK failure (e.g. a context-server control call
+    # failed) is the harness's, not the SDK's: list it apart, never as a FAIL.
+    harness = [(n, res) for n, res in not_passed if res.get("harness_error") and not res.get("failures")]
+    fails = [(n, res) for n, res in not_passed if (n, res) not in harness]
+    mark = "PASS" if not fails and not harness else ("FAIL" if fails else "HARNESS ERROR")
+    measurement_failed = stats.get("measurement_failed") or {}
+    if measurement_failed:
+        mark = "MEASURE FAIL" if mark == "PASS" else f"{mark} + MEASURE FAIL"
+    lines = [f"\n{sdk}: {total - len(not_passed)}/{total} {mark}"]
+    for cap, reason in sorted(measurement_failed.items()):
+        lines.append(f"  - MEASURE FAIL {cap} :: {str(reason)[:160]}")
+    for f, res in fails:
+        det = res.get("failures") or [{"error": res.get("error")}]
+        lines.append(f"  - FAIL {f} :: {json.dumps(det[:1])[:160]}")
+    for f, res in harness:
+        lines.append(f"  - HARNESS ERROR {f} :: {str(res['harness_error'])[:160]}")
+    return lines
 
 
 def load_cross_sdk_report(report_path):
@@ -384,6 +476,7 @@ def load_cross_sdk_report(report_path):
                 "failed": failed,
                 "total": tested,
                 "skipped": skipped,
+                "harness_errors": stats.get("harness_errors", 0),
                 "forced_status": forced_status,
             }
         return results
@@ -517,11 +610,15 @@ def print_results_table(unit_results, cross_sdk_results, all_sdks, has_unit, has
             c_skipped = cross.get("skipped") or 0
             forced_status = cross.get("forced_status")
             if forced_status:
-                # A run-level failure flag (DOWN / CAPS FAIL / CAPS POLICY /
-                # NO TESTS RUN / INCONSISTENT / UNCHECKED) overrides the
+                # A run-level failure flag (DOWN / CAPS FAIL / MEASURE FAIL /
+                # HARNESS ERROR / CAPS POLICY / NO TESTS RUN / INCONSISTENT / UNCHECKED) overrides the
                 # passed/failed tally: the run failed even if zero individual
-                # scenarios reported a failure.
-                cells.append(f"{RED}{forced_status}{RESET}")
+                # scenarios reported a failure. SDK failures are still shown next
+                # to it, so e.g. a harness error never hides them.
+                label = forced_status
+                if c_failed:
+                    label = f"{format_result(c_passed, c_failed, c_total, c_skipped)} + {forced_status}"
+                cells.append(f"{RED}{label}{RESET}")
                 cross_sdk_total += 1
                 any_failure = True
             else:
