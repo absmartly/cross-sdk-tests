@@ -1052,6 +1052,41 @@ def test_find_resource_skips_non_dict_rows(monkeypatch):
     assert runner._find_resource("metrics", "e2e_purchase_revenue", unique=True) == str(REVENUE_METRIC_ID)
 
 
+@pytest.mark.parametrize("listing", [(1, "rate limited"), (124, "timeout"), (0, "not json")])
+@pytest.mark.parametrize("ensure", ["_ensure_metric", "_ensure_revenue_metric", "_ensure_case_metrics"])
+def test_failed_metric_lookup_is_reported_without_creating(monkeypatch, listing, ensure):
+    # A create after a failed lookup could conflict and replace the lookup error with its own.
+    calls = []
+
+    def fake(args, *a, **kw):
+        calls.append(list(args))
+        if args[:2] == ["metrics", "list"]:
+            return listing
+        pytest.fail(f"Unexpected action after a failed lookup: {args}")
+    monkeypatch.setattr(e2e_runner, "run_abs", fake)
+    runner = make_runner(sdks=("java",))
+    runner.metric_id = runner.revenue_metric_id = None
+    runner.goal_id = "183"
+    with pytest.raises(RuntimeError, match="looking for") as exc:
+        getattr(runner, ensure)()
+    assert listing[1] in str(exc.value)
+    assert [call[:2] for call in calls] == [["metrics", "list"]]
+
+
+def test_empty_listing_still_creates(monkeypatch):
+    calls = []
+
+    def fake(args, *a, **kw):
+        calls.append(list(args))
+        return (0, "[]") if args[:2] == ["metrics", "list"] else (0, '{"id": 7}')
+    monkeypatch.setattr(e2e_runner, "run_abs", fake)
+    runner = make_runner(sdks=("java",))
+    runner.metric_id = None
+    runner._ensure_metric()
+    assert runner.metric_id == "7"
+    assert calls[1][:2] == ["metrics", "create"]
+
+
 def test_run_e2e_script_explicitly_requested_501_fails(tmp_path):
     argv, services = run_e2e_script(tmp_path, "--sdk", "java", expected_exit=1, runner_501=True)
     assert argv[:2] == ["--sdk", "java"]

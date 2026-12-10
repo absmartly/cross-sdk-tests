@@ -286,7 +286,9 @@ The wrapper API is specified in [WRAPPER_API_SPEC.md](WRAPPER_API_SPEC.md).
   wrapper Dockerfiles use build context `..` and `COPY` sibling `<name>-sdk/`
   directories, so e.g. `../javascript-sdk`, `../python3-sdk`, `../go-sdk` must
   exist next to `cross-sdk-tests/`. See `setup-sdks.sh` and
-  [WRAPPER_REPOS.md](WRAPPER_REPOS.md).
+  [WRAPPER_REPOS.md](WRAPPER_REPOS.md). Its `PIN` line means the tracked files
+  match the pinned commit; it does not check untracked files, which the wrapper
+  images still copy. To reproduce a CI result, start from fresh SDK checkouts.
 
 ## Quickstart
 

@@ -18,13 +18,11 @@ class ProbeParityTests(unittest.TestCase):
             with self.subTest(probe=name):
                 dart = (ROOT / "dart-wrapper" / name).read_text().splitlines()
                 flutter = (ROOT / "flutter-wrapper" / "lib" / name).read_text().splitlines()
-                self.assertEqual(flutter[0], f"// Copy of dart-wrapper/{name}; only the SDK imports differ.")
                 self.assertEqual(dart.count(DART_IMPORT), 1)
-                self.assertNotIn(DART_IMPORT, flutter)
-                at = flutter.index(FLUTTER_IMPORTS[0])
-                self.assertEqual(flutter[at:at + len(FLUTTER_IMPORTS)], FLUTTER_IMPORTS)
-                self.assertTrue(all(flutter.count(line) == 1 for line in FLUTTER_IMPORTS))
-                self.assertEqual(flutter[1:at] + [DART_IMPORT] + flutter[at + len(FLUTTER_IMPORTS):], dart)
+                at = dart.index(DART_IMPORT)
+                expected = [f"// Copy of dart-wrapper/{name}; only the SDK imports differ."]
+                expected += dart[:at] + FLUTTER_IMPORTS + dart[at + 1:]
+                self.assertEqual(flutter, expected)
 
 
 if __name__ == "__main__":

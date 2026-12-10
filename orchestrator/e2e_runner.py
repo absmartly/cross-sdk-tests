@@ -189,19 +189,20 @@ class E2ERunner:
 
     def _find_resource(self, resource_type: str, name: str, extra_args: Sequence[str] = (),
                        unique: bool = False) -> Optional[str]:
-        """Id of the resource named `name`, or None.
+        """Id of the resource named `name`, or None when a successful listing has no match.
 
+        A failed or unreadable listing raises: callers create the resource on
+        None, and a create that then conflicts would hide the lookup error.
         With `unique`, more than one match is an error rather than a guess: a
         listing that includes drafts and archived items could otherwise pick a
         stale row with the same name.
         """
         rc, output = run_abs([resource_type, "list", "--items", "500", *extra_args], self.profile)
         if rc != 0:
-            self.log(f"_find_resource({resource_type}, {name}) failed: {output}")
-            return None
+            raise RuntimeError(f"Failed to list {resource_type} looking for {name!r} (abs rc={rc}): {output}")
         data = parse_json_output(output)
-        if not (data and isinstance(data, list)):
-            return None
+        if not isinstance(data, list):
+            raise RuntimeError(f"Could not parse {resource_type} listing looking for {name!r}: {output}")
         matches = [str(item["id"]) for item in data if isinstance(item, dict) and item.get("name") == name]
         if unique and len(matches) > 1:
             raise RuntimeError(
