@@ -140,7 +140,7 @@ Future<Context> _context(Map<String, dynamic> payload,
       .setContextPublisher(_NoPublisher())
       .setContextEventLogger(log));
   final config = ContextConfig()
-    ..setUnits(units)
+    ..setUnitValues(units)
     ..setPublishDelay(-1)
     ..setRefreshInterval(0);
   final context = sdk.createContextWith(config, ContextData.fromMap(payload));

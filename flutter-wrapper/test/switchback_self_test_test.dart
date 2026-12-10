@@ -1,5 +1,5 @@
 // Run with `dart run test_switchback.dart` (Flutter: `flutter test test/switchback_self_test_test.dart`).
-import 'package:absmartly_sdk/absmartly_sdk.dart';
+import 'package:absmartly_sdk/absmartly.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/switchback_self_test.dart' as probe;
 

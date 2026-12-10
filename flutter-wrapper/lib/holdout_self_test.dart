@@ -1,4 +1,4 @@
-// Copy of dart-wrapper/holdout_self_test.dart; only the import differs.
+// Copy of dart-wrapper/holdout_self_test.dart; only the SDK imports differ.
 // Behavioral self-test for the `holdouts` / `holdout_arms` wrapper
 // capabilities. A port of javascript-wrapper/holdoutSelfTest.js (same fixtures
 // and checks, mirroring scenarios 203-208, 214-216 and 221, except that check C
@@ -13,7 +13,8 @@
 // false; any exception reports false too.
 import 'dart:async';
 
-import 'package:absmartly_sdk/absmartly_sdk.dart';
+import 'package:absmartly_sdk/absmartly.dart';
+import 'package:absmartly_sdk/http_client.dart' show Response;
 
 class _ExposureLog implements ContextEventLogger {
   final List<Exposure> exposures = [];
@@ -141,7 +142,7 @@ Future<Context> _context(Map<String, dynamic> payload,
       .setContextPublisher(_NoPublisher())
       .setContextEventLogger(log));
   final config = ContextConfig()
-    ..setUnits(units)
+    ..setUnitValues(units)
     ..setPublishDelay(-1)
     ..setRefreshInterval(0);
   final context = sdk.createContextWith(config, ContextData.fromMap(payload));

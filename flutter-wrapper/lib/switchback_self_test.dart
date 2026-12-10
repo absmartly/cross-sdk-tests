@@ -1,4 +1,4 @@
-// Copy of dart-wrapper/switchback_self_test.dart; only the import differs.
+// Copy of dart-wrapper/switchback_self_test.dart; only the SDK imports differ.
 // Behavioral self-test behind the `switchback` capability (R33,
 // cluster-defined switchbacks). A port of
 // java-wrapper/.../SwitchbackSelfTest.java with the same probe payload and
@@ -16,7 +16,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:absmartly_sdk/absmartly_sdk.dart';
+import 'package:absmartly_sdk/absmartly.dart';
+import 'package:absmartly_sdk/http_client.dart' show Response;
 import 'package:absmartly_dart/src/internal/switchback_assigner.dart';
 
 const String _prefix = '[switchback probe]';
