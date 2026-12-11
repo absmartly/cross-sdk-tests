@@ -667,11 +667,11 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
         # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.1.0, each from the wrapper's
-        # behavioural self-test. Ruby and liquid wait for an immutable ruby-sdk pin (ruby-sdk#48 merged).
+        # behavioural self-test, and ruby and liquid at the ruby-sdk#48 merge commit (ruby-sdk 1.5.0).
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
-                                   "kotlin", "php", "react", "rust", "vue2", "vue3"])
+                                   "kotlin", "liquid", "php", "react", "ruby", "rust", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1966,7 +1966,7 @@ class StaticRepoChecks(unittest.TestCase):
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"),
         "python3-sdk": ("feat/switchbacks", None),
-        "ruby-sdk": ("feat/switchbacks-1.5", None),
+        "ruby-sdk": ("main", "f0314d8a8277a67fdf62ae85957de3ddca021552"),
         "rust-sdk": ("main", "85ef02527c26099e073a32ef82035d3c71f8438d"),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
@@ -2119,17 +2119,18 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
 
-    def test_ruby_family_withholds_shared_variable_keys_until_its_pin(self):
+    def test_ruby_family_requires_shared_variable_keys_at_its_pin(self):
         # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
-        # real /capabilities handler, so a key added under any spelling fails the ruby or liquid lane.
+        # real /capabilities handler, so dropping the key fails the ruby or liquid lane.
         policy = test_runner.load_capability_policy()
+        self.assertEqual(self.EXPECTED_PINS["ruby-sdk"], ("main", "f0314d8a8277a67fdf62ae85957de3ddca021552"))
         for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
             with self.subTest(sdk=sdk):
-                self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["unsupported"])
+                self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["required"])
                 with open(os.path.join(REPO_ROOT, dockerfile), encoding="utf-8") as src:
                     self.assertIn("ruby capabilities_test.rb server.rb", src.read())
         with open(os.path.join(REPO_ROOT, "ruby-wrapper", "capabilities_test.rb"), encoding="utf-8") as src:
-            self.assertIn("WITHHELD = %w[sharedVariableKeys]", src.read())
+            self.assertIn("ADVERTISED = %w[sharedVariableKeys]", src.read())
 
     def test_finalize_scenarios_require_single_finalize_event(self):
         """Every scenario that seals a context asserts exactly one `finalize` event, so it is gated on

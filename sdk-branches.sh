@@ -30,7 +30,8 @@
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
 #   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
-#   ruby-sdk       feat/switchbacks-1.5  ruby-sdk#48 (1.5.0: switchbacks additive on released 1.4.0)
+#   ruby-sdk       main @ f0314d8    ruby-sdk#48 (switchbacks additive on released 1.4.0) merge commit; tag v1.5.0
+#                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0 (switchbacks #15 merged), tag v1.6.0; the `swift-v1`
@@ -50,6 +51,7 @@ declare -A SDK_REVISIONS=(
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
+  ["ruby-sdk"]="f0314d8a8277a67fdf62ae85957de3ddca021552"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
@@ -79,7 +81,7 @@ declare -A SDK_BRANCHES=(
   ["php-sdk"]="main"
   ["python3-sdk"]="feat/switchbacks"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
-  ["ruby-sdk"]="feat/switchbacks-1.5"
+  ["ruby-sdk"]="main"
   ["rust-sdk"]="main"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"

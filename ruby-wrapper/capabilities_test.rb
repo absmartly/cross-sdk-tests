@@ -1,5 +1,5 @@
 # Runs the real /capabilities handler of a Sinatra wrapper (ruby or liquid) in-process and checks
-# the response, so a capability added under any spelling or built dynamically is caught. Run when
+# the response, so a required capability dropped or set to anything but true is caught. Run when
 # the wrapper image is built (see the Dockerfiles), so a regression fails the lane.
 # Usage: ruby capabilities_test.rb <path to the wrapper's server.rb>
 require 'minitest/autorun'
@@ -10,9 +10,9 @@ require File.expand_path(ARGV.shift || 'server.rb')
 set :run, false
 
 class CapabilitiesResponseTest < Minitest::Test
-  # Withheld until ruby-sdk#48 merges and the lane is pinned to its merge commit, so the required
-  # gate never rests on the mutable feat/switchbacks-1.5 branch (orchestrator/expected-capabilities.json).
-  WITHHELD = %w[sharedVariableKeys].freeze
+  # Required for both lanes now that they build ruby-sdk 1.5.0 at the ruby-sdk#48 merge commit
+  # (orchestrator/expected-capabilities.json).
+  ADVERTISED = %w[sharedVariableKeys].freeze
 
   def capabilities
     response = Rack::MockRequest.new(Sinatra::Application).get('/capabilities')
@@ -20,8 +20,8 @@ class CapabilitiesResponseTest < Minitest::Test
     JSON.parse(response.body)
   end
 
-  def test_withheld_capabilities_are_not_advertised
+  def test_required_capabilities_are_advertised
     advertised = capabilities
-    WITHHELD.each { |name| refute advertised.key?(name), "/capabilities advertises #{name}" }
+    ADVERTISED.each { |name| assert_equal true, advertised[name], "/capabilities does not advertise #{name}" }
   end
 end

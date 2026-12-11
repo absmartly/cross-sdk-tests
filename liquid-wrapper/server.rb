@@ -246,6 +246,8 @@ get '/capabilities' do
     clientRejectsBlankApplication: true,
     clientAcceptsBlankApplication: false,
     assignmentRules: true,
+    # liquid renders through ruby-sdk 1.5.0, which resolves a shared variable key as java-sdk does.
+    sharedVariableKeys: true,
     semverOperators: true,
     xAgentHeader: true,
     passThroughOperations: [

@@ -23,7 +23,7 @@ COPY cross-sdk-tests/liquid-wrapper/server.rb ./
 
 ENV RUBYLIB=/ruby-sdk/lib:/liquid-sdk/lib:$RUBYLIB
 
-# Runs the real /capabilities handler: a withheld capability fails the image build.
+# Runs the real /capabilities handler: a missing required capability fails the image build.
 FROM server AS wrapper-tests
 COPY cross-sdk-tests/ruby-wrapper/capabilities_test.rb ./
 RUN ruby capabilities_test.rb server.rb && touch /wrapper-tests.passed
