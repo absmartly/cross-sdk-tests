@@ -39,21 +39,22 @@ Map<String, dynamic> _payload() => {
       ],
     };
 
+ABSmartlyConfig _sdkConfig() => ABSmartlyConfig.create()
+    .setClient(Client.create(ClientConfig.create()
+        .setEndpoint('http://localhost:1')
+        .setAPIKey('test')
+        .setApplication('website')
+        .setEnvironment('test')))
+    .setContextPublisher(_NoopPublisher());
+
+ContextConfig _contextConfig() => ContextConfig()
+  ..setUnits({'session_id': 'driver-test'})
+  ..setPublishDelay(-1)
+  ..setRefreshInterval(0);
+
 Future<Context> _readyContext(WidgetTester tester) async {
-  final client = Client.create(ClientConfig.create()
-      .setEndpoint('http://localhost:1')
-      .setAPIKey('test')
-      .setApplication('website')
-      .setEnvironment('test'));
-  final sdk = ABSmartly(ABSmartlyConfig.create()
-      .setClient(client)
-      .setContextPublisher(_NoopPublisher()));
-  final config = ContextConfig()
-    ..setUnits({'session_id': 'driver-test'})
-    ..setPublishDelay(-1)
-    ..setRefreshInterval(0);
-  final context =
-      sdk.createContextWith(config, ContextData.fromMap(_payload()));
+  final context = ABSmartly(_sdkConfig())
+      .createContextWith(_contextConfig(), ContextData.fromMap(_payload()));
   await tester.runAsync(() => context.waitUntilReady());
   expect(context.isReady(), isTrue);
   return context;
@@ -67,20 +68,9 @@ class _FailingDataProvider implements ContextDataProvider {
 
 // A context whose load failed: the SDK leaves it ready with empty data.
 Future<Context> _failedContext(WidgetTester tester) async {
-  final client = Client.create(ClientConfig.create()
-      .setEndpoint('http://localhost:1')
-      .setAPIKey('test')
-      .setApplication('website')
-      .setEnvironment('test'));
-  final sdk = ABSmartly(ABSmartlyConfig.create()
-      .setClient(client)
-      .setContextPublisher(_NoopPublisher())
-      .setContextDataProvider(_FailingDataProvider()));
-  final config = ContextConfig()
-    ..setUnits({'session_id': 'driver-test'})
-    ..setPublishDelay(-1)
-    ..setRefreshInterval(0);
-  final context = sdk.createContext(config);
+  final context = ABSmartly(
+          _sdkConfig().setContextDataProvider(_FailingDataProvider()))
+      .createContext(_contextConfig());
   await tester.runAsync(() => context.waitUntilReady());
   expect(context.isReady(), isTrue);
   expect(context.isFailed(), isTrue);

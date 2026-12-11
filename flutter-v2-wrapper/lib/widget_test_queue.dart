@@ -22,7 +22,6 @@ class WidgetTestRequest {
   final String? variableKey;
   final dynamic defaultValue;
   final Completer<dynamic> completer;
-  final DateTime createdAt = DateTime.now();
 
   static const Duration defaultTimeout = Duration(seconds: 30);
 }
@@ -69,10 +68,6 @@ class WidgetTestQueue {
     return null;
   }
 
-  bool get isEmpty => _queue.isEmpty;
-
-  int get length => _queue.length;
-
   void shutdown() {
     _isShutdown = true;
     for (final request in _queue) {
@@ -86,11 +81,5 @@ class WidgetTestQueue {
       _waiter = null;
       waiter.complete();
     }
-  }
-
-  void reset() {
-    _isShutdown = false;
-    _queue.clear();
-    _waiter = null;
   }
 }

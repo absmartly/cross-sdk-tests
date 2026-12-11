@@ -126,13 +126,10 @@ class FailingContextDataProvider implements ContextDataProvider {
   }
 }
 
+// Serves refreshes of injected-data contexts; the initial payload goes to
+// createContextWith. Each setNextData payload is served once.
 class CustomDataProvider implements ContextDataProvider {
-  ContextData? _data;
   ContextData? _nextData;
-
-  void setData(ContextData data) {
-    _data = data;
-  }
 
   void setNextData(ContextData data) {
     _nextData = data;
@@ -141,12 +138,10 @@ class CustomDataProvider implements ContextDataProvider {
   @override
   Completer<ContextData> getContextData() {
     final completer = Completer<ContextData>();
-    if (_nextData != null) {
-      final data = _nextData!;
-      _nextData = null;
+    final data = _nextData;
+    _nextData = null;
+    if (data != null) {
       completer.complete(data);
-    } else if (_data != null) {
-      completer.complete(_data!);
     } else {
       completer.completeError(Exception('No context data provided'));
     }
@@ -179,15 +174,39 @@ class ContextStore {
   final Context context;
   final EventCollector eventCollector;
   final CustomDataProvider dataProvider;
-  final Map<String, dynamic> rawData;
   final CustomPublisher publisher;
   final bool usesInjectedData;
 
-  ContextStore(this.context, this.eventCollector, this.dataProvider, this.rawData, this.publisher,
+  ContextStore(this.context, this.eventCollector, this.dataProvider, this.publisher,
       {this.usesInjectedData = false});
 }
 
 final Map<String, ContextStore> contexts = {};
+
+// A read-only route: 404 for an unknown context, otherwise {result: read(context)}.
+// withEventsWindow fills in the events the read logged. Without [badRequestOnError]
+// an exception is left to shelf, as for the status reads.
+void contextRead(shelf_router.Router router, String verb, String route, Object? Function(Context context) read,
+    {bool badRequestOnError = true}) {
+  router.add(verb, '/context/<contextId>/$route', (shelf.Request request, String contextId) {
+    final ctxData = contexts[contextId];
+    if (ctxData == null) {
+      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
+    }
+    try {
+      return shelf.Response.ok(
+        jsonEncode({'result': read(ctxData.context), 'events': []}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } catch (e) {
+      if (!badRequestOnError) rethrow;
+      return shelf.Response(400,
+        body: jsonEncode({'error': e.toString()}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    }
+  });
+}
 
 shelf.Handler withEventsWindow(shelf.Handler inner) {
   return (shelf.Request request) async {
@@ -465,7 +484,7 @@ Future<void> startServer() async {
         }
 
         final dataProvider = CustomDataProvider();
-        contexts[contextId] = ContextStore(context, eventCollector, dataProvider, {}, publisher);
+        contexts[contextId] = ContextStore(context, eventCollector, dataProvider, publisher);
 
         return shelf.Response.ok(
           jsonEncode({
@@ -573,7 +592,7 @@ Future<void> startServer() async {
         await context.waitUntilReady();
       }
 
-      contexts[contextId] = ContextStore(context, eventCollector, dataProvider, data ?? {}, publisher,
+      contexts[contextId] = ContextStore(context, eventCollector, dataProvider, publisher,
           usesInjectedData: data != null);
 
       return shelf.Response.ok(
@@ -1088,88 +1107,15 @@ Future<void> startServer() async {
     }
   });
 
-  router.get('/context/<contextId>/pending', (shelf.Request request, String contextId) {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
+  contextRead(router, 'GET', 'pending', (c) => c.getPendingCount(), badRequestOnError: false);
 
-    return shelf.Response.ok(
-      jsonEncode({
-        'result': ctxData.context.getPendingCount(),
-        'events': [],
-      }),
-      headers: {'Content-Type': 'application/json'},
-    );
-  });
+  contextRead(router, 'GET', 'isFinalized', (c) => c.isClosed(), badRequestOnError: false);
 
-  router.get('/context/<contextId>/isFinalized', (shelf.Request request, String contextId) {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
+  contextRead(router, 'GET', 'isReady', (c) => c.isReady(), badRequestOnError: false);
 
-    return shelf.Response.ok(
-      jsonEncode({
-        'result': ctxData.context.isClosed(),
-        'events': [],
-      }),
-      headers: {'Content-Type': 'application/json'},
-    );
-  });
+  contextRead(router, 'GET', 'isFailed', (c) => c.isFailed(), badRequestOnError: false);
 
-  router.get('/context/<contextId>/isReady', (shelf.Request request, String contextId) {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    return shelf.Response.ok(
-      jsonEncode({
-        'result': ctxData.context.isReady(),
-        'events': [],
-      }),
-      headers: {'Content-Type': 'application/json'},
-    );
-  });
-
-  router.get('/context/<contextId>/isFailed', (shelf.Request request, String contextId) {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    return shelf.Response.ok(
-      jsonEncode({
-        'result': ctxData.context.isFailed(),
-        'events': [],
-      }),
-      headers: {'Content-Type': 'application/json'},
-    );
-  });
-
-  router.get('/context/<contextId>/experiments', (shelf.Request request, String contextId) {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    try {
-      final experiments = ctxData.context.getExperiments();
-      return shelf.Response.ok(
-        jsonEncode({
-          'result': experiments,
-          'events': [],
-        }),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
-  });
+  contextRead(router, 'GET', 'experiments', (c) => c.getExperiments());
 
   router.post('/context/<contextId>/publish', (shelf.Request request, String contextId) async {
     final ctxData = contexts[contextId];
@@ -1266,117 +1212,18 @@ Future<void> startServer() async {
     );
   });
 
-  router.post('/context/<contextId>/readyError', (shelf.Request request, String contextId) async {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    try {
-      final eventsBefore = ctxData.eventCollector.events.length;
-      final error = ctxData.context.readyError();
-      final result = error != null ? {'isError': true, 'message': error.toString()} : null;
-      final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
-      return shelf.Response.ok(
-        jsonEncode({'result': result, 'events': newEvents}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
+  contextRead(router, 'POST', 'readyError', (c) {
+    final error = c.readyError();
+    return error != null ? {'isError': true, 'message': error.toString()} : null;
   });
 
-  router.post('/context/<contextId>/variableKeysMap', (shelf.Request request, String contextId) async {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
+  contextRead(router, 'POST', 'variableKeysMap', (c) => c.getVariableKeys());
 
-    try {
-      final eventsBefore = ctxData.eventCollector.events.length;
-      final keys = ctxData.context.getVariableKeys();
-      final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
-      return shelf.Response.ok(
-        jsonEncode({'result': keys, 'events': newEvents}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
-  });
+  contextRead(router, 'POST', 'getUnits', (c) => c.getUnitValues());
 
-  router.post('/context/<contextId>/getUnits', (shelf.Request request, String contextId) async {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
+  contextRead(router, 'POST', 'getAttributes', (c) => c.getAttributes());
 
-    try {
-      final eventsBefore = ctxData.eventCollector.events.length;
-      final result = ctxData.context.getUnitValues();
-      final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
-      return shelf.Response.ok(
-        jsonEncode({'result': result, 'events': newEvents}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
-  });
-
-  router.post('/context/<contextId>/getAttributes', (shelf.Request request, String contextId) async {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    try {
-      final eventsBefore = ctxData.eventCollector.events.length;
-      final attrs = ctxData.context.getAttributes();
-      final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
-      return shelf.Response.ok(
-        jsonEncode({'result': attrs, 'events': newEvents}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
-  });
-
-  router.post('/context/<contextId>/globalCustomFieldKeys', (shelf.Request request, String contextId) async {
-    final ctxData = contexts[contextId];
-    if (ctxData == null) {
-      return shelf.Response.notFound(jsonEncode({'error': 'Context not found'}));
-    }
-
-    try {
-      final eventsBefore = ctxData.eventCollector.events.length;
-      final keys = ctxData.context.getCustomFieldKeys().toList();
-      keys.sort();
-      final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
-      return shelf.Response.ok(
-        jsonEncode({'result': keys, 'events': newEvents}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    } catch (e) {
-      return shelf.Response(400,
-        body: jsonEncode({'error': e.toString()}),
-        headers: {'Content-Type': 'application/json'},
-      );
-    }
-  });
+  contextRead(router, 'POST', 'globalCustomFieldKeys', (c) => c.getCustomFieldKeys().toList()..sort());
 
   router.delete('/context/<contextId>', (shelf.Request request, String contextId) {
     contexts.remove(contextId);

@@ -25,19 +25,13 @@ void main() {
   //     otherwise blocks on the Treatment widget's 30s timeout timer.
   testWidgets('Widget Test Server', (WidgetTester tester) async {
     final queue = WidgetTestQueue.instance;
-    var isRunning = true;
 
-    void stop() {
-      isRunning = false;
-      queue.shutdown();
-    }
+    ProcessSignal.sigterm.watch().listen((_) => queue.shutdown());
+    ProcessSignal.sigint.watch().listen((_) => queue.shutdown());
 
-    ProcessSignal.sigterm.watch().listen((_) => stop());
-    ProcessSignal.sigint.watch().listen((_) => stop());
-
-    while (isRunning) {
-      // Race-free, non-polling wait for the next request (returns null on
-      // shutdown).
+    while (true) {
+      // Race-free, non-polling wait; returns null once a signal shuts the
+      // queue down, which ends the loop.
       final request = await queue.nextRequest();
       if (request == null) break;
 
