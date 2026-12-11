@@ -50,7 +50,7 @@
 # Flutter 2.2.0 compatibility is separate from flutter-sdk 3.x. The v2 checkout pins
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(
-  ["ruby-sdk"]="09e759a3ae03f86189ea54ba5e6c7b7239abde5c"
+  ["ruby-sdk"]="e811c0c949851e76ed35bf385c28c33291aaa49d"
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="52125e0c02b817f92818038fd052497c30866f1a"
   ["dotnet-sdk"]="31fb143461498521d7f583f0689db90443c41066"
