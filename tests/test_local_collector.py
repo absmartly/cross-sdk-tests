@@ -747,14 +747,39 @@ class GateVerifyTest(unittest.TestCase):
                 self.assertFalse(result["pass"], name)
 
 class GateRunTest(unittest.TestCase):
-    def run_with_logs(self, sdk, publishes, response=None):
+    def run_with_logs(self, sdk, publishes, response=None, policy=None):
         if response is None:
             response = mock.Mock(json=lambda: {"requests": []})
-        with mock.patch.object(gate, "drive", return_value=[]), \
+        with mock.patch.object(gate, "load_policy", return_value=policy or gate.load_policy()), \
+             mock.patch.object(gate, "drive", return_value=[]), \
              mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.requests, "get", return_value=response):
             return gate.run({sdk: "http://w"}, "http://c", "e2e-tests", "production", "r")
+
+    @staticmethod
+    def null_exception_policy():
+        # The shape a reviewed nullPropertyValues exception takes. No SDK has one since python3-sdk
+        # 0.5.0 (python3-sdk#18) keeps null property values; the mechanism is still tested on python.
+        policy = copy.deepcopy(gate.load_policy())
+        e2e = policy["sdks"]["python"]["e2e"]
+        e2e["required"] = [c for c in e2e["required"] if c != "nullPropertyValues"]
+        e2e.setdefault("unsupported", {})["nullPropertyValues"] = "test fixture: reviewed exception"
+        return policy
+
+    def test_python_verifies_null_property_values(self):
+        # python3-sdk 0.5.0: {"amount": null} reaches the collector as sent, so null_value is verified.
+        self.assertIn("nullPropertyValues", gate.load_policy()["sdks"]["python"]["e2e"]["required"])
+        cases = gate.plan("r", "python")
+        publishes = _publishes_for("python", cases)
+        for record in publishes:
+            record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.5.0"]
+        result = self.run_with_logs("python", publishes)
+        self.assertTrue(result["overall_pass"], result["sdks"]["python"]["errors"])
+        self.assertEqual(10, result["sdks"]["python"]["exposures"])
+        self.assertEqual(19, result["sdks"]["python"]["goals"])
+        publishes[[c["name"] for c in cases].index("null_value")]["json"]["goals"][0]["properties"] = {}
+        self.assertFalse(self.run_with_logs("python", publishes)["overall_pass"])
 
     def test_run_drives_wrapper_and_fails_closed_on_wrapper_errors(self):
         with loopback() as (_, url), \
@@ -769,18 +794,18 @@ class GateRunTest(unittest.TestCase):
         publishes = _publishes_for("python", [c for c in cases if c["name"] != "null_value"])
         for record in publishes:
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
-        result = self.run_with_logs("python", publishes)
+        result = self.run_with_logs("python", publishes, policy=self.null_exception_policy())
         self.assertTrue(result["overall_pass"], result["sdks"]["python"]["errors"])
 
     def test_a_rejected_publish_still_fails_under_an_exception_policy(self):
-        # python excepts null_value; a body the collector rejected must not ride on that exception.
+        # Under a null_value exception, a body the collector rejected must not ride on it.
         cases = gate.plan("r", "python")
         publishes = _publishes_for("python", [c for c in cases if c["name"] != "null_value"])
         for record in publishes:
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         publishes.append({"seq": 99, "json": None, "parseError": "number out of range: 1e400",
                           "rawBody": '{"amount": 1e400}', "headers": []})
-        result = self.run_with_logs("python", publishes)
+        result = self.run_with_logs("python", publishes, policy=self.null_exception_policy())
         self.assertFalse(result["overall_pass"])
         self.assertIn("publish #99 is not a JSON object: number out of range: 1e400",
                       result["sdks"]["python"]["errors"])
@@ -789,13 +814,13 @@ class GateRunTest(unittest.TestCase):
         cases = gate.plan("r", "python")
         null_case = next(c for c in cases if c["name"] == "null_value")
         publishes = _publishes_for("python", cases)
-        # Python's reviewed exception: its null property arrives as {} rather than {"amount": null}.
+        # Under a null_value exception the null property arrives as {} rather than {"amount": null}.
         publishes[cases.index(null_case)]["json"]["goals"][0]["properties"] = {}
         for record in publishes:
             record["headers"][0] = ["X-Agent", "absmartly-python-sdk/0.4.0"]
         if mutate:
             mutate(publishes)
-        return self.run_with_logs("python", publishes), cases
+        return self.run_with_logs("python", publishes, policy=self.null_exception_policy()), cases
 
     def test_an_excepted_unit_cannot_ride_on_an_applicable_case_publish(self):
         names = [c["name"] for c in gate.plan("r", "python")]
@@ -811,7 +836,7 @@ class GateRunTest(unittest.TestCase):
         self.assertTrue(any("carries units from more than one planned case" in e
                             for e in result["sdks"]["python"]["errors"]), result["sdks"]["python"]["errors"])
 
-    def test_the_python_null_property_exception_still_checks_that_publishs_transport(self):
+    def test_a_null_property_exception_still_checks_that_publishs_transport(self):
         result, _ = self.run_python()
         self.assertTrue(result["overall_pass"], result["sdks"]["python"]["errors"])
 

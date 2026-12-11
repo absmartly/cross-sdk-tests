@@ -27,6 +27,7 @@ import threading
 
 import holdout_self_test
 import switchback_self_test
+import shared_variable_keys_self_test
 
 app = Flask(__name__)
 # Serve payloads with their keys in the order received: Flask sorts keys by
@@ -127,8 +128,9 @@ class EventCollector(ContextEventLogger):
 
     def _serialize(self, data):
         if isinstance(data, PublishEvent):
-            # Report a publish as the SDK sends it: its serializer strips
-            # nulls, so a null attribute value is not on the wire.
+            # Report a publish as the SDK sends it: its serializer leaves
+            # out null fields (a null attribute value is not on the wire)
+            # but keeps nulls inside goal properties and attribute values.
             return json.loads(DefaultContextEventSerializer().serialize(data))
         try:
             return jsons.dump(data)
@@ -214,6 +216,7 @@ def capabilities():
         'xAgentHeader': True,
         'holdouts': holdout_self_test.run_holdouts(),
         'holdout_arms': holdout_self_test.run_holdout_arms(),
+        'sharedVariableKeys': shared_variable_keys_self_test.run(),
         'switchback': switchback_self_test.run(),
         # The switchback battery checks that a whole float keys no cluster (switchback_self_test.py).
         'integralFloatAttributes': switchback_self_test.run()

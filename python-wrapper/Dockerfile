@@ -16,7 +16,7 @@ WORKDIR /app
 COPY cross-sdk-tests/python-wrapper/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY cross-sdk-tests/python-wrapper/server.py cross-sdk-tests/python-wrapper/holdout_self_test.py cross-sdk-tests/python-wrapper/switchback_self_test.py ./
+COPY cross-sdk-tests/python-wrapper/server.py cross-sdk-tests/python-wrapper/holdout_self_test.py cross-sdk-tests/python-wrapper/switchback_self_test.py cross-sdk-tests/python-wrapper/shared_variable_keys_self_test.py ./
 
 FROM server AS wrapper-tests
 COPY cross-sdk-tests/python-wrapper/test_switchback_self_test.py cross-sdk-tests/python-wrapper/test_pre_ready_goals.py ./

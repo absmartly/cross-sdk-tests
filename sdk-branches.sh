@@ -29,7 +29,7 @@
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
-#   python3-sdk    feat/switchbacks  python3-sdk#18 (on #17 holdouts)
+#   python3-sdk    main @ f4fa6ec    python3-sdk#18 (switchbacks, on #17 holdouts) merge commit; not yet tagged.
 #   ruby-sdk       main @ f0314d8    ruby-sdk#48 (switchbacks additive on released 1.4.0) merge commit; tag v1.5.0
 #                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
@@ -52,6 +52,7 @@ declare -A SDK_REVISIONS=(
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="f0314d8a8277a67fdf62ae85957de3ddca021552"
+  ["python3-sdk"]="f4fa6ec062c4475e72e0c749aa8d8151e4c3d67f"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
@@ -79,7 +80,7 @@ declare -A SDK_BRANCHES=(
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
   ["php-sdk"]="main"
-  ["python3-sdk"]="feat/switchbacks"
+  ["python3-sdk"]="main"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
   ["rust-sdk"]="main"

@@ -256,6 +256,8 @@ across languages.
   Ruby and liquid require it at ruby-sdk 1.5.0 (the [ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48)
   merge commit f0314d8, tag v1.5.0): ruby runs all of 340-368 and liquid the 22 its holdouts and switchback
   exceptions do not skip. `ruby-wrapper/capabilities_test.rb` fails either image build if the key is dropped.
+  Python requires it at the python3-sdk#18 merge commit f4fa6ec, measured by
+  `python-wrapper/shared_variable_keys_self_test.py`.
   Every other SDK lists a reviewed exception naming its divergence.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper
