@@ -265,14 +265,15 @@ def test_required_where_observed_or_read_from_code():
 
 
 def test_brotli_required_where_observed_or_read_from_code():
-    """contextFetchBrotli: only swift and swift-v1 are required; the other 20 are reviewed exceptions with provenance."""
+    """contextFetchBrotli: ruby and liquid (ruby-sdk 1.5.1 with the optional brotli gem), swift and swift-v1 are
+    required; the other 18 are reviewed exceptions with provenance."""
     policy = test_runner.load_capability_policy()
     br = "contextFetchBrotli"
     required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == ["swift", "swift-v1"]
+    assert required == ["liquid", "ruby", "swift", "swift-v1"]
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
-    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"swift", "swift-v1"})
-    assert len(excepted) == 22
+    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"liquid", "ruby", "swift", "swift-v1"})
+    assert len(excepted) == 20
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 
