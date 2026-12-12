@@ -632,9 +632,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         self.assertEqual(set(by_op), {"hashUnit", "utf8Bytes"})
 
         policy = test_runner.load_capability_policy()
-        expected_exceptions = {
-            "cpp": {"diagnosticsUtf8"},
-        }
+        expected_exceptions = {}
         helpers = {"diagnostics", "diagnosticsUtf8"}
         for sdk, entry in policy["sdks"].items():
             excepted = helpers & set(entry["unsupported"])
@@ -1956,7 +1954,7 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
-        "cpp-sdk": ("main", "d5312104de11f3d424c74c9cd534cddca4103132"),
+        "cpp-sdk": ("fix/cross-sdk-gaps-2026-12", "06ef25e8ecd03742c51fc18a831ed631132400e2"),
         "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
         "elixir-sdk": ("main", "00eb80ae330d39507696be4ca1a5f21892964f42"),
         "flutter-sdk": ("feat/switchbacks", None),
