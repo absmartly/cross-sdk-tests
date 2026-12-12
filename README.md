@@ -125,8 +125,9 @@ across languages.
   feature-parity round (java-sdk#22). The java-v1 lane pins the 1.x line to
   `v1.9.0`, which predates switchback, so it lists switchback as unsupported
   until `release/1.x` is cut from main.
-  The go lane pins `go-sdk` to `main` at the go-sdk#17 (switchbacks) merge
-  commit 693ac79, released as v1.4.0. The go wrapper decodes attribute values with `UseNumber`, so a
+  The go lane pins `go-sdk` to `fix/cross-sdk-gaps-2026-12` (go-sdk 1.5.0 on
+  v1.4.1: `ReadyError` and the gzip/br context fetch; re-pin to its merge
+  commit). The go wrapper decodes attribute values with `UseNumber`, so a
   JSON integer reaches the SDK as an integer and `3.0` as a float (scenario
   411), and advertises `switchback` from a behavioural self-test
   (`go-wrapper/switchback.go`) that fails closed on a sorted cluster map.

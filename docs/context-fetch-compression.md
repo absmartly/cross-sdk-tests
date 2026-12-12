@@ -159,7 +159,17 @@ stated.
   `gzip,deflate`. urllib3 adds `br` when `brotli`/`brotlicffi` is importable and
   `zstd` when its zstd support is available (optional packages, not installed here).
 
-## go (go-sdk `main` 54b4e8a)
+## go — fixed in go-sdk 1.5.0 (fix/cross-sdk-gaps-2026-12)
+
+go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
+caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty
+gunzips gzip, the SDK decodes br with `github.com/andybalholm/brotli` v1.1.0 (pure Go, no cgo, no
+dependencies; v1.1.0 rather than v1.3.0 because v1.2+ needs Go 1.22 and go-sdk supports Go 1.17).
+`DisableCompression` stays on, so Go's transport does not add its own `gzip`. Publish is unchanged.
+The lane requires both `contextFetchCompression` and `contextFetchBrotli`. The findings below are
+the pre-fix reading.
+
+### Before the fix (go-sdk `main` 54b4e8a)
 
 - Client: resty v2.16.5 over a custom `http.Transport` (`sdk/DefaultHttpClient.go:43-53`).
   The wrapper uses `sdk.CreateDefaultClient` (`go-wrapper/server.go:413`).
@@ -270,9 +280,9 @@ stated.
 Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
-`orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
+`orchestrator/expected-capabilities.json`: java, kotlin, php, rust, cpp
 (observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
-pending). The capability is measured by the orchestrator, not reported by the
+pending). go is required since go-sdk 1.5.0. The capability is measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
@@ -404,7 +414,8 @@ An exception that starts measuring true fails the run until it is moved.
   `brotlicffi` (MIT) is the PyPy-friendly alternative. Safe: as an optional
   extra (`absmartly[brotli]`) yes; as a hard dependency acceptable but it adds a
   native wheel to every install.
-- **go** (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
+- **go**: done in go-sdk 1.5.0 with `andybalholm/brotli` v1.1.0 (required on the lane).
+  Pre-fix reading (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
   Go's transport only adds and decodes gzip by itself. Change (dependency):
   `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo), plus a manual
