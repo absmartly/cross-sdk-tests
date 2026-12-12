@@ -613,7 +613,7 @@ class CapabilityPolicyTests(unittest.TestCase):
             with self.subTest(sdk=sdk):
                 self.assertLessEqual({"holdouts", "holdout_arms"}, set(policy["sdks"][sdk]["required"]))
         # php: php-wrapper/HoldoutSelfTest.php gates both flags on the built php-sdk's behaviour.
-        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "rust", "swift-v1", "vue2", "vue3"])
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python", "react", "ruby", "rust", "swift", "swift-v1", "vue2", "vue3"])
         ready_error_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
@@ -662,7 +662,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
         # cpp is pinned to cpp-sdk 1.1.0, which has no switchbacks (cpp-sdk#6 lands in 1.2.0).
-        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
+        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust", "swift"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
@@ -671,7 +671,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
-                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "vue2", "vue3"])
+                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "swift", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -1879,6 +1879,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dart-wrapper/server.dart": "'integralFloatAttributes': integralFloat,",
         "flutter-wrapper/server.dart": "'integralFloatAttributes': integralFloat,",
         "dotnet-wrapper/Program.cs": "integralFloatAttributes = SwitchbackSelfTest.RunIntegralFloat(),",
+        "swift-wrapper/Sources/App/routes.swift": '"integralFloatAttributes": SwitchbackSelfTest.runIntegralFloat(),',
     }
     INTEGRAL_FLOAT_PROBES = {
         "ruby-wrapper/switchback_self_test.rb": "expect_served(context, log, 'float value', 'sb_float_value', 0)",
@@ -1892,6 +1893,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dart-wrapper/switchback_self_test.dart": "expectServed('integral float', 'sb_integral_float', 0)",
         "flutter-wrapper/lib/switchback_self_test.dart": "expectServed('integral float', 'sb_integral_float', 0)",
         "dotnet-wrapper/SwitchbackSelfTest.cs": '"integral float", "sb_integral_float", 0',
+        "swift-wrapper/Sources/App/SwitchbackSelfTest.swift": 'guard float == 0, floatFired.isEmpty, int == 5,',
     }
     # The cached capability must gate the integral-float probe on the real switchback
     # battery, not on a stub that always passes.
@@ -1899,6 +1901,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-wrapper/SwitchbackSelfTest.cs": "IntegralFloatResult = new(() => RunIntegralFloatAfter(Run));",
         "dart-wrapper/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "flutter-wrapper/lib/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
+        "swift-wrapper/Sources/App/SwitchbackSelfTest.swift": "guard run() else { return false }",
     }
 
     def test_integral_float_attributes_comes_from_the_switchback_self_test(self):

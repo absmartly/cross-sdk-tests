@@ -321,7 +321,7 @@ def test_switchback_policy_requires_the_capable_sdks_and_excepts_every_other_sdk
     # The policy loader already rejects overlapping, missing and blank-reason classifications.
     required = {sdk for sdk, entry in runner.policy["sdks"].items() if "switchback" in entry["required"]}
     # cpp is pinned to cpp-sdk 1.1.0 (holdouts only); its switchbacks (cpp-sdk#6) land in 1.2.0.
-    assert required == {"dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"}
+    assert required == {"dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust", "swift"}
     assert "bucket" not in runner.policy["capabilities"]["switchback"]
 
 
