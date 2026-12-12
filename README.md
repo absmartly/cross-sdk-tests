@@ -105,8 +105,10 @@ across languages.
   scenarios. Run `python3 generate_switchback_scenarios.py --rules` to print
   this map and the mutant results.
 
-  The java lane pins `java-sdk` to `main` in `sdk-branches.sh`, which carries
-  switchback (java-sdk#15) and the feature-parity round (java-sdk#22).
+  The java lane pins `java-sdk` in `sdk-branches.sh`; `main` carries
+  switchback (java-sdk#15) and the feature-parity round (java-sdk#22), and on this
+  branch the lane builds `fix/cross-sdk-gaps-2026-12` (gzip and br on the context
+  fetch) until it merges.
 
   Scenarios 230-253 pin the
   2026-11 SDK round's reference-aligned behaviours (see
