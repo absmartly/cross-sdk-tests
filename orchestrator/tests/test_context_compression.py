@@ -214,22 +214,22 @@ def test_required_where_observed_or_read_from_code():
     policy = test_runner.load_capability_policy()
     assert policy["measuredCapabilities"] == [CAP, "contextFetchBrotli"]
     required = sorted(sdk for sdk, e in policy["sdks"].items() if CAP in e["required"])
-    assert required == ["angular", "dart", "flutter", "javascript", "liquid", "python", "react", "ruby",
+    assert required == ["angular", "dart", "flutter", "java", "javascript", "liquid", "python", "react", "ruby",
                         "scala", "swift", "vue2", "vue3"]
     excepted = {sdk: e["unsupported"][CAP] for sdk, e in policy["sdks"].items() if CAP in e["unsupported"]}
-    assert sorted(excepted) == ["cpp", "dotnet", "elixir", "go", "java", "kotlin", "php", "rust"]
+    assert sorted(excepted) == ["cpp", "dotnet", "elixir", "go", "kotlin", "php", "rust"]
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 
 def test_brotli_required_where_observed_or_read_from_code():
-    """contextFetchBrotli: only swift is required; the other 19 are reviewed exceptions with provenance."""
+    """contextFetchBrotli: java and swift are required; the other 18 are reviewed exceptions with provenance."""
     policy = test_runner.load_capability_policy()
     br = "contextFetchBrotli"
     required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == ["swift"]
+    assert required == ["java", "swift"]
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
-    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"swift"})
-    assert len(excepted) == 19
+    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"java", "swift"})
+    assert len(excepted) == 18
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 
