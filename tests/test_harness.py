@@ -670,7 +670,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         # behavioural self-test, and ruby and liquid at the ruby-sdk#48 merge commit (ruby-sdk 1.5.0).
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
-        self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
+        self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "elixir", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
                                    "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
@@ -1958,7 +1958,7 @@ class StaticRepoChecks(unittest.TestCase):
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
         "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
         "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
-        "elixir-sdk": ("main", "00eb80ae330d39507696be4ca1a5f21892964f42"),
+        "elixir-sdk": ("fix/cross-sdk-gaps-2026-12", None),
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
         "java-sdk": ("next/major", None),

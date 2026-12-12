@@ -22,7 +22,8 @@
 # lane's clone fails:
 #   cpp-sdk        main @ ebb286b    cpp-sdk 1.1.0 (holdouts), tag v1.1.0. Holdouts-only until 1.2.0 (cpp-sdk#6).
 #   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
-#   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
+#   elixir-sdk     fix/cross-sdk-gaps-2026-12  elixir-sdk 1.1.1 (gzip/br context fetch; the open
+#                                    fix/cross-sdk-gaps-2026-12 PR on 1.1.0). Re-pin to its merge commit.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks) merge commit, tag v1.4.0.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
@@ -47,7 +48,6 @@ declare -A SDK_REVISIONS=(
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
-  ["elixir-sdk"]="00eb80ae330d39507696be4ca1a5f21892964f42"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -67,7 +67,7 @@ declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"
   ["dotnet-sdk"]="main"
-  ["elixir-sdk"]="main"
+  ["elixir-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["flutter-sdk"]="feat/switchbacks"
   ["go-sdk"]="main"
   # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
