@@ -661,12 +661,13 @@ class CapabilityPolicyTests(unittest.TestCase):
     def test_switchback_required_only_where_evidenced(self):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
-        # cpp is pinned to cpp-sdk 1.1.0, which has no switchbacks (cpp-sdk#6 lands in 1.2.0).
-        self.assertEqual(holders, ["dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby", "rust"])
+        # cpp from cpp-sdk 1.2.0 (cpp-sdk#6), measured by the wrapper's switchback self-test.
+        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby",
+                                   "rust"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
-        # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.1.0, each from the wrapper's
+        # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.2.0, each from the wrapper's
         # behavioural self-test, and ruby and liquid at the ruby-sdk#48 merge commit (ruby-sdk 1.5.0).
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
@@ -1905,8 +1906,7 @@ class StaticRepoChecks(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         requiring = {sdk for sdk, e in policy["sdks"].items() if "integralFloatAttributes" in e["required"]}
         paths = {path.split("-wrapper/")[0] for path in self.INTEGRAL_FLOAT_SOURCES}
-        # cpp keeps the wiring but excepts the capability: cpp-sdk 1.1.0 has no switchbacks to measure it.
-        self.assertEqual(requiring - {"java-v1"}, paths - {"cpp"})
+        self.assertEqual(requiring - {"java-v1"}, paths)
         for table in (self.INTEGRAL_FLOAT_SOURCES, self.INTEGRAL_FLOAT_PROBES, self.INTEGRAL_FLOAT_WIRING):
             for path, needle in table.items():
                 with self.subTest(path=path):
@@ -1956,7 +1956,7 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
-        "cpp-sdk": ("main", "ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"),
+        "cpp-sdk": ("main", "d5312104de11f3d424c74c9cd534cddca4103132"),
         "dotnet-sdk": ("main", "048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"),
         "elixir-sdk": ("main", "00eb80ae330d39507696be4ca1a5f21892964f42"),
         "flutter-sdk": ("feat/switchbacks", None),

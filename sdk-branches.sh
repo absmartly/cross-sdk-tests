@@ -20,7 +20,7 @@
 # open switchback PR branch (stacked on, or containing, that SDK's holdouts PR). Re-pin each
 # to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
 # lane's clone fails:
-#   cpp-sdk        main @ ebb286b    cpp-sdk 1.1.0 (holdouts), tag v1.1.0. Holdouts-only until 1.2.0 (cpp-sdk#6).
+#   cpp-sdk        main @ d531210    cpp-sdk 1.2.0 (switchbacks #6 merged, release #10), tag v1.2.0.
 #   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
@@ -42,7 +42,7 @@
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
-  ["cpp-sdk"]="ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"
+  ["cpp-sdk"]="d5312104de11f3d424c74c9cd534cddca4103132"
   ["dotnet-sdk"]="048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
