@@ -36,8 +36,9 @@ User-Agent and is indistinguishable by it. As in `WRAPPER_API_SPEC.md`, the only
 guarantee that the SDK's own client made the request is code review of the wrapper.
 "Observed" below means seen on the wire from that SDK's lane in this sandbox.
 "From code" means read from source with no lane run, because the image could not
-be built here (no network access to api.nuget.org, hex.pm, repo.scala-sbt.org,
-pub.dev or registry.yarnpkg.com: dotnet, elixir, scala, dart, flutter, react).
+be built here in the 2026-11 survey (no network access to api.nuget.org, hex.pm,
+repo.scala-sbt.org, pub.dev or registry.yarnpkg.com: dotnet, elixir, scala, dart,
+flutter, react; react was built and measured on 2026-12-13, see the br section).
 CI runs the full matrix.
 
 The wrapper must use the SDK's default client for the observation to say
@@ -269,9 +270,9 @@ stated.
 
 ## Summary of the gzip gate (`contextFetchCompression`)
 
-Required, observed or from code; CI proves it. Observed on a lane here:
+Required, observed or from code; CI proves it. Observed on a lane here (2026-11 survey):
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
-dart, flutter, react. Every other SDK is a reviewed exception with its reason in
+dart, flutter, react (react observed on 2026-12-13). Every other SDK is a reviewed exception with its reason in
 `orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
 (observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
 pending). The capability is measured by the orchestrator, not reported by the
@@ -384,7 +385,7 @@ An exception that starts measuring true fails the run until it is moved.
   code in the binary (the static dictionary is ~120 KB). Safe: yes. (`zstd`
   feature links C libzstd via zstd-sys, built from source.)
 - **javascript** (javascript-sdk 311cfca) and **react, vue2, vue3, angular**
-  (wrap it; react from code). Client on Node: global `fetch` (undici); the
+  (wrap it; react from code in the 2026-11 survey, observed on 2026-12-13). Client on Node: global `fetch` (undici); the
   `node-fetch` fallback runs only when `globalThis.fetch` is missing
   (`src/fetch.ts:19-33`, `lib/fetch.js:61-69` in the lane image's
   `node_modules/@absmartly/javascript-sdk`). **Observed** in the javascript lane
