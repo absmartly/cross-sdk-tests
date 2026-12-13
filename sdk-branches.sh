@@ -30,7 +30,7 @@
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
 #   python3-sdk    main @ f4fa6ec    python3-sdk#18 (switchbacks, on #17 holdouts) merge commit; not yet tagged.
-#   ruby-sdk       fix/cross-sdk-gaps-2026-12 @ 74f3249  1.5.1 on 1.5.0 (ruby-sdk#48 merge f0314d8, tag v1.5.0): br on the context fetch
+#   ruby-sdk       fix/cross-sdk-gaps-2026-12 @ 05b7130  1.5.1 on 1.5.0 (ruby-sdk#48 merge f0314d8, tag v1.5.0): br on the context fetch
 #                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
@@ -51,7 +51,7 @@ declare -A SDK_REVISIONS=(
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
-  ["ruby-sdk"]="74f324976e4aaae0675be1ddc03439d467ea944a"
+  ["ruby-sdk"]="05b7130464e56de831e4111e176c6f100c9b5527"
   ["python3-sdk"]="f4fa6ec062c4475e72e0c749aa8d8151e4c3d67f"
 )
 
