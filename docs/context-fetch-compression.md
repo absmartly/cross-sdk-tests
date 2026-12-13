@@ -420,8 +420,9 @@ An exception that starts measuring true fails the run until it is moved.
 - **go**: done in go-sdk 1.5.0 with a copy of the `andybalholm/brotli` v1.2.8 decoder (required on the lane).
   Pre-fix reading (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
-  Go's transport only adds and decodes gzip by itself. Change (dependency):
-  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo), plus a manual
+  Go's transport only adds and decodes gzip by itself. Proposed change (dependency):
+  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo; go-sdk 1.5.0 copies
+  its v1.2.8 decoder instead, since v1.2+ needs Go 1.22), plus a manual
   `Accept-Encoding: br, gzip` and a decode on `Content-Encoding: br` (setting
   the header by hand turns off Go's transparent gzip, so gzip must be decoded
   too; resty already gunzips). Cost: pure Go (no cgo), so every Go platform;
@@ -480,7 +481,8 @@ An exception that starts measuring true fails the run until it is moved.
    Rust). The javascript family needs none on Node >= 24.22.3 over https
    (observed, see above); only its http measurement here is false.
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
-   go (`andybalholm/brotli`, pure Go, plus header/decode code; done in go-sdk 1.5.0), ruby/liquid
+   go (`andybalholm/brotli`, pure Go, plus header/decode code; done in go-sdk 1.5.0 with a copy of its
+   v1.2.8 decoder, no module dependency), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
    + brotli4j, native), kotlin (`org.brotli:dec`, pure but unmaintained).
 4. **Not worth it**: scala, dart/flutter (non-web), elixir, java
