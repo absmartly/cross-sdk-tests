@@ -1167,6 +1167,19 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
 
+    def test_x_agent_header_required_everywhere(self):
+        """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.0, so no lane keeps an
+        xAgentHeader exception, and the JS-family wrappers report it as true (naming it is not enough)."""
+        policy = test_runner.load_capability_policy()
+        for sdk, entry in policy["sdks"].items():
+            with self.subTest(sdk=sdk):
+                self.assertIn("xAgentHeader", entry["required"])
+                self.assertNotIn("xAgentHeader", entry["unsupported"])
+        for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
+            with self.subTest(wrapper=sdk):
+                with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
+                    self.assertRegex(src.read(), r"\bxAgentHeader:\s*true\b")
+
     def test_no_wrapper_reports_a_measured_capability(self):
         """A measured capability is never self-reported: the orchestrator would drop the value, so a
         wrapper naming one is dead code that suggests the opposite."""

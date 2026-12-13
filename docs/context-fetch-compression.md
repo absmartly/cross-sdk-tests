@@ -248,13 +248,14 @@ stated.
 - Decodes, from code: gzip only (`http_impl.dart:615-621`).
 - Fix: none for gzip. br/zstd: not in dart:io. Policy: `required` (dart and flutter) from this reading; CI proves it.
 
-## javascript (javascript-sdk `main` 311cfca) — the reference; react, vue2, vue3, angular wrap it
+## javascript (javascript-sdk `main` 311cfca; br from 1.14.2) — the reference; react, vue2, vue3, angular wrap it
 
 - Client: global `fetch` (Node's undici in the node:24 image), else `node-fetch`
   (`src/fetch.ts:22-27`). Fetch at `src/client.ts:98-107`/`:194`.
 - Accept-Encoding: **observed `gzip, deflate`** over the context server's http on javascript, vue2, vue3 and angular
-  (User-Agent `node`). react: lane not built here (yarn registry unreachable); same SDK and runtime,
-  so react is `required` too and its CI lane proves it.
+  with javascript-sdk <= 1.14.1 (User-Agent `node`). react: lane not built here then (yarn registry unreachable);
+  same SDK and runtime, so react is `required` too and its CI lane proves it. With javascript-sdk 1.14.2
+  (javascript-sdk#74): **observed `br, gzip`** on all five lanes, see the br section below.
 - Decodes: gzip, br and zstd. **Observed** in the lane image (Node v24.22.3,
   undici 7.30.2) with a local server forcing each coding: global `fetch`
   decoded all three. Forced gzip (requested), **observed** in the probe: decoded
@@ -311,7 +312,7 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | javascript, angular, vue2, vue3 (javascript-sdk <= 1.14.1) | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
-| javascript (javascript-sdk#74, 1.14.2) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| javascript, react, vue2, vue3, angular (javascript-sdk#74, 1.14.2) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
@@ -320,9 +321,9 @@ Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed) and the javascript family (javascript-sdk#74,
-observed on the javascript lane; react, vue2, vue3 and angular wrap the same SDK, and
-their CI lanes prove it); every other SDK is a reviewed exception in `orchestrator/expected-capabilities.json` naming what is missing.
+Policy: `required` for swift and the javascript family (javascript-sdk#74; observed on
+the javascript, react, vue2, vue3 and angular lanes); every other SDK is a reviewed
+exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
@@ -398,8 +399,9 @@ An exception that starts measuring true fails the run until it is moved.
   now sends `Accept-Encoding: br, gzip` itself when the fetch the SDK picked is known
   to decode br: Node's own fetch, or the bundled node-fetch fallback, on a Node with
   Brotli. An application-installed global fetch, Bun, Deno and browsers keep their own
-  header. No new dependency. **Observed** on the javascript lane: `['br, gzip',
-  'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`, 273 and 274 pass.
+  header. No new dependency. **Observed** on the javascript, react, vue2, vue3 and
+  angular lanes: `['br, gzip', 'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`,
+  273 and 274 pass.
 - **python** (python3-sdk 80daada). Native: **observed** `gzip, deflate`
   (requests 2.34.2, urllib3 2.8.0 in the lane). urllib3 appends `br` only when
   `brotli` or `brotlicffi` is importable (`urllib3/util/request.py:22-31` in
