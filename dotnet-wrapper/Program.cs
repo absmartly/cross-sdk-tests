@@ -91,7 +91,8 @@ app.MapGet("/capabilities", () => Results.Ok(new
     throwsOnMisuse = true,
     rejectsSettersAfterFinalize = true,
     singleFinalizeEvent = true,
-    semverNumericOperands = false,
+    // dotnet-sdk 1.6.3 formats a numeric operand in plain notation, as java-sdk (scenario 332).
+    semverNumericOperands = true,
     // Behavioral self-tests (HoldoutSelfTest.cs): true only when the linked SDK reproduces
     // scenarios 203-208/221 and 214-216; a build without holdouts reports false.
     holdouts = HoldoutSelfTest.RunHoldouts(),

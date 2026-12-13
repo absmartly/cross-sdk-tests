@@ -69,14 +69,14 @@ wins, override beats a rule, rule over strict audience and custom assignment,
 variable values through a rule, out-of-range variants and the removed-experiment
 rebuild.
 
-## Reviewed exception found by this group
+## Exception found by this group (fixed in dotnet-sdk 1.6.3)
 
-`semverNumericOperands` gates 332. dotnet-sdk formats a numeric operand with
-`G16`: `1e-7` becomes `1E-07`, which parses as version core `1E` with pre-release
-`07` and compares greater than `0.0000001`, so `semver_eq` misses and `semver_gt`
-wrongly matches, where the reference compares `0.0000001`. That is a dotnet-sdk divergence, listed as a reviewed
-exception until dotnet-sdk adopts the reference conversion; every other SDK
-passes it.
+`semverNumericOperands` gates 332. dotnet-sdk up to 1.6.2 formatted a numeric
+operand with `G16`: `1e-7` became `1E-07`, which parses as version core `1E` with
+pre-release `07` and compares greater than `0.0000001`, so `semver_eq` missed and
+`semver_gt` wrongly matched, where the reference compares `0.0000001`. dotnet-sdk
+1.6.3 formats it as java-sdk does (plain notation, at most 15 decimals), so every
+SDK now requires it.
 
 ## Blank client application
 
