@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/absmartly/go-sdk/sdk"
+	"github.com/absmartly/go-sdk/sdk/future"
 )
 
 func post(t *testing.T, router http.Handler, path string, body string) (int, map[string]interface{}) {
@@ -261,5 +263,24 @@ func TestReadyErrorComesFromTheSDK(t *testing.T) {
 	_, got = post(t, router, "/context/"+contextID(t, loaded)+"/readyError", ``)
 	if got["result"] != nil {
 		t.Fatalf("loaded context: %v", got)
+	}
+}
+
+// The message is the SDK's: an error text that appears nowhere in the wrapper
+// comes back from readyError.
+func TestReadyErrorReturnsTheSDKsOwnErrorText(t *testing.T) {
+	var dataFuture, done = future.New()
+	done(nil, errors.New("unique load error 7f3c"))
+	var client = sdk.CreateDefaultClient(sdk.ClientConfig{Endpoint_: "http://localhost", ApiKey_: "k", Application_: "a", Environment_: "e"})
+	var collector = &EventCollector{events: []Event{}}
+	var a = sdk.Create(sdk.ABSmartlyConfig{Client_: client,
+		ContextDataProvider_: &deferredContextDataProvider{dataFuture: dataFuture},
+		ContextEventHandler_: &CustomPublisher{eventCollector: collector}, ContextEventLogger_: collector})
+	var context = a.CreateContext(sdk.ContextConfig{Units_: map[string]string{"session_id": "u"}})
+	context.WaitUntilReady()
+	var got, err = readyError(&ContextData{context: context, eventCollector: collector}, nil)
+	var result, ok = got.(map[string]interface{})
+	if err != nil || !ok || result["isError"] != true || result["message"] != "unique load error 7f3c" {
+		t.Fatalf("got %v %v", got, err)
 	}
 }

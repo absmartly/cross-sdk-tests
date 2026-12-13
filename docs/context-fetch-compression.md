@@ -322,7 +322,8 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
-| java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
+| go (go-sdk 1.5.0) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| java, kotlin, go (before 1.5.0), rust, cpp, php | none | identity | false | pass (identity) | skip |
 
 Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
