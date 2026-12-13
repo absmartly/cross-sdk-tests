@@ -1,9 +1,9 @@
 FROM php:8.4-cli AS sdk-builder
 
 # ext-brotli (kjdev/php-ext-brotli, the PECL `brotli` extension, linked against the
-# system libbrotli) is optional for php-sdk: with it, ReactHttpClient, which the
-# wrapper injects, advertises and decodes br on the context GET (contextFetchBrotli).
-# Without it ReactHttpClient offers gzip only; the curl HTTPClient gets br from libcurl.
+# system libbrotli) is optional for php-sdk: with it, both of its HTTP clients (the
+# wrapper injects ReactHttpClient) advertise and decode br on the context GET
+# (contextFetchBrotli). Without it they offer gzip only.
 ARG PHP_EXT_BROTLI_VERSION=0.18.2
 RUN apt-get update && apt-get install -y \
     git \
