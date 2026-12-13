@@ -422,7 +422,8 @@ An exception that starts measuring true fails the run until it is moved.
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
   Go's transport only adds and decodes gzip by itself. Proposed change (dependency):
   `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo; go-sdk 1.5.0 copies
-  its v1.2.8 decoder instead, since v1.2+ needs Go 1.22), plus a manual
+  its v1.2.8 decoder instead, since v1.2+ needs Go 1.22 and releases before v1.2.7
+  are affected by GHSA-c9gr-gmg4-2vqv), plus a manual
   `Accept-Encoding: br, gzip` and a decode on `Content-Encoding: br` (setting
   the header by hand turns off Go's transparent gzip, so gzip must be decoded
   too; resty already gunzips). Cost: pure Go (no cgo), so every Go platform;
