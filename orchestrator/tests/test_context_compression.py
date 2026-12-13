@@ -222,14 +222,15 @@ def test_required_where_observed_or_read_from_code():
 
 
 def test_brotli_required_where_observed_or_read_from_code():
-    """contextFetchBrotli: only swift is required; the other 19 are reviewed exceptions with provenance."""
+    """contextFetchBrotli: swift and the javascript family (javascript-sdk 1.14.2 lists br on Node, over http
+    too) are required; the other 14 are reviewed exceptions with provenance."""
     policy = test_runner.load_capability_policy()
     br = "contextFetchBrotli"
     required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == ["swift"]
+    assert required == ["angular", "javascript", "react", "swift", "vue2", "vue3"]
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
-    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"swift"})
-    assert len(excepted) == 19
+    assert sorted(excepted) == sorted(set(policy["sdks"]) - set(required))
+    assert len(excepted) == 14
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 

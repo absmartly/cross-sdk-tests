@@ -278,9 +278,9 @@ and the JS framework wrappers → `javascript`). For the parity round the
 contract is `absmartly-<lang>-sdk/<semver>`, with `<semver>` per the semver.org
 2.0.0 grammar (no leading zeroes, no empty pre-release or build identifiers).
 
-The javascript-family wrappers implement the endpoints but list `xAgentHeader`
-as a reviewed exception: javascript-sdk#68 (the reference) still sends the
-unversioned `absmartly-javascript-sdk`.
+The javascript-family wrappers implement the endpoints and advertise
+`xAgentHeader`: javascript-sdk sends `absmartly-javascript-sdk/<version>` since
+1.14.0.
 
 ### 2b-ii. Context Server Endpoints (context-fetch compression)
 

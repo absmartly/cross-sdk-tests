@@ -263,7 +263,8 @@ stated.
   `gzip, deflate` over http (the harness's context server) and
   `br, gzip, deflate` over https (no zstd in 7.30.2).
 - Browsers: the browser sets `Accept-Encoding` itself (zstd/br/gzip in current browsers).
-- Fix: none.
+- Fix: none for gzip. For br see below: javascript-sdk 1.14.2 (javascript-sdk#74) sends
+  `Accept-Encoding: br, gzip` itself on Node.
 
 ## Summary of the gzip gate (`contextFetchCompression`)
 
@@ -309,7 +310,8 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | lane | Accept-Encoding on the br probe (create, refresh) | served | `contextFetchBrotli` | 273 | 274 |
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
-| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
+| javascript, angular, vue2, vue3 (javascript-sdk <= 1.14.1) | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
+| javascript (javascript-sdk#74, 1.14.2) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
@@ -318,8 +320,9 @@ Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed); every other SDK is a reviewed
-exception in `orchestrator/expected-capabilities.json` naming what is missing.
+Policy: `required` for swift (observed) and the javascript family (javascript-sdk#74,
+observed on the javascript lane; react, vue2, vue3 and angular wrap the same SDK, and
+their CI lanes prove it); every other SDK is a reviewed exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
@@ -391,6 +394,12 @@ An exception that starts measuring true fails the run until it is moved.
   SDK keeps using global fetch rather than `node-fetch`.
   Browsers set `Accept-Encoding` themselves (current ones send
   `gzip, deflate, br, zstd`): browser handles it.
+  **Fixed in javascript-sdk 1.14.2 (javascript-sdk#74).** On Node, the context GET
+  now sends `Accept-Encoding: br, gzip` itself when the fetch the SDK picked is known
+  to decode br: Node's own fetch, or the bundled node-fetch fallback, on a Node with
+  Brotli. An application-installed global fetch, Bun, Deno and browsers keep their own
+  header. No new dependency. **Observed** on the javascript lane: `['br, gzip',
+  'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`, 273 and 274 pass.
 - **python** (python3-sdk 80daada). Native: **observed** `gzip, deflate`
   (requests 2.34.2, urllib3 2.8.0 in the lane). urllib3 appends `br` only when
   `brotli` or `brotlicffi` is importable (`urllib3/util/request.py:22-31` in
@@ -463,8 +472,8 @@ An exception that starts measuring true fails the run until it is moved.
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet
    (`DecompressionMethods.All` on net8/9), rust (reqwest `brotli` feature, pure
-   Rust). The javascript family needs none on Node >= 24.22.3 over https
-   (observed, see above); only its http measurement here is false.
+   Rust). The javascript family is done: javascript-sdk 1.14.2 sends `br, gzip`
+   on Node over http and https (observed, see above).
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
    go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6

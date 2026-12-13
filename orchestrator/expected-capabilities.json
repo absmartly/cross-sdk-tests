@@ -68,13 +68,13 @@
         "throwsOnMisuse",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader",
+        "contextFetchBrotli"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in javascript-sdk; java-sdk only (R33)",
-        "xAgentHeader": "javascript-sdk#68 (the reference) sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
-        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: over http (the harness's context server) Node's global fetch sends `gzip, deflate`; over https undici 7.30.2 (Node 24.22.3) sends `br, gzip, deflate` and decodes br; the SDK sets no Accept-Encoding and uses global fetch (src/fetch.ts:22-23), so false here is a harness-transport artefact"
+        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       }
     },
     "python": {
@@ -580,13 +580,13 @@
         "throwsOnMisuse",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader",
+        "contextFetchBrotli"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in react (javascript-sdk); java-sdk only (R33)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
-        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "from code (lane not built here, yarn registry unreachable): wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       }
     },
     "vue2": {
@@ -612,13 +612,13 @@
         "throwsOnMisuse",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader",
+        "contextFetchBrotli"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in vue2 (javascript-sdk); java-sdk only (R33)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
-        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       }
     },
     "vue3": {
@@ -644,13 +644,13 @@
         "throwsOnMisuse",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader",
+        "contextFetchBrotli"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in vue3 (javascript-sdk); java-sdk only (R33)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
-        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       }
     },
     "angular": {
@@ -676,13 +676,13 @@
         "throwsOnMisuse",
         "singleFinalizeEvent",
         "semverNumericOperands",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader",
+        "contextFetchBrotli"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in angular (javascript-sdk); java-sdk only (R33)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
-        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       }
     }
   }

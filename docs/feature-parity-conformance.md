@@ -17,11 +17,13 @@ javascript-sdk#68 (javascript-sdk `main` at its merge, commit pinned in
 with the reference `VariantAssigner` so that each pinned variant differs from the
 traffic-seed, swapped-seed, zero-seed and normal-split results.
 
-The X-Agent group is the exception: the reference sends the unversioned
-`absmartly-javascript-sdk`, so the expectation is the round's contract,
-`absmartly-<lang>-sdk/<semver>`, asserted with a regex. `<lang>` must name the
-SDK under test and `<semver>` must follow the semver.org 2.0.0 grammar. The
-JS-family lanes list `xAgentHeader` as a reviewed exception.
+The X-Agent group is the exception: the reference pin this group was recorded
+from (javascript-sdk#68) sent the unversioned `absmartly-javascript-sdk`, so the
+expectation is the round's contract, `absmartly-<lang>-sdk/<semver>`, asserted
+with a regex. `<lang>` must name the SDK under test and `<semver>` must follow
+the semver.org 2.0.0 grammar. javascript-sdk sends
+`absmartly-javascript-sdk/<version>` since 1.14.0, so the JS-family lanes
+require `xAgentHeader`.
 
 ## Coverage
 
