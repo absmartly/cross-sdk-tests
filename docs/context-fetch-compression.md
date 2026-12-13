@@ -26,7 +26,7 @@ REPORT-ONLY "forced gzip" probe makes the server send gzip whatever the request
 said, without changing the SDK's `Accept-Encoding` (5 s timeout, gates nothing;
 `forcedGzip` in `report.json`, with `requested` saying whether the header
 advertised gzip). For an SDK whose recorded header did not advertise gzip (java,
-kotlin, php, go, rust, cpp, and from code dotnet and elixir) that body is
+kotlin, php, rust, cpp, go before go-sdk 1.5.0, and from code dotnet and elixir) that body is
 **unrequested**, and the result is the evidence below for which SDKs fail on
 it. For a gzip-advertising SDK it is "forced gzip (requested)": an ordinary
 gzip response, so it shows nothing beyond the negotiated probe.
@@ -328,8 +328,9 @@ Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed); every other SDK is a reviewed
-exception in `orchestrator/expected-capabilities.json` naming what is missing.
+Policy: `required` for swift and swift-v1 (observed) and go (go-sdk 1.5.0,
+observed on the go lane); every other SDK is a reviewed exception in
+`orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
@@ -477,7 +478,7 @@ An exception that starts measuring true fails the run until it is moved.
    Rust). The javascript family needs none on Node >= 24.22.3 over https
    (observed, see above); only its http measurement here is false.
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
-   go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
+   go (`andybalholm/brotli`, pure Go, plus header/decode code; done in go-sdk 1.5.0), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
    + brotli4j, native), kotlin (`org.brotli:dec`, pure but unmaintained).
 4. **Not worth it**: scala, dart/flutter (non-web), elixir, java

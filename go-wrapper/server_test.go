@@ -246,3 +246,20 @@ func TestSwitchbackHelpersRejectTrailingJSON(t *testing.T) {
 func switchbackAssignForTest(key string) (int, error) {
 	return sdk.SwitchbackAssign(key, 0, 1234567<<32|1, 3)
 }
+
+// readyError returns the SDK's own load error: the text the failLoad provider
+// hands to the SDK, never one built from IsFailed, and null once loaded.
+func TestReadyErrorComesFromTheSDK(t *testing.T) {
+	var router = newRouter()
+	var _, failed = post(t, router, "/context", `{"failLoad":true,"units":{"session_id":"u"}}`)
+	var _, got = post(t, router, "/context/"+contextID(t, failed)+"/readyError", ``)
+	var result, ok = got["result"].(map[string]interface{})
+	if !ok || result["isError"] != true || result["message"] != "Context load failed" {
+		t.Fatalf("failed context: %v", got)
+	}
+	var _, loaded = post(t, router, "/context", `{"data":{"experiments":[]},"units":{"session_id":"u"}}`)
+	_, got = post(t, router, "/context/"+contextID(t, loaded)+"/readyError", ``)
+	if got["result"] != nil {
+		t.Fatalf("loaded context: %v", got)
+	}
+}

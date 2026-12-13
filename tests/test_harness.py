@@ -618,6 +618,11 @@ class CapabilityPolicyTests(unittest.TestCase):
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
         self.assertEqual(ready_error_exceptions, [])
+        # Scenario 229: SDKs whose released 1.x refetches on refresh() of a failed context.
+        refresh_exceptions = sorted(
+            sdk for sdk, entry in policy["sdks"].items() if "refreshNoOpOnFailedContext" in entry["unsupported"]
+        )
+        self.assertEqual(refresh_exceptions, ["go", "php", "python", "swift-v1"])
 
     def test_diagnostics_split_per_helper(self):
         with open(SCENARIOS_PATH) as src:
