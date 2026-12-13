@@ -28,7 +28,7 @@
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
-#   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
+#   php-sdk        fix/cross-sdk-gaps-2026-12 @ 2376caa  php-sdk 1.3.1 (context GET gzip + br); re-pin to main on merge.
 #   python3-sdk    main @ f4fa6ec    python3-sdk#18 (switchbacks, on #17 holdouts) merge commit; not yet tagged.
 #   ruby-sdk       main @ f0314d8    ruby-sdk#48 (switchbacks additive on released 1.4.0) merge commit; tag v1.5.0
 #                                    (4b022af) adds only the dated CHANGELOG.
@@ -44,7 +44,7 @@ declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"
   ["dotnet-sdk"]="048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"
-  ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
+  ["php-sdk"]="2376caa8a701f3a862ed84126c1c60b17ce03228"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
   ["elixir-sdk"]="00eb80ae330d39507696be4ca1a5f21892964f42"
@@ -79,7 +79,7 @@ declare -A SDK_BRANCHES=(
   ["javascript-sdk"]="main"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
-  ["php-sdk"]="main"
+  ["php-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["python3-sdk"]="main"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
