@@ -1178,7 +1178,7 @@ class StaticRepoChecks(unittest.TestCase):
         for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
             with self.subTest(wrapper=sdk):
                 with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
-                    self.assertRegex(src.read(), r"\bxAgentHeader:\s*true\b")
+                    self.assertRegex(src.read(), re.compile(r"^\s*xAgentHeader:\s*true\b", re.M))
 
     def test_no_wrapper_reports_a_measured_capability(self):
         """A measured capability is never self-reported: the orchestrator would drop the value, so a

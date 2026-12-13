@@ -312,17 +312,25 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | javascript, angular, vue2, vue3 (javascript-sdk <= 1.14.1) | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
-| javascript, react, vue2, vue3, angular (javascript-sdk#74, 1.14.2) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| javascript, react, vue2, vue3, angular* (javascript-sdk#74, 1.14.2; measured 2026-12-13) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
 
-Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
-pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
+\* angular-sdk `main` (55a927b) does not compile against javascript-sdk >= 1.14.0
+(`src/lib/absmartly.service.ts:170-171` declares `getUnit(): string | number`, which
+the SDK's `getUnit` widened with `| undefined`; TS2322, also with javascript-sdk main).
+The angular row was measured with that one line patched in a scratch copy; the angular
+lane needs that angular-sdk fix pinned before it builds.
+
+Not built here in the 2026-11 survey (registries unreachable: nuget.org, hex.pm,
+repo.scala-sbt.org, pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart,
+flutter, react (react was built and measured on 2026-12-13, row above).
 Their rows below are **from code**; CI proves them.
 
 Policy: `required` for swift and the javascript family (javascript-sdk#74; observed on
-the javascript, react, vue2, vue3 and angular lanes); every other SDK is a reviewed
+the javascript, react, vue2 and vue3 lanes, and on angular with the angular-sdk fix
+above); every other SDK is a reviewed
 exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
@@ -399,9 +407,10 @@ An exception that starts measuring true fails the run until it is moved.
   now sends `Accept-Encoding: br, gzip` itself when the fetch the SDK picked is known
   to decode br: Node's own fetch, or the bundled node-fetch fallback, on a Node with
   Brotli. An application-installed global fetch, Bun, Deno and browsers keep their own
-  header. No new dependency. **Observed** on the javascript, react, vue2, vue3 and
-  angular lanes: `['br, gzip', 'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`,
-  273 and 274 pass.
+  header. No new dependency. **Observed** (2026-12-13) on the javascript, react, vue2
+  and vue3 lanes, and on angular with the angular-sdk fix noted in the br table:
+  `['br, gzip', 'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`, 273 and
+  274 pass.
 - **python** (python3-sdk 80daada). Native: **observed** `gzip, deflate`
   (requests 2.34.2, urllib3 2.8.0 in the lane). urllib3 appends `br` only when
   `brotli` or `brotlicffi` is importable (`urllib3/util/request.py:22-31` in

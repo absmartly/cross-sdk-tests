@@ -9,7 +9,8 @@
 # and the `X-Agent: absmartly-<lang>-sdk/<version>` request header. Every parity
 # PR is merged, so those SDKs are pinned to `main`; java-sdk main also carries
 # switchback (java-sdk#15). javascript-sdk main has the same tree as PINNED_COMMIT
-# in generate_sdk_round_2026_11_scenarios.py, the reference compute.js records.
+# in generate_sdk_round_2026_11_scenarios.py, the reference compute.js records
+# (javascript-sdk is on fix/cross-sdk-gaps-2026-12 until javascript-sdk#74 merges, below).
 # react-sdk, vue2-sdk and vue3-sdk stay on their open PR branches (react-sdk#31,
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
