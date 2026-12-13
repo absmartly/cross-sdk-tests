@@ -163,8 +163,9 @@ stated.
 
 go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
 caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty
-gunzips gzip, the SDK decodes br with `github.com/andybalholm/brotli` v1.1.0 (pure Go, no cgo, no
-dependencies; v1.1.0 rather than v1.3.0 because v1.2+ needs Go 1.22 and go-sdk supports Go 1.17).
+gunzips gzip, the SDK decodes br with a copy of the `github.com/andybalholm/brotli` v1.2.8 decoder
+in `sdk/internal/brotli` (pure Go, MIT, no module dependency): releases before v1.2.7 are affected by
+GHSA-c9gr-gmg4-2vqv, and v1.2.7+ declares Go 1.22 while go-sdk supports Go 1.17.
 `DisableCompression` stays on, so Go's transport does not add its own `gzip`. Publish is unchanged.
 The lane requires both `contextFetchCompression` and `contextFetchBrotli`. The findings below are
 the pre-fix reading.
@@ -416,7 +417,7 @@ An exception that starts measuring true fails the run until it is moved.
   `brotlicffi` (MIT) is the PyPy-friendly alternative. Safe: as an optional
   extra (`absmartly[brotli]`) yes; as a hard dependency acceptable but it adds a
   native wheel to every install.
-- **go**: done in go-sdk 1.5.0 with `andybalholm/brotli` v1.1.0 (required on the lane).
+- **go**: done in go-sdk 1.5.0 with a copy of the `andybalholm/brotli` v1.2.8 decoder (required on the lane).
   Pre-fix reading (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
   Go's transport only adds and decodes gzip by itself. Change (dependency):
