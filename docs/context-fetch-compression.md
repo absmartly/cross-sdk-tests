@@ -107,7 +107,7 @@ stated.
 - Fix: none needed for gzip. Policy: `required` from this reading; the CI lane proves it.
 - br/zstd: not without extra codecs. gzip is enough.
 
-## dotnet — fixed in dotnet-sdk 1.6.3 (fix/cross-sdk-gaps-2026-12)
+## dotnet — fixed in dotnet-sdk 1.6.3 (dotnet-sdk#25, merge commit e50fd49)
 
 dotnet-sdk 1.6.3 sends `Accept-Encoding: gzip, br` on its own context GET (`ABSmartlyService`,
 through whatever `IABsmartlyHttpClient` carries it, so also the wrapper's bare `HttpClient`) and

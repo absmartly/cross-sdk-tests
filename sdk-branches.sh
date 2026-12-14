@@ -21,8 +21,8 @@
 # to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
 # lane's clone fails:
 #   cpp-sdk        main @ ebb286b    cpp-sdk 1.1.0 (holdouts), tag v1.1.0. Holdouts-only until 1.2.0 (cpp-sdk#6).
-#   dotnet-sdk     fix/cross-sdk-gaps-2026-12  dotnet-sdk 1.6.3 (gzip/br context fetch, plain-notation numeric
-#                                    operands; the open fix/cross-sdk-gaps-2026-12 PR on 1.6.2). Re-pin to its merge commit.
+#   dotnet-sdk     main @ e50fd49    dotnet-sdk 1.6.3 (dotnet-sdk#25 merge commit: gzip/br context fetch, plain-notation
+#                                    numeric operands).
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks) merge commit, tag v1.4.0.
@@ -44,6 +44,7 @@
 declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"
+  ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
@@ -66,7 +67,7 @@ declare -A SDK_BRANCHES=(
   ["flutter-sdk-v2"]="main"
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"
-  ["dotnet-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["dotnet-sdk"]="main"
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
   ["go-sdk"]="main"
