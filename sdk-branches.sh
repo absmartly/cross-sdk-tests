@@ -20,8 +20,7 @@
 # open switchback PR branch (stacked on, or containing, that SDK's holdouts PR). Re-pin each
 # to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
 # lane's clone fails:
-#   cpp-sdk        fix/cross-sdk-gaps-2026-12 @ a1e3d1d  cpp-sdk#11 (1.3.0: compressed context fetch, utf8_bytes) on the
-#                                    released 1.2.0. Re-pin to its merge commit on main when #11 merges.
+#   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); not yet tagged.
 #   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
@@ -43,7 +42,7 @@
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
-  ["cpp-sdk"]="a1e3d1dc4fa952ebaee7b1b8d218461a7af2bba9"
+  ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
   ["dotnet-sdk"]="048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
@@ -66,7 +65,7 @@ declare -A SDK_REPO_SOURCES=(
 declare -A SDK_BRANCHES=(
   ["flutter-sdk-v2"]="main"
   ["angular-sdk"]="main"
-  ["cpp-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["cpp-sdk"]="main"
   ["dotnet-sdk"]="main"
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
