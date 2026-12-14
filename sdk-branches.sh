@@ -14,8 +14,8 @@
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
 # pin; liquid wraps ruby-sdk. android-sdk has no wrapper.
-# sdk-gaps/java-sdk: the java lane builds java-sdk fix/cross-sdk-gaps-2026-12 (gzip and br on the
-# context fetch, java-sdk 1.10.2) until it merges; then this pin returns to main.
+# sdk-gaps/java-sdk: the java lane builds java-sdk 9d16778, the java-sdk#30 merge commit on main
+# (gzip and br on the context fetch, release 1.10.2). A 40-hex value is a commit pin.
 declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"
@@ -23,7 +23,7 @@ declare -A SDK_BRANCHES=(
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="main"
   ["go-sdk"]="main"
-  ["java-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["java-sdk"]="9d16778a5a20b7420aaec97207a8671de42a94d9"
   ["javascript-sdk"]="main"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"

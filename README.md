@@ -107,8 +107,9 @@ across languages.
 
   The java lane pins `java-sdk` in `sdk-branches.sh`; `main` carries
   switchback (java-sdk#15) and the feature-parity round (java-sdk#22), and on this
-  branch the lane builds `fix/cross-sdk-gaps-2026-12` (gzip and br on the context
-  fetch) until it merges.
+  branch the lane builds java-sdk `9d16778`, the java-sdk#30 merge commit (gzip
+  and br on the context fetch, release 1.10.2). A 40-hex `sdk-branches.sh` value
+  is a commit pin, which CI and `setup-sdks.sh` fetch directly.
 
   Scenarios 230-253 pin the
   2026-11 SDK round's reference-aligned behaviours (see

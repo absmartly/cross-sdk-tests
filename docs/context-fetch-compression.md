@@ -44,7 +44,7 @@ The wrapper must use the SDK's default client for the observation to say
 anything about the SDK default. Where a wrapper injects its own transport, this is
 stated.
 
-## java (java-sdk `fix/cross-sdk-gaps-2026-12`, 1.10.2)
+## java (java-sdk `main` 9d16778, 1.10.2)
 
 - Client: Apache httpclient5 **async** (`HttpAsyncClientBuilder`) in
   `core-api/src/main/java/com/absmartly/sdk/DefaultHTTPClient.java`. The SDK
@@ -251,7 +251,7 @@ stated.
 
 Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular, java (java-sdk
-1.10.2, `fix/cross-sdk-gaps-2026-12`). From code: scala,
+1.10.2, `main` 9d16778). From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
 `orchestrator/expected-capabilities.json`: kotlin, php, go, rust, cpp
 (observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
@@ -417,7 +417,7 @@ An exception that starts measuring true fails the run until it is moved.
   `core-api-java6`. Alternative: `org.brotli:dec` 0.1.2 (Google, MIT, pure
   Java, 98 KB, last released 2017) with a manual header and
   `BrotliInputStream`. Safe: optional dependency on `core-api` only.
-  **Done in java-sdk 1.10.2** (`fix/cross-sdk-gaps-2026-12`) the second way:
+  **Done in java-sdk 1.10.2** (java-sdk#30, `main` 9d16778) the second way:
   `org.brotli:dec` 0.1.2 as an optional dependency of both artifacts (its classes
   are Java 5 bytecode, so `core-api-java6` keeps its floor), looked up by name;
   httpclient5 stays at 5.1.3. Observed: `gzip, br`, served br, 274 passes.

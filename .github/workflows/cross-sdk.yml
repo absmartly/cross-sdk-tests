@@ -116,8 +116,15 @@ jobs:
           for repo in ${{ matrix.repos }}; do
             branch="${SDK_BRANCHES[$repo]:-main}"
             echo "::group::Cloning absmartly/$repo ($branch)"
-            git clone --depth 1 --branch "$branch" \
-              "https://github.com/absmartly/$repo.git" "$repo"
+            if [[ "$branch" =~ ^[0-9a-f]{40}$ ]]; then
+              # A pinned commit: --branch cannot take a sha, so fetch it.
+              git init -q "$repo"
+              git -C "$repo" fetch --depth 1 "https://github.com/absmartly/$repo.git" "$branch"
+              git -C "$repo" checkout -q --detach FETCH_HEAD
+            else
+              git clone --depth 1 --branch "$branch" \
+                "https://github.com/absmartly/$repo.git" "$repo"
+            fi
             echo "::endgroup::"
           done
 
