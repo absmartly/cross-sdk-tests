@@ -71,7 +71,10 @@ fn logging_options(ec: &Arc<EventCollector>) -> ContextOptions {
 }
 
 /// SDK pointed at a mock collector endpoint (e.g. `/context_payload/{id}`);
-/// the SDK appends `/context` and fetches it itself.
+/// the SDK appends `/context` and fetches it itself. Compressed context
+/// fetches are opt-in in rust-sdk (`accept_compressed`, default off since
+/// 0.3.1); the harness enables them so the context-fetch compression
+/// capabilities and scenarios exercise the SDK's gzip and Brotli path.
 fn mock_endpoint_sdk(endpoint: &str, application: &str, environment: &str) -> Result<Client, absmartly::Error> {
     Client::builder()
         .endpoint(endpoint)
@@ -79,6 +82,7 @@ fn mock_endpoint_sdk(endpoint: &str, application: &str, environment: &str) -> Re
         .application(application)
         .environment(environment)
         .retries(1)
+        .accept_compressed(true)
         .build()
 }
 
@@ -588,7 +592,16 @@ async fn create_context_handler(
 
         let units: HashMap<String, Value> = req.units.clone();
 
-        let sdk = match Client::new(&e2e_endpoint, &e2e_api_key, &e2e_app, &e2e_env) {
+        // Same defaults as Client::new, with compressed context fetches on
+        // (see mock_endpoint_sdk), so the e2e lane fetches through them too.
+        let sdk = match Client::builder()
+            .endpoint(&e2e_endpoint)
+            .api_key(&e2e_api_key)
+            .application(&e2e_app)
+            .environment(&e2e_env)
+            .accept_compressed(true)
+            .build()
+        {
             Ok(s) => Arc::new(s),
             Err(e) => {
                 return (

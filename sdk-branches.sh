@@ -38,7 +38,9 @@
 #                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
 #   ruby-sdk       main @ 34a757d    ruby-sdk#50 (1.5.1, br on the context fetch) merge commit; on 1.5.0 (tag v1.5.0)
 #                                    (4b022af) adds only the dated CHANGELOG.
-#   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
+#   rust-sdk       fix/cross-sdk-gaps-2026-12 @ 620091d  rust-sdk#16 head (0.3.1: opt-in gzip/br context fetch,
+#                                    `accept_compressed`, which rust-wrapper enables) on v0.3.0. Re-pin to its merge
+#                                    commit on main when #16 merges.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
 #   java-sdk-v1    v1.10.2 @ 19ecd84  java-sdk 1.10.2 (tag v1.10.2 on main: the java-sdk#30 merge 9d16778, gzip/br context
 #                                    fetch, plus the dated CHANGELOG); the `java-v1` lane (1.x line). Carries switchback.
@@ -54,7 +56,7 @@ declare -A SDK_REVISIONS=(
   ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"
   ["go-sdk"]="cb324abead5cc47864966b6929073efe66461950"
-  ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
+  ["rust-sdk"]="620091da7457bca5995247a72ebf4c1459cb1a1c"
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
   ["javascript-sdk"]="2d8711d229ec45f0b503bd20216ca127c7b9346f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
@@ -92,7 +94,7 @@ declare -A SDK_BRANCHES=(
   ["python3-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
-  ["rust-sdk"]="main"
+  ["rust-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
   ["swift-sdk-v1"]="release/1.x"

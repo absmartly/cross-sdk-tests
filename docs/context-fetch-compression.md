@@ -191,7 +191,7 @@ the pre-fix reading.
 - Decodes: gzip, deflate (Net::HTTP). Forced gzip (requested), **observed**: decoded and loaded.
 - Fix: none. br/zstd: not in Net::HTTP.
 
-## rust (rust-sdk `main` 7c26910)
+## rust (rust-sdk `main` 7c26910; see the update below for rust-sdk 0.3.1)
 
 - Client: reqwest 0.12 with only the `json` feature (`Cargo.toml:23`); fetch at
   `src/sdk.rs:309-317`. The wrapper uses the SDK's own fetch (`rust-wrapper/src/main.rs:57`).
@@ -203,6 +203,15 @@ the pre-fix reading.
   (pure-Rust `brotli` crate; `zstd` links C libzstd through zstd-sys, built from
   source by cargo with no system package).
 - br/zstd: br is light (pure Rust). zstd is a vendored C build.
+
+- **Update (rust-sdk 0.3.1, rust-sdk#16):** compressed context fetches are
+  opt-in, `ClientBuilder::accept_compressed(true)` (default off, so 0.3.0
+  behaviour is unchanged). With it on, the context GET sends
+  `Accept-Encoding: gzip, br` and the SDK decodes gzip and Brotli itself
+  (strict Content-Encoding validation, 64 MiB decoded cap; reqwest's own
+  decoders are off for that request). The harness wrapper enables it in
+  `mock_endpoint_sdk` and in e2e mode, so this lane measures the opt-in path:
+  both capabilities are `required` for rust.
 
 ## cpp (cpp-sdk `main` 9ea8669)
 
@@ -297,9 +306,11 @@ Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular, java (java-sdk
 1.10.2, `main` 9d16778). From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
-`orchestrator/expected-capabilities.json`: kotlin, rust (observed, fix pending). cpp is
+`orchestrator/expected-capabilities.json`: kotlin (observed, fix pending). cpp is
 required since cpp-sdk 1.3.0, dotnet since dotnet-sdk 1.6.3, elixir since elixir-sdk 1.1.1, php since
-php-sdk 1.3.1, go since go-sdk 1.5.0 (go-sdk#21) and java and java-v1 since java-sdk 1.10.2. The capability is
+php-sdk 1.3.1, go since go-sdk 1.5.0 (go-sdk#21) and java and java-v1 since java-sdk 1.10.2. rust is
+`required` from rust-sdk 0.3.1 (rust-sdk#16), whose opt-in `accept_compressed` the wrapper enables (owner
+decision; observed: `gzip, br`, served gzip, decoded on create and refresh). The capability is
 measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
@@ -342,16 +353,18 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | go (go-sdk 1.5.0) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | java (1.10.2, with `org.brotli:dec`; 2026-12-12) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
-| kotlin, go (before 1.5.0), rust, cpp, php | none | identity | false | pass (identity) | skip |
+| rust (rust-sdk 0.3.1, wrapper enables `accept_compressed`) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| kotlin, go (before 1.5.0), rust (before 0.3.1 or without `accept_compressed`), cpp (before 1.3.0), php (before 1.3.1) | none | identity | false | pass (identity) | skip |
 
 Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
 Policy: `required` for swift and swift-v1 (observed), cpp (cpp-sdk 1.3.0), dotnet (dotnet-sdk
-1.6.3), elixir (elixir-sdk 1.1.1), php (php-sdk 1.3.1), ruby and liquid (ruby-sdk 1.5.1) and go
-(go-sdk 1.5.0, observed on the go lane); every other SDK is a reviewed exception in
-`orchestrator/expected-capabilities.json` naming what is missing.
+1.6.3), elixir (elixir-sdk 1.1.1), php (php-sdk 1.3.1), ruby and liquid (ruby-sdk 1.5.1), python
+(python3-sdk 0.5.1), java and java-v1 (java-sdk 1.10.2 with `org.brotli:dec`), go (go-sdk 1.5.0,
+observed on the go lane) and rust (rust-sdk 0.3.1 with `accept_compressed`); every other SDK is a
+reviewed exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
