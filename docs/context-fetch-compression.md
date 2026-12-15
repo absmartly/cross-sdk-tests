@@ -107,7 +107,17 @@ stated.
 - Fix: none needed for gzip. Policy: `required` from this reading; the CI lane proves it.
 - br/zstd: not without extra codecs. gzip is enough.
 
-## dotnet (dotnet-sdk `main` fd564d2) — lane not built here
+## dotnet — fixed in dotnet-sdk 1.6.3 (dotnet-sdk#25, merge commit e50fd49)
+
+dotnet-sdk 1.6.3 sends `Accept-Encoding: gzip, br` on its own context GET (`ABSmartlyService`,
+through whatever `IABsmartlyHttpClient` carries it, so also the wrapper's bare `HttpClient`) and
+decodes the body by `Content-Encoding` itself (`GZipStream`, `BrotliStream`; no new dependency).
+On .NET Framework, which has no `BrotliStream`, it advertises gzip only. The handler `AddABsmartly`
+registers is unchanged (no `AutomaticDecompression`), so the publish PUT still sends no
+`Accept-Encoding`. The lane requires both `contextFetchCompression` and `contextFetchBrotli`.
+The findings below are the pre-fix reading.
+
+### Before the fix (dotnet-sdk `main` fd564d2) — lane not built here
 
 - Client: `HttpClient` from `IHttpClientFactory`. With DI
   (`DependencyInjection/ServiceCollectionExtensions.cs:46-73`) the primary handler is
@@ -275,8 +285,8 @@ Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
 `orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
-(observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
-pending). The capability is measured by the orchestrator, not reported by the
+(observed, fix pending), elixir (code sends no Accept-Encoding, fix
+pending). dotnet is required since dotnet-sdk 1.6.3. The capability is measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
@@ -322,7 +332,7 @@ Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed); every other SDK is a reviewed
+Policy: `required` for swift (observed) and dotnet (dotnet-sdk 1.6.3); every other SDK is a reviewed
 exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
@@ -356,7 +366,8 @@ An exception that starts measuring true fails the run until it is moved.
   `Browser` does not decode; br there needs the PECL `brotli` extension (not in
   the image) plus a manual header and decode: not worth it, gzip via
   `gzdecode` is the sensible fix there.
-- **dotnet** (dotnet-sdk fd564d2), from code. Native: none; neither primary
+- **dotnet**: done in dotnet-sdk 1.6.3 (the SDK advertises and decodes br itself; required on the lane).
+  Pre-fix reading (dotnet-sdk fd564d2), from code. Native: none; neither primary
   handler sets `AutomaticDecompression`
   (`src/ABSmartly.Sdk/DependencyInjection/ServiceCollectionExtensions.cs:50-60`
   `SocketsHttpHandler`, `:68-73` `HttpClientHandler`). Change (flag):

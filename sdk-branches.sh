@@ -21,7 +21,8 @@
 # to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
 # lane's clone fails:
 #   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); not yet tagged.
-#   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
+#   dotnet-sdk     main @ e50fd49    dotnet-sdk 1.6.3 (dotnet-sdk#25 merge commit: gzip/br context fetch, plain-notation
+#                                    numeric operands).
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 693ac79    go-sdk#17 (switchbacks) merge commit, tag v1.4.0.
@@ -43,7 +44,7 @@
 declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
   ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
-  ["dotnet-sdk"]="048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"
+  ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
   ["go-sdk"]="693ac7929efcd9acdb520b222fec051c4a1af4a4"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
