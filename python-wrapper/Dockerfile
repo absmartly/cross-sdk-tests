@@ -4,7 +4,10 @@ FROM python:3.11-slim AS sdk-builder
 ARG PYTHON_SDK_DIR=python3-sdk
 WORKDIR /python3-sdk
 COPY ${PYTHON_SDK_DIR}/ ./
-RUN pip install --no-cache-dir -e .
+# python3-sdk 0.5.1 (python3-sdk#22) depends on brotli (brotlicffi off CPython), so this install pulls the
+# codec and requests/urllib3 offer and decode br on the context GET (contextFetchBrotli). The check fails the
+# image build if an SDK pin ever ships without it.
+RUN pip install --no-cache-dir -e . && python -c "import brotli"
 
 FROM sdk-builder AS tester
 RUN pip install --no-cache-dir pytest

@@ -31,7 +31,8 @@
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
-#   python3-sdk    main @ f4fa6ec    python3-sdk#18 (switchbacks, on #17 holdouts) merge commit; not yet tagged.
+#   python3-sdk    fix/cross-sdk-gaps-2026-12 @ d79d246  python3-sdk#22 (0.5.1: Brotli context fetch) on the
+#                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
 #   ruby-sdk       main @ 34a757d    ruby-sdk#50 (1.5.1, br on the context fetch) merge commit; on 1.5.0 (tag v1.5.0)
 #                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
@@ -54,7 +55,7 @@ declare -A SDK_REVISIONS=(
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="34a757d5a45acfa1dc884b02a8483beead1923f8"
-  ["python3-sdk"]="f4fa6ec062c4475e72e0c749aa8d8151e4c3d67f"
+  ["python3-sdk"]="d79d24618fef2d1147bae11c0849fd62432f6e28"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
@@ -82,7 +83,7 @@ declare -A SDK_BRANCHES=(
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
   ["php-sdk"]="main"
-  ["python3-sdk"]="main"
+  ["python3-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
   ["rust-sdk"]="main"
