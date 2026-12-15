@@ -63,6 +63,11 @@ stated.
   Before 1.10.2 (`main` 07807b5): no Accept-Encoding, nothing decoded, and an unrequested
   gzip body loaded as failed.
 - zstd: not advertised, not decoded.
+- java-sdk 2.0 (`next/major`, java-sdk#27, the `java` lane): the same negotiation and decoding
+  (`ContentEncodings`) in the default `JdkHttpTransport` (`java.net.http`); a GET with its own
+  `Accept-Encoding` and every PUT are unchanged. **Observed** on `next/major` 0f9c924: `gzip, br` on
+  create and refresh, forced gzip decoded, br served and used. The `java-v1` lane (v1.9.0) predates
+  1.10.2 and stays an exception.
 
 ## kotlin (kotlin-sdk `main` bb7181f)
 
