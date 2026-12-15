@@ -16,7 +16,7 @@
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
 # pin; liquid wraps ruby-sdk. android-sdk has no wrapper.
 # sdk-gaps/javascript-sdk: the javascript and JS-family lanes build javascript-sdk fix/cross-sdk-gaps-2026-12
-# (br and gzip on the Node context fetch, javascript-sdk 1.14.2, javascript-sdk#74) until it merges; then this
+# (javascript-sdk 1.14.2, javascript-sdk#74: case-insensitive codings on the fallback) until it merges; then this
 # pin returns to main.
 declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"

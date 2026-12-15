@@ -222,16 +222,27 @@ def test_required_where_observed_or_read_from_code():
 
 
 def test_brotli_required_where_observed_or_read_from_code():
-    """contextFetchBrotli: swift and the javascript family (javascript-sdk 1.14.2 lists br on Node, over http
-    too) are required; the other 14 are reviewed exceptions with provenance."""
+    """contextFetchBrotli: only swift is required; the other 19 are reviewed exceptions with provenance."""
     policy = test_runner.load_capability_policy()
     br = "contextFetchBrotli"
     required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == ["angular", "javascript", "react", "swift", "vue2", "vue3"]
+    assert required == ["swift"]
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
-    assert sorted(excepted) == sorted(set(policy["sdks"]) - set(required))
-    assert len(excepted) == 14
+    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"swift"})
+    assert len(excepted) == 19
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
+
+
+def test_javascript_family_brotli_skip_cites_the_https_only_decision():
+    """The JS family skips 274 over this harness's plain http by the 2026-12-15 owner decision (Brotli over HTTPS
+    only, javascript-sdk#74), which each reason names along with the upstream Undici issue."""
+    policy = test_runner.load_capability_policy()
+    for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
+        reason = policy["sdks"][sdk]["unsupported"]["contextFetchBrotli"]
+        assert "plain-http" in reason
+        assert "Owner decision 2026-12-15" in reason
+        assert "Brotli over HTTPS only" in reason
+        assert "https://github.com/nodejs/undici/issues/6395" in reason
 
 
 def test_measured_capability_needs_a_probe():

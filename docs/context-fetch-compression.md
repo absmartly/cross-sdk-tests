@@ -36,9 +36,8 @@ User-Agent and is indistinguishable by it. As in `WRAPPER_API_SPEC.md`, the only
 guarantee that the SDK's own client made the request is code review of the wrapper.
 "Observed" below means seen on the wire from that SDK's lane in this sandbox.
 "From code" means read from source with no lane run, because the image could not
-be built here in the 2026-11 survey (no network access to api.nuget.org, hex.pm,
-repo.scala-sbt.org, pub.dev or registry.yarnpkg.com: dotnet, elixir, scala, dart,
-flutter, react; react was built and measured on 2026-12-13, see the br section).
+be built here (no network access to api.nuget.org, hex.pm, repo.scala-sbt.org,
+pub.dev or registry.yarnpkg.com: dotnet, elixir, scala, dart, flutter, react).
 CI runs the full matrix.
 
 The wrapper must use the SDK's default client for the observation to say
@@ -249,14 +248,13 @@ stated.
 - Decodes, from code: gzip only (`http_impl.dart:615-621`).
 - Fix: none for gzip. br/zstd: not in dart:io. Policy: `required` (dart and flutter) from this reading; CI proves it.
 
-## javascript (javascript-sdk `main` 311cfca; br from 1.14.2) — the reference; react, vue2, vue3, angular wrap it
+## javascript (javascript-sdk `main` 311cfca) — the reference; react, vue2, vue3, angular wrap it
 
 - Client: global `fetch` (Node's undici in the node:24 image), else `node-fetch`
   (`src/fetch.ts:22-27`). Fetch at `src/client.ts:98-107`/`:194`.
 - Accept-Encoding: **observed `gzip, deflate`** over the context server's http on javascript, vue2, vue3 and angular
-  with javascript-sdk <= 1.14.1 (User-Agent `node`). react: lane not built here then (yarn registry unreachable);
-  same SDK and runtime, so react is `required` too and its CI lane proves it. With javascript-sdk 1.14.2
-  (javascript-sdk#74): **observed `br, gzip`** on all five lanes, see the br section below.
+  (User-Agent `node`). react: lane not built here (yarn registry unreachable); same SDK and runtime,
+  so react is `required` too and its CI lane proves it.
 - Decodes: gzip, br and zstd. **Observed** in the lane image (Node v24.22.3,
   undici 7.30.2) with a local server forcing each coding: global `fetch`
   decoded all three. Forced gzip (requested), **observed** in the probe: decoded
@@ -265,14 +263,18 @@ stated.
   `gzip, deflate` over http (the harness's context server) and
   `br, gzip, deflate` over https (no zstd in 7.30.2).
 - Browsers: the browser sets `Accept-Encoding` itself (zstd/br/gzip in current browsers).
-- Fix: none for gzip. For br see below: javascript-sdk 1.14.2 (javascript-sdk#74) sends
-  `Accept-Encoding: br, gzip` itself on Node.
+- Fix: none. **Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only.** The
+  SDK keeps setting no `Accept-Encoding`, so Node's built-in fetch (Undici) offers br over
+  https only ([nodejs/undici#6395](https://github.com/nodejs/undici/issues/6395)); it does
+  not add br itself because an app-provided fetch may not decode Brotli. Over this harness's
+  plain-http context server the JS family therefore keeps a reviewed `contextFetchBrotli`
+  exception and 274 skips; javascript-sdk's own tests check br over https.
 
 ## Summary of the gzip gate (`contextFetchCompression`)
 
-Required, observed or from code; CI proves it. Observed on a lane here (2026-11 survey):
+Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
-dart, flutter, react (react observed on 2026-12-13). Every other SDK is a reviewed exception with its reason in
+dart, flutter, react. Every other SDK is a reviewed exception with its reason in
 `orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
 (observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
 pending). The capability is measured by the orchestrator, not reported by the
@@ -312,26 +314,16 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | lane | Accept-Encoding on the br probe (create, refresh) | served | `contextFetchBrotli` | 273 | 274 |
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
-| javascript, angular, vue2, vue3 (javascript-sdk <= 1.14.1) | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
-| javascript, react, vue2, vue3, angular* (javascript-sdk#74, 1.14.2; measured 2026-12-13) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
 
-\* angular-sdk `main` (55a927b) does not compile against javascript-sdk >= 1.14.0
-(`src/lib/absmartly.service.ts:170-171` declares `getUnit(): string | number`, which
-the SDK's `getUnit` widened with `| undefined`; TS2322, also with javascript-sdk main).
-The angular row was measured with that one line patched in a scratch copy; the angular
-lane needs that angular-sdk fix pinned before it builds.
-
-Not built here in the 2026-11 survey (registries unreachable: nuget.org, hex.pm,
-repo.scala-sbt.org, pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart,
-flutter, react (react was built and measured on 2026-12-13, row above).
+Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
+pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift and the javascript family (javascript-sdk#74; observed on
-the javascript, react, vue2 and vue3 lanes, and on angular with the angular-sdk fix
-above); every other SDK is a reviewed
+Policy: `required` for swift (observed); every other SDK is a reviewed
 exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
@@ -385,7 +377,7 @@ An exception that starts measuring true fails the run until it is moved.
   code in the binary (the static dictionary is ~120 KB). Safe: yes. (`zstd`
   feature links C libzstd via zstd-sys, built from source.)
 - **javascript** (javascript-sdk 311cfca) and **react, vue2, vue3, angular**
-  (wrap it; react from code in the 2026-11 survey, observed on 2026-12-13). Client on Node: global `fetch` (undici); the
+  (wrap it; react from code). Client on Node: global `fetch` (undici); the
   `node-fetch` fallback runs only when `globalThis.fetch` is missing
   (`src/fetch.ts:19-33`, `lib/fetch.js:61-69` in the lane image's
   `node_modules/@absmartly/javascript-sdk`). **Observed** in the javascript lane
@@ -404,14 +396,6 @@ An exception that starts measuring true fails the run until it is moved.
   SDK keeps using global fetch rather than `node-fetch`.
   Browsers set `Accept-Encoding` themselves (current ones send
   `gzip, deflate, br, zstd`): browser handles it.
-  **Fixed in javascript-sdk 1.14.2 (javascript-sdk#74).** On Node, the context GET
-  now sends `Accept-Encoding: br, gzip` itself when the fetch the SDK picked is known
-  to decode br: Node's own fetch, or the bundled node-fetch fallback, on a Node with
-  Brotli. An application-installed global fetch, Bun, Deno and browsers keep their own
-  header. No new dependency. **Observed** (2026-12-13) on the javascript, react, vue2
-  and vue3 lanes, and on angular with the angular-sdk fix noted in the br table:
-  `['br, gzip', 'br, gzip'] -> served ['br', 'br']; contextFetchBrotli=True`, 273 and
-  274 pass.
 - **python** (python3-sdk 80daada). Native: **observed** `gzip, deflate`
   (requests 2.34.2, urllib3 2.8.0 in the lane). urllib3 appends `br` only when
   `brotli` or `brotlicffi` is importable (`urllib3/util/request.py:22-31` in
@@ -484,8 +468,8 @@ An exception that starts measuring true fails the run until it is moved.
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet
    (`DecompressionMethods.All` on net8/9), rust (reqwest `brotli` feature, pure
-   Rust). The javascript family is done: javascript-sdk 1.14.2 sends `br, gzip`
-   on Node over http and https (observed, see above).
+   Rust). The javascript family needs none on Node >= 24.22.3 over https
+   (observed, see above); only its http measurement here is false.
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
    go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
