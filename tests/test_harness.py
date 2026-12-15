@@ -2120,7 +2120,7 @@ class StaticRepoChecks(unittest.TestCase):
     # Wrapper opt-ins that make an SDK offer br on the context fetch (owner decisions for rust and python).
     # Without one the lane measures contextFetchBrotli false and fails its policy check, but only at run time.
     BROTLI_OPT_INS = {
-        "python-wrapper/Dockerfile": ('pip install --no-cache-dir -e ".[brotli]"', 1),
+        "python-wrapper/Dockerfile": ('RUN pip install --no-cache-dir -e ".[brotli]" && python -c "import brotli"', 1),
         "rust-wrapper/src/main.rs": (".accept_compressed(true)", 2),
         "ruby-wrapper/Gemfile": ("gem 'brotli'", 1),
         "liquid-wrapper/Gemfile": ("gem 'brotli'", 1),
@@ -2132,7 +2132,15 @@ class StaticRepoChecks(unittest.TestCase):
         for path, (needle, count) in self.BROTLI_OPT_INS.items():
             with self.subTest(path=path):
                 with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as src:
-                    self.assertEqual(src.read().count(needle), count)
+                    # Only live lines count: a commented-out opt-in is the same as a missing one.
+                    live = [line.strip() for line in src if not line.strip().startswith(("#", "//"))]
+                self.assertEqual(sum(line.startswith(needle) for line in live), count)
+
+    def test_swift_reports_shared_variable_keys(self):
+        # swift-sdk 2.2.0 requires sharedVariableKeys; the wrapper reports it statically, so pin the literal.
+        with open(os.path.join(REPO_ROOT, "swift-wrapper/Sources/App/routes.swift"), encoding="utf-8") as src:
+            live = [line.strip() for line in src if not line.strip().startswith("//")]
+        self.assertEqual([line for line in live if line.startswith('"sharedVariableKeys":')], ['"sharedVariableKeys": true,'])
 
     def test_x_agent_header_required_everywhere(self):
         """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.1 (the first published 1.14.x), so no lane keeps an

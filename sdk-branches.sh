@@ -36,8 +36,8 @@
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    fix/cross-sdk-gaps-2026-12 @ 6397b6d  python3-sdk#22 (0.5.1: opt-in absmartly[brotli] context fetch) on the
 #                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
-#   ruby-sdk       main @ 34a757d    ruby-sdk#50 (1.5.1, br on the context fetch) merge commit; on 1.5.0 (tag v1.5.0)
-#                                    (4b022af) adds only the dated CHANGELOG.
+#   ruby-sdk       main @ 34a757d    ruby-sdk 1.5.1 (ruby-sdk#50 merge commit: br on the context fetch); tag v1.5.1
+#                                    (a6f4590) adds only the dated CHANGELOG.
 #   rust-sdk       main @ b49a006    rust-sdk 0.3.1 (rust-sdk#16 merge commit: opt-in gzip/br context fetch,
 #                                    `accept_compressed`, which rust-wrapper enables); tag v0.3.1 (25dc723) adds only the
 #                                    dated CHANGELOG.
