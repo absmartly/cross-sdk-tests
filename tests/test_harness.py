@@ -618,6 +618,10 @@ class CapabilityPolicyTests(unittest.TestCase):
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
         self.assertEqual(ready_error_exceptions, [])
+        semver_numeric_exceptions = sorted(
+            sdk for sdk, entry in policy["sdks"].items() if "semverNumericOperands" in entry["unsupported"]
+        )
+        self.assertEqual(semver_numeric_exceptions, [])
         # Scenario 229: SDKs whose released 1.x refetches on refresh() of a failed context.
         refresh_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "refreshNoOpOnFailedContext" in entry["unsupported"]
@@ -2112,6 +2116,23 @@ class StaticRepoChecks(unittest.TestCase):
                     continue
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
+
+    # Wrapper opt-ins that make an SDK offer br on the context fetch (owner decisions for rust and python).
+    # Without one the lane measures contextFetchBrotli false and fails its policy check, but only at run time.
+    BROTLI_OPT_INS = {
+        "python-wrapper/Dockerfile": ('pip install --no-cache-dir -e ".[brotli]"', 1),
+        "rust-wrapper/src/main.rs": (".accept_compressed(true)", 2),
+        "ruby-wrapper/Gemfile": ("gem 'brotli'", 1),
+        "liquid-wrapper/Gemfile": ("gem 'brotli'", 1),
+        "java-wrapper/build.gradle": ("implementation 'org.brotli:dec:", 1),
+        "java-v1-wrapper/build.gradle": ("implementation 'org.brotli:dec:", 1),
+    }
+
+    def test_brotli_wrapper_opt_ins_are_wired(self):
+        for path, (needle, count) in self.BROTLI_OPT_INS.items():
+            with self.subTest(path=path):
+                with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as src:
+                    self.assertEqual(src.read().count(needle), count)
 
     def test_x_agent_header_required_everywhere(self):
         """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.1 (the first published 1.14.x), so no lane keeps an

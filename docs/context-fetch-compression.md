@@ -156,6 +156,10 @@ The findings below are the pre-fix reading.
 - Fix: none for gzip. The lane image has urllib3 2.8.0, whose `ACCEPT_ENCODING` is
   `gzip,deflate`. urllib3 adds `br` when `brotli`/`brotlicffi` is importable and
   `zstd` when its zstd support is available (optional packages, not installed here).
+- **Fixed in python3-sdk 0.5.1** (python3-sdk#22, opt-in `absmartly[brotli]` extra, which the
+  python wrapper installs by owner decision): **observed** `gzip, deflate, br` on create and
+  refresh, served gzip on the gzip probe and br on the br probe, both decoded; 274 passes. Both
+  capabilities are `required` for python.
 
 ## go — fixed in go-sdk 1.5.0 (fix/cross-sdk-gaps-2026-12)
 
@@ -189,7 +193,11 @@ the pre-fix reading.
   `liquid-wrapper/server.rb:294-300`).
 - Accept-Encoding: **observed `gzip;q=1.0,deflate;q=0.6,identity;q=0.3`** on both lanes (Net::HTTP default).
 - Decodes: gzip, deflate (Net::HTTP). Forced gzip (requested), **observed**: decoded and loaded.
-- Fix: none. br/zstd: not in Net::HTTP.
+- Fix: none for gzip. br/zstd: not in Net::HTTP.
+- **Fixed in ruby-sdk 1.5.1** (ruby-sdk#50, `main` 34a757d): with the optional `brotli` gem, which
+  both wrappers' Gemfiles add, the SDK offers and decodes br. **Observed** on both lanes:
+  `br;q=1.0,gzip;q=1.0,deflate;q=0.6,identity;q=0.3` on create and refresh, served br on the br
+  probe and decoded; 274 passes. Both capabilities are `required` for ruby and liquid.
 
 ## rust (rust-sdk `main` 7c26910; see the update below for rust-sdk 0.3.1)
 
@@ -230,7 +238,7 @@ the pre-fix reading.
   refresh, served gzip/br and decoded, forced gzip decoded. Policy: `required` for
   `contextFetchCompression` and `contextFetchBrotli`.
 
-## elixir — fixed in elixir-sdk 1.1.1 (fix/cross-sdk-gaps-2026-12)
+## elixir — fixed in elixir-sdk 1.1.1 (elixir-sdk#10, `main` 55487fa)
 
 elixir-sdk 1.1.1 sends `Accept-Encoding: gzip` on the context GET, or `br, gzip` when the
 application includes the optional `brotli` hex package (erl-brotli, a C NIF), and decodes
@@ -349,8 +357,10 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (Brotli over HTTPS only, owner decision 2026-12-15) | pass (gzip) | skip (exception) |
-| python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
-| ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
+| python (python3-sdk 0.5.1 with `absmartly[brotli]`) | `gzip, deflate, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| python (before 0.5.1, or without the extra) | `gzip, deflate` | gzip | false | pass (gzip) | skip |
+| ruby, liquid (ruby-sdk 1.5.1 with the `brotli` gem) | `br;q=1.0,gzip;q=1.0,deflate;q=0.6,identity;q=0.3` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| ruby, liquid (before 1.5.1, or without the gem) | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | go (go-sdk 1.5.0) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | java (1.10.2, with `org.brotli:dec`; 2026-12-12) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
 | rust (rust-sdk 0.3.1, wrapper enables `accept_compressed`) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
@@ -513,7 +523,8 @@ An exception that starts measuring true fails the run until it is moved.
 
 ### Recommendation (ranked)
 
-1. **Already done**: swift (observed, `required`).
+1. **Already done** (all `required`): swift and swift-v1 (observed), and in this round cpp 1.3.0,
+   dotnet 1.6.3, elixir 1.1.1, php 1.3.1, ruby 1.5.1, java 1.10.2, rust 0.3.1, python 0.5.1 and go 1.5.0.
 2. **(Almost) free, a flag or one header, no new dependency**: cpp
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet

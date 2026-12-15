@@ -5,6 +5,7 @@ FROM php:8.4-cli AS sdk-builder
 # wrapper injects ReactHttpClient) advertise and decode br on the context GET
 # (contextFetchBrotli). Without it they offer gzip only.
 ARG PHP_EXT_BROTLI_VERSION=0.18.2
+ARG PHP_EXT_BROTLI_SHA256=d79ff26c24859485166a805e4340cdebdaad6246d93e9c5eeb90ae681bc801a6
 RUN apt-get update && apt-get install -y \
     git \
     unzip \
@@ -13,7 +14,9 @@ RUN apt-get update && apt-get install -y \
     libbrotli-dev \
     $PHPIZE_DEPS \
     && docker-php-ext-install curl \
-    && curl -fsSL "https://github.com/kjdev/php-ext-brotli/archive/refs/tags/${PHP_EXT_BROTLI_VERSION}.tar.gz" | tar xz -C /tmp \
+    && curl -fsSL -o /tmp/php-ext-brotli.tar.gz "https://github.com/kjdev/php-ext-brotli/archive/refs/tags/${PHP_EXT_BROTLI_VERSION}.tar.gz" \
+    && echo "${PHP_EXT_BROTLI_SHA256}  /tmp/php-ext-brotli.tar.gz" | sha256sum -c - \
+    && tar xzf /tmp/php-ext-brotli.tar.gz -C /tmp && rm /tmp/php-ext-brotli.tar.gz \
     && cd "/tmp/php-ext-brotli-${PHP_EXT_BROTLI_VERSION}" && phpize && ./configure --with-libbrotli && make -j"$(nproc)" && make install \
     && docker-php-ext-enable brotli \
     && php -r 'exit(function_exists("brotli_uncompress") ? 0 : 1);' \

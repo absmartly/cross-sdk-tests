@@ -7,9 +7,8 @@
 # semver_* JSON-expression operators, the javascript-sdk#68 system attributes
 # (always-on application/environment in audience/rule evaluation, no app_version)
 # and the `X-Agent: absmartly-<lang>-sdk/<version>` request header. Every parity
-# PR is merged, so those SDKs are pinned to `main`; java-sdk main also carries
-# switchback (java-sdk#15). javascript-sdk main has the same tree as PINNED_COMMIT
-# in generate_sdk_round_2026_11_scenarios.py, the reference compute.js records.
+# PR is merged; java-sdk main also carries switchback (java-sdk#15). Each SDK's
+# current pin, merged or an open gap-round PR head, is in the table below.
 # react-sdk, vue2-sdk and vue3-sdk stay on their open PR branches (react-sdk#31,
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
@@ -20,7 +19,8 @@
 # open switchback PR branch (stacked on, or containing, that SDK's holdouts PR). Re-pin each
 # to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
 # lane's clone fails:
-#   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); not yet tagged.
+#   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); tag v1.3.0
+#                                    (c2fa8b7) adds only the dated CHANGELOG.
 #   dotnet-sdk     main @ e50fd49    dotnet-sdk 1.6.3 (dotnet-sdk#25 merge commit: gzip/br context fetch, plain-notation
 #                                    numeric operands).
 #   elixir-sdk     main @ 55487fa    elixir-sdk 1.1.1 (gzip/br context fetch; elixir-sdk#10 merged as 55487fa).
@@ -39,7 +39,8 @@
 #   ruby-sdk       main @ 34a757d    ruby-sdk#50 (1.5.1, br on the context fetch) merge commit; on 1.5.0 (tag v1.5.0)
 #                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ b49a006    rust-sdk 0.3.1 (rust-sdk#16 merge commit: opt-in gzip/br context fetch,
-#                                    `accept_compressed`, which rust-wrapper enables); not yet tagged.
+#                                    `accept_compressed`, which rust-wrapper enables); tag v0.3.1 (25dc723) adds only the
+#                                    dated CHANGELOG.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
 #   java-sdk-v1    v1.10.2 @ 19ecd84  java-sdk 1.10.2 (tag v1.10.2 on main: the java-sdk#30 merge 9d16778, gzip/br context
 #                                    fetch, plus the dated CHANGELOG); the `java-v1` lane (1.x line). Carries switchback.
