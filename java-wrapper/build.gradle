@@ -27,6 +27,9 @@ if (!coreApiVersion) {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation "com.absmartly.sdk:core-api:${coreApiVersion}"
+    // core-api's optional Brotli decoder: with it on the classpath the SDK asks for and decodes br
+    // (capability contextFetchBrotli); without it, gzip only.
+    implementation 'org.brotli:dec:0.1.2'
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }

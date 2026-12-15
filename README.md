@@ -121,10 +121,12 @@ across languages.
   this map and the mutant results.
 
   The java lane pins `java-sdk` to `next/major` (java-sdk 2.0) in
-  `sdk-branches.sh`, which carries switchback (java-sdk#15) and the
-  feature-parity round (java-sdk#22). The java-v1 lane pins the 1.x line to
-  `v1.9.0`, which predates switchback, so it lists switchback as unsupported
-  until `release/1.x` is cut from main.
+  `sdk-branches.sh`, which carries switchback (java-sdk#15), the
+  feature-parity round (java-sdk#22) and, merged from main, 1.10.2's gzip/br
+  context fetch. The java-v1 lane pins the 1.x line to the `v1.10.2` tag on
+  main (`19ecd84`: the java-sdk#30 merge `9d16778` plus the dated CHANGELOG),
+  which carries switchback and the gzip/br context fetch; both java wrappers
+  add the optional `org.brotli:dec` decoder.
   The go lane pins `go-sdk` to `fix/cross-sdk-gaps-2026-12` (go-sdk 1.5.0 on
   v1.4.1: `ReadyError` and the gzip/br context fetch; re-pin to its merge
   commit). The go wrapper decodes attribute values with `UseNumber`, so a

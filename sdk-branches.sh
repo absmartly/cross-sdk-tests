@@ -37,6 +37,8 @@
 #                                    (4b022af) adds only the dated CHANGELOG.
 #   rust-sdk       main @ 85ef025    rust-sdk 0.3.0, tag v0.3.0; switchbacks and holdouts.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
+#   java-sdk-v1    v1.10.2 @ 19ecd84  java-sdk 1.10.2 (tag v1.10.2 on main: the java-sdk#30 merge 9d16778, gzip/br context
+#                                    fetch, plus the dated CHANGELOG); the `java-v1` lane (1.x line). Carries switchback.
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0 (switchbacks #15 merged), tag v1.6.0; the `swift-v1`
 #                                    lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires holdouts.
 # SDK_REVISIONS pins a repo to an exact commit, so a later push to its branch cannot change
@@ -53,6 +55,7 @@ declare -A SDK_REVISIONS=(
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
+  ["java-sdk-v1"]="19ecd84da24bd148a26f0d31f51046efdc005d5f"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="34a757d5a45acfa1dc884b02a8483beead1923f8"
   ["python3-sdk"]="d79d24618fef2d1147bae11c0849fd62432f6e28"
@@ -77,8 +80,8 @@ declare -A SDK_BRANCHES=(
   # next/major until it merges, then on main.
   ["java-sdk"]="next/major"
   # The 1.x line, for the `java-v1` lane (java-v1-wrapper): release/1.x once the owner cuts it, until then the
-  # last 1.x tag. v1.9.0 predates switchback (on main since java-sdk#15), so java-v1 lists it as unsupported.
-  ["java-sdk-v1"]="v1.9.0"
+  # last 1.x tag on main (pinned to its commit in SDK_REVISIONS).
+  ["java-sdk-v1"]="v1.10.2"
   ["javascript-sdk"]="main"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"

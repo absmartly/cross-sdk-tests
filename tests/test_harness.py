@@ -665,8 +665,9 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "switchback" in entry["required"])
         # cpp from cpp-sdk 1.2.0 (cpp-sdk#6), measured by the wrapper's switchback self-test.
-        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "javascript", "php", "python", "ruby",
-                                   "rust", "swift"])
+        # java-v1 from java-sdk 1.10.2 (switchback since java-sdk#15), measured by java-v1-wrapper's self-test.
+        self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php",
+                                   "python", "ruby", "rust", "swift"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
@@ -1968,7 +1969,7 @@ class StaticRepoChecks(unittest.TestCase):
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("fix/cross-sdk-gaps-2026-12", "cb324abead5cc47864966b6929073efe66461950"),
         "java-sdk": ("next/major", None),
-        "java-sdk-v1": ("v1.9.0", None),
+        "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
         "python3-sdk": ("fix/cross-sdk-gaps-2026-12", "d79d24618fef2d1147bae11c0849fd62432f6e28"),
