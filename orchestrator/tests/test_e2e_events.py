@@ -431,6 +431,9 @@ def test_foreign_unit_rows_are_ignored(runner):
     ("javascript", "absmartly-javascript-sdk", False),
     ("javascript", "absmartly-javascript-sdk/not-a-version", False),
     ("python", "absmartly-python-sdk/0.5", False),
+    # The language must be the lane's SDK language (AGENT_LANGUAGE maps flutter to dart).
+    ("python", "absmartly-javascript-sdk/1.14.2", False),
+    ("flutter", "absmartly-dart-sdk/3.0.0", True),
 ])
 def test_agent_version_required_unless_policy_excepts(runner, sdk, agent, ok):
     case = next(c for c in case_specs(runner.run_id, sdk) if c["name"] == "strings")

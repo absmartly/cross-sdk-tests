@@ -652,7 +652,8 @@ class GateVerifyTest(unittest.TestCase):
             "wrong experiment": lambda out: out[0]["json"]["exposures"][0].update(id=1),
             "session exposure missing": lambda out: out[-1]["json"]["exposures"].pop(),
             "unhashed": lambda out: out[0]["json"].update(hashed=False),
-            "wrong agent": lambda out: out[0].update(headers=[["X-Agent", "absmartly-go-sdk/1.0"]]),
+            # A valid version, so only the language is wrong.
+            "wrong agent": lambda out: out[0]["headers"].__setitem__(0, ["X-Agent", "absmartly-go-sdk/1.14.0"]),
             "wrong application": lambda out: out[0]["headers"].__setitem__(1, ["X-Application", "other"]),
             "wrong environment": lambda out: out[0]["headers"].__setitem__(2, ["X-Environment", "dev"]),
             "whole publish lost": lambda out: out.pop(0),
