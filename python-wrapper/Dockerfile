@@ -4,10 +4,13 @@ FROM python:3.11-slim AS sdk-builder
 ARG PYTHON_SDK_DIR=python3-sdk
 WORKDIR /python3-sdk
 COPY ${PYTHON_SDK_DIR}/ ./
-RUN pip install --no-cache-dir -e .
+# The brotli extra makes the SDK advertise and decode br (contextFetchBrotli);
+# a plain install has no codec, as in absmartly 0.5.0.
+RUN pip install --no-cache-dir -e '.[brotli]'
+RUN python -c 'import urllib3.response as r; assert r.brotli is not None, "no Brotli codec"'
 
 FROM sdk-builder AS tester
-RUN pip install --no-cache-dir pytest
+RUN pip install --no-cache-dir pytest packaging
 WORKDIR /python3-sdk
 CMD ["python", "-c", "import sys, pytest; code = pytest.main([\"test/\", \"-v\", \"-p\", \"no:cacheprovider\"]); sys.stdout.flush(); sys.stderr.flush(); import os; os._exit(code)"]
 
