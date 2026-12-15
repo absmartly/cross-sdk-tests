@@ -182,7 +182,7 @@ stated.
 - Decodes: gzip, deflate (Net::HTTP). Forced gzip (requested), **observed**: decoded and loaded.
 - Fix: none. br/zstd: not in Net::HTTP.
 
-## rust (rust-sdk `main` 7c26910)
+## rust (rust-sdk `main` 7c26910; see the update below for rust-sdk 0.3.1)
 
 - Client: reqwest 0.12 with only the `json` feature (`Cargo.toml:23`); fetch at
   `src/sdk.rs:309-317`. The wrapper uses the SDK's own fetch (`rust-wrapper/src/main.rs:57`).
@@ -279,10 +279,12 @@ stated.
 Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
-`orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
+`orchestrator/expected-capabilities.json`: java, kotlin, php, go, cpp
 (observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
-pending). The capability is measured by the orchestrator, not reported by the
-wrappers. An exception that starts measuring true fails the run until the policy
+pending). rust is `required` from rust-sdk 0.3.1, whose opt-in
+`accept_compressed` the wrapper enables (observed: `gzip, br`, served gzip,
+decoded on create and refresh). The capability is measured by the orchestrator,
+not reported by the wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
 advertised, refresh not fetched, not decoded, or refresh data not used). A
@@ -321,13 +323,14 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
-| java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
+| rust (rust-sdk 0.3.1, wrapper enables `accept_compressed`) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| java, kotlin, go, cpp, php | none | identity | false | pass (identity) | skip |
 
 Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed); every other SDK is a reviewed
+Policy: `required` for swift and rust (observed); every other SDK is a reviewed
 exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
