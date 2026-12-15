@@ -31,9 +31,7 @@ wrapper API can observe black-box:
     scenario SKIPs there.
 
 The reference is @absmartly/javascript-sdk built from the sibling ../javascript-sdk checkout on the
-branch sdk-branches.sh pins for javascript-sdk: main, at the merge of javascript-sdk PR #68
-(sdk-branches.sh points the lanes at fix/cross-sdk-gaps-2026-12 until javascript-sdk#74 merges;
-the reference here stays PINNED_COMMIT).
+branch sdk-branches.sh pins for javascript-sdk: main, at the merge of javascript-sdk PR #68.
 That carries the TypeScript rewrite, custom assignment rules from #66, the semver operators,
 #67's four edge-case fixes and §5's always-on application/environment attributes and
 app_version removal. The expected results are NOT written by hand: every scenario's steps run through

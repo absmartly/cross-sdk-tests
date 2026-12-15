@@ -1179,7 +1179,7 @@ class StaticRepoChecks(unittest.TestCase):
             with self.subTest(wrapper=sdk):
                 with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
                     # Exactly one xAgentHeader key, and it is a literal true (a later key would win).
-                    values = re.findall(r"""['"]?\bxAgentHeader['"]?\s*:\s*([^,}\n]*)""", src.read())
+                    values = re.findall(r"""^[ \t]*['"]?xAgentHeader['"]?\s*:\s*([^,}\n]*)""", src.read(), re.M)
                     self.assertEqual([v.strip() for v in values], ["true"])
 
     def test_no_wrapper_reports_a_measured_capability(self):

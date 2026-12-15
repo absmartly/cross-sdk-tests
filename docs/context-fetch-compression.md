@@ -314,7 +314,7 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | lane | Accept-Encoding on the br probe (create, refresh) | served | `contextFetchBrotli` | 273 | 274 |
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
-| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
+| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (Brotli over HTTPS only, owner decision 2026-12-15) | pass (gzip) | skip (exception) |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
 | java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
@@ -387,8 +387,9 @@ An exception that starts measuring true fails the run until it is moved.
   **Observed** in the lane image (Node v24.22.3, undici 7.30.2), with the SDK's
   own fetch against local servers: over http (the context server) it sends
   `gzip, deflate`; over https it sends `br, gzip, deflate` and decodes a br body.
-  So `contextFetchBrotli` = false for this family is an artefact of the
-  harness's http transport. The `node-fetch` 2.6.8 fallback sends a
+  So `contextFetchBrotli` = false for this family over the harness's http transport
+  is by decision: Brotli over HTTPS only (owner decision 2026-12-15, see the
+  javascript section above). The `node-fetch` 2.6.8 fallback sends a
   fixed `gzip,deflate` (`lib/index.js:1360`) whatever the scheme. Change: none
   needed on Node >= 24.22.3 over https (observed); undici's source has the same
   https-only br branch from 5.0.0, Node 18's line, on (read in the 5.0.0,
@@ -468,8 +469,8 @@ An exception that starts measuring true fails the run until it is moved.
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet
    (`DecompressionMethods.All` on net8/9), rust (reqwest `brotli` feature, pure
-   Rust). The javascript family needs none on Node >= 24.22.3 over https
-   (observed, see above); only its http measurement here is false.
+   Rust). The javascript family needs none: Brotli over HTTPS only, by the
+   2026-12-15 owner decision (see the javascript section above).
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
    go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
@@ -497,4 +498,5 @@ preference list, a separate follow-up.
 scheme-dependent clients (Node's undici today) measure false although they
 advertise br over https. Serving the context server over https too (a
 self-signed certificate each lane's SDK trusts) would measure the production
-transport; not done in this change.
+transport; not done in this change. For the javascript family that would turn 274
+from a skip into a pass; the HTTPS-only decision itself stands.
