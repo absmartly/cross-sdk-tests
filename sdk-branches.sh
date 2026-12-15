@@ -14,10 +14,8 @@
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
 # pin; liquid wraps ruby-sdk. android-sdk has no wrapper.
 #
-# Holdouts / switchbacks / shared-variable-key round (one consolidated cross-sdk-tests PR):
-# every lane that now requires `holdouts`/`holdout_arms` and `switchback` builds its SDK's
-# open switchback PR branch (stacked on, or containing, that SDK's holdouts PR). Re-pin each
-# to `main` in the change that merges its SDK PR(s), before the branch is deleted, or the
+# Round inputs (one consolidated cross-sdk-tests PR). A row on an open PR branch must be re-pinned to
+# its merge commit on `main` in the change that follows the merge, before the branch is deleted, or the
 # lane's clone fails:
 #   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); tag v1.3.0
 #                                    (c2fa8b7) adds only the dated CHANGELOG.

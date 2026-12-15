@@ -429,6 +429,8 @@ def test_foreign_unit_rows_are_ignored(runner):
     # javascript-sdk sends a versioned agent since 1.14.1, so the JS lanes require xAgentHeader too.
     ("javascript", "absmartly-javascript-sdk/1.14.2", True),
     ("javascript", "absmartly-javascript-sdk", False),
+    ("javascript", "absmartly-javascript-sdk/not-a-version", False),
+    ("python", "absmartly-python-sdk/0.5", False),
 ])
 def test_agent_version_required_unless_policy_excepts(runner, sdk, agent, ok):
     case = next(c for c in case_specs(runner.run_id, sdk) if c["name"] == "strings")

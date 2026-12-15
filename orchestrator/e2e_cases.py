@@ -3,6 +3,7 @@ import base64
 from decimal import Decimal
 import hashlib
 import json
+import re
 
 
 # The SDK language in a lane's X-Agent (absmartly-<language>-sdk/...) where it is not the lane name:
@@ -14,6 +15,20 @@ AGENT_LANGUAGE = {
 }
 
 NUMERIC_VALUES = (10, 10.5, 0.1, -4, 0, 1000000)
+
+# The semver.org 2.0.0 version grammar of X-Agent: absmartly-<language>-sdk/<version> (the same grammar as
+# XAGENT_PATTERN in generate_parity_round_scenarios.py, which the X-Agent scenarios carry).
+_NUM = r"(?:0|[1-9][0-9]*)"
+_PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+_BUILD_ID = r"[0-9A-Za-z-]+"
+SEMVER = rf"{_NUM}\.{_NUM}\.{_NUM}(?:-{_PRE_ID}(?:\.{_PRE_ID})*)?(?:\+{_BUILD_ID}(?:\.{_BUILD_ID})*)?"
+
+
+def agent_ok(agent, language: str, versioned: bool = True) -> bool:
+    """Whether an X-Agent value is absmartly-<language>-sdk/<semver>; the bare prefix only when not versioned."""
+    prefix = re.escape(f"absmartly-{language}-sdk")
+    pattern = rf"{prefix}/{SEMVER}" if versioned else rf"{prefix}(?:/{SEMVER})?"
+    return isinstance(agent, str) and re.fullmatch(pattern, agent) is not None
 
 
 def unit_hash(uid) -> str:

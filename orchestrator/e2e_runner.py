@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import requests
 
-from e2e_cases import AGENT_LANGUAGE, case_specs, eq_filter, exact_json, matches, measured_total, metric_specs, unit_hash
+from e2e_cases import AGENT_LANGUAGE, agent_ok, case_specs, eq_filter, exact_json, matches, measured_total, metric_specs, unit_hash
 
 
 # Pass iff expected <= actual <= expected * OVER_PUBLISH_TOLERANCE. The small
@@ -692,9 +692,8 @@ class E2ERunner:
                 )
             language = AGENT_LANGUAGE.get(sdk, sdk)
             versioned = "xAgentHeader" not in self.capability_policy["sdks"].get(sdk, {}).get("unsupported", {})
-            agent_re = r"absmartly-" + re.escape(language) + r"-sdk" + (r"/[^ /]+" if versioned else r"(?:/[^ /]+)?")
             for event in own:
-                if not isinstance(event.get("agent"), str) or not re.fullmatch(agent_re, event["agent"]):
+                if not agent_ok(event.get("agent"), language, versioned):
                     errors.append("Collector SDK agent missing or incorrect")
             for exposure in exposures:
                 attrs = exposure.get("unit_attributes")

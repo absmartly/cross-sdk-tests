@@ -188,18 +188,6 @@ enum SwitchbackSelfTest {
             data: try ContextData(json: json))
     }
 
-    private static func blocking(_ work: @escaping @Sendable () async throws -> Void) throws {
-        final class Outcome: @unchecked Sendable { var error: Error? }
-        let outcome = Outcome()
-        let done = DispatchSemaphore(value: 0)
-        Task {
-            do { try await work() } catch { outcome.error = error }
-            done.signal()
-        }
-        done.wait()
-        if let error = outcome.error { throw error }
-    }
-
     private static func battery() -> Bool {
         let prefix = "[switchback probe]"
         for (unit, period, seed, arms, want) in assignSample {
@@ -250,7 +238,7 @@ enum SwitchbackSelfTest {
                     return false
                 }
             }
-            try blocking { try await ctx.publish() }
+            try SelfTestSupport.blocking { try await ctx.publish() }
             let logged = log.since(0)
             guard capture.published.count == 1, let body = try? JSONValue(parsing: String(decoding: capture.published[0], as: UTF8.self)),
                 case .array(let sent)? = body["exposures"]
@@ -271,7 +259,7 @@ enum SwitchbackSelfTest {
                 print("\(prefix) publish FAILED: published \(published), logged \(logged)")
                 return false
             }
-            try blocking { try await ctx.close() }
+            try SelfTestSupport.blocking { try await ctx.close() }
             return true
         } catch {
             print("\(prefix) FAILED with error: \(error)")

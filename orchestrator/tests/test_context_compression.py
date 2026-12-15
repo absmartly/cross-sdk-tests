@@ -256,12 +256,10 @@ def test_required_where_observed_or_read_from_code():
     """Required where a lane observed gzip or the code shows it (CI proves it); the rest are exceptions."""
     policy = test_runner.load_capability_policy()
     assert policy["measuredCapabilities"] == [CAP, "contextFetchBrotli"]
-    required = sorted(sdk for sdk, e in policy["sdks"].items() if CAP in e["required"])
-    assert required == ["angular", "cpp", "dart", "dart-v2", "dotnet", "elixir", "flutter", "flutter-v2", "go", "java",
-                        "java-v1", "javascript", "liquid", "php", "python", "react", "ruby", "rust", "scala", "swift",
-                        "swift-v1", "vue2", "vue3"]
+    # The loader requires every SDK to classify the capability, so the exception set fixes the required set.
     excepted = {sdk: e["unsupported"][CAP] for sdk, e in policy["sdks"].items() if CAP in e["unsupported"]}
     assert sorted(excepted) == ["kotlin"]
+    assert all(CAP in e["required"] for sdk, e in policy["sdks"].items() if sdk not in excepted)
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 

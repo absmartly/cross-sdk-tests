@@ -38,7 +38,7 @@ import requests
 for _dir in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "local-collector"), "/local-collector"):
     sys.path.insert(0, _dir)
 from local_collector import EXPERIMENT_ID, EXPERIMENT_NAME, SESSION_EXPERIMENT_ID, SESSION_EXPERIMENT_NAME  # noqa: E402
-from e2e_cases import AGENT_LANGUAGE, exact_json as _canonical, unit_hash  # noqa: E402
+from e2e_cases import AGENT_LANGUAGE, agent_ok as _agent_ok, exact_json as _canonical, unit_hash  # noqa: E402
 
 # The planned cases: (case, goals). Properties cover nested objects, booleans,
 # integer/decimal/negative/zero/large numbers, Unicode, null and no properties.
@@ -190,10 +190,7 @@ def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]
                           f"{sorted(units - expected_units - excepted_units)}")
         agent = _header(record, "X-Agent")
         prefix = f"absmartly-{language}-sdk"
-        agent_ok = isinstance(agent, str) and (
-            agent.startswith(prefix + "/") and len(agent) > len(prefix) + 1
-            or (not xagent_versioned and agent == prefix))
-        if not agent_ok:
+        if not _agent_ok(agent, language, xagent_versioned):
             errors.append(f"publish #{record['seq']} agent {agent!r} is not {prefix}{'/<version>' if xagent_versioned else ''}")
         if _header(record, "X-Application") != application:
             errors.append(f"publish #{record['seq']} application header {_header(record, 'X-Application')!r}")

@@ -1,23 +1,11 @@
 package main
 
-// Behavioural self-test for the `sharedVariableKeys` capability, ported from
-// javascript-wrapper/sharedVariableKeysSelfTest.js: a key shared by several
-// experiments resolves as java-sdk Context.getVariableAssignment. Each case
-// builds a real context against the go-sdk the wrapper is compiled with and
-// checks the returned value and the exact exposures, as scenarios 341, 350
-// and 351:
-//
-//   - a strict-mismatched lower-id candidate listed after an assigned higher-id
-//     one is skipped and never exposed, and the assigned one wins;
-//   - two assigned candidates, the lower id listed second in the payload: the
-//     candidates are visited in id order, so the lower id still wins;
-//   - the winner's variant lacks the key: the default is returned (no
-//     fall-through to the later candidate) and only the winner is exposed;
-//   - no candidate is assigned (both strict-mismatched): the default is
-//     returned and nothing is exposed (scenario 340).
-//
-// PeekVariableValue must expose nothing in any of them. The result is cached;
-// a panic makes the capability false.
+// Behavioural self-test for `sharedVariableKeys` (as javascript-wrapper/sharedVariableKeysSelfTest.js):
+// a shared key resolves like java-sdk Context.getVariableAssignment. What distinguishes that rule, and
+// what the cases check against the linked go-sdk (scenarios 340, 341, 350, 351): candidates are visited
+// in id order, not payload order; a strict-mismatched candidate is skipped and never exposed; only the
+// winner is exposed; and a winner whose variant lacks the key returns the default with no fall-through.
+// PeekVariableValue exposes nothing. The result is cached; a panic makes the capability false.
 
 import (
 	"encoding/json"

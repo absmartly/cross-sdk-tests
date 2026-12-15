@@ -317,11 +317,8 @@ def test_capability_false_skips_switchback_scenarios_without_any_request(runner,
     assert calls == []
 
 
-def test_switchback_policy_requires_the_capable_sdks_and_excepts_every_other_sdk(runner):
-    # The policy loader already rejects overlapping, missing and blank-reason classifications.
-    required = {sdk for sdk, entry in runner.policy["sdks"].items() if "switchback" in entry["required"]}
-    assert required == {"cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php", "python",
-                        "ruby", "rust", "swift"}
+def test_switchback_capability_has_no_bucket_variant(runner):
+    # The exact switchback roster is test_harness.py's test_switchback_required_only_where_evidenced.
     assert "bucket" not in runner.policy["capabilities"]["switchback"]
 
 

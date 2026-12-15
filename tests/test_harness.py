@@ -2147,8 +2147,7 @@ class StaticRepoChecks(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         for sdk, entry in policy["sdks"].items():
             with self.subTest(sdk=sdk):
-                self.assertIn("xAgentHeader", entry["required"])
-                self.assertNotIn("xAgentHeader", entry["unsupported"])
+                self.assertIn("xAgentHeader", entry["required"])  # the loader rejects required-and-unsupported
         for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
             with self.subTest(wrapper=sdk):
                 with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
@@ -2173,8 +2172,8 @@ class StaticRepoChecks(unittest.TestCase):
     def test_ruby_family_requires_shared_variable_keys_at_its_pin(self):
         # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
         # real /capabilities handler, so dropping the key fails the ruby or liquid lane.
+        # The ruby-sdk pin itself is checked against EXPECTED_PINS by test_round_pins_match_the_expected_table.
         policy = test_runner.load_capability_policy()
-        self.assertEqual(self.EXPECTED_PINS["ruby-sdk"], ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"))
         for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
             with self.subTest(sdk=sdk):
                 self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["required"])

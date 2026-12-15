@@ -129,19 +129,6 @@ enum HoldoutSelfTest {
         }
     }
 
-    // Runs async SDK work from the synchronous self-test (called once, off the event loop).
-    private static func blocking(_ work: @escaping @Sendable () async throws -> Void) throws {
-        final class Outcome: @unchecked Sendable { var error: Error? }
-        let outcome = Outcome()
-        let done = DispatchSemaphore(value: 0)
-        Task {
-            do { try await work() } catch { outcome.error = error }
-            done.signal()
-        }
-        done.wait()
-        if let error = outcome.error { throw error }
-    }
-
     // Scenario 221 requires the queued experiment then holdout, not just their callbacks.
     static func lateUnitPublishMatches(_ ids: [Int], _ names: [String], _ variants: [Int]) -> Bool {
         return ids == [308, 408] && names == ["probe_g_late_unit", "probe_g_holdout"] && variants == [2, 1]
@@ -266,7 +253,7 @@ enum HoldoutSelfTest {
                 return false
             }
             // Flush A-F so G's queued exposures can be checked on their own.
-            try blocking { try await context.publish() }
+            try SelfTestSupport.blocking { try await context.publish() }
             let batchesBefore = publisher.published.count
             try context.setUnit(UnitType(lateType), to: heldOutUid)
             guard verify(
@@ -274,7 +261,7 @@ enum HoldoutSelfTest {
                 [Seen(id: 308, name: "probe_g_late_unit", variant: 2), Seen(id: 408, name: "probe_g_holdout", variant: 1)])
             else { return false }
 
-            try blocking { try await context.publish() }
+            try SelfTestSupport.blocking { try await context.publish() }
             let batches = publisher.published
             guard batches.count == batchesBefore + 1,
                 let batch = batches.last,
