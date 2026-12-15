@@ -53,7 +53,7 @@ declare -A SDK_REVISIONS=(
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="f0314d8a8277a67fdf62ae85957de3ddca021552"
-  ["python3-sdk"]="959862830eb726c9e681e75787ee81594418ba5b"
+  ["python3-sdk"]="d79d24618fef2d1147bae11c0849fd62432f6e28"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
