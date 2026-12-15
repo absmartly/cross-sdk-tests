@@ -235,7 +235,7 @@ app.get('/capabilities', async (req, res) => {
     clientNoEnvironment: true,
     clientRejectsBlankApplication: true,
     clientAcceptsBlankApplication: false,
-    // javascript-sdk >= 1.14.0 sends X-Agent: absmartly-javascript-sdk/<version>.
+    // javascript-sdk >= 1.14.1 sends X-Agent: absmartly-javascript-sdk/<version>.
     xAgentHeader: true,
     passThroughOperations: [
       'peek', 'track', 'attribute', 'variableValue', 'peekVariableValue',
