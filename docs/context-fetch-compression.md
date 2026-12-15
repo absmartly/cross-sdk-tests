@@ -26,7 +26,7 @@ REPORT-ONLY "forced gzip" probe makes the server send gzip whatever the request
 said, without changing the SDK's `Accept-Encoding` (5 s timeout, gates nothing;
 `forcedGzip` in `report.json`, with `requested` saying whether the header
 advertised gzip). For an SDK whose recorded header did not advertise gzip (java,
-kotlin, php, go, rust, cpp, and from code dotnet and elixir) that body is
+kotlin, php, rust, cpp, go before go-sdk 1.5.0, and from code dotnet and elixir) that body is
 **unrequested**, and the result is the evidence below for which SDKs fail on
 it. For a gzip-advertising SDK it is "forced gzip (requested)": an ordinary
 gzip response, so it shows nothing beyond the negotiated probe.
@@ -175,7 +175,18 @@ The findings below are the pre-fix reading.
   `gzip,deflate`. urllib3 adds `br` when `brotli`/`brotlicffi` is importable and
   `zstd` when its zstd support is available (optional packages, not installed here).
 
-## go (go-sdk `main` 54b4e8a)
+## go — fixed in go-sdk 1.5.0 (fix/cross-sdk-gaps-2026-12)
+
+go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
+caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty
+gunzips gzip, the SDK decodes br with a copy of the `github.com/andybalholm/brotli` v1.2.8 decoder
+in `sdk/internal/brotli` (pure Go, MIT, no module dependency): releases before v1.2.7 are affected by
+GHSA-c9gr-gmg4-2vqv, and v1.2.7+ declares Go 1.22 while go-sdk supports Go 1.17.
+`DisableCompression` stays on, so Go's transport does not add its own `gzip`. Publish is unchanged.
+The lane requires both `contextFetchCompression` and `contextFetchBrotli`. The findings below are
+the pre-fix reading.
+
+### Before the fix (go-sdk `main` 54b4e8a)
 
 - Client: resty v2.16.5 over a custom `http.Transport` (`sdk/DefaultHttpClient.go:43-53`).
   The wrapper uses `sdk.CreateDefaultClient` (`go-wrapper/server.go:413`).
@@ -298,9 +309,9 @@ elixir wrapper depends on `brotli`, so the lane requires both `contextFetchCompr
 Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
-`orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
-(observed, fix pending). cpp is required since cpp-sdk 1.3.0, dotnet since dotnet-sdk 1.6.3 and
-elixir since elixir-sdk 1.1.1. The capability is measured by the orchestrator, not reported by the
+`orchestrator/expected-capabilities.json`: java, kotlin, rust (observed, fix pending). cpp is
+required since cpp-sdk 1.3.0, dotnet since dotnet-sdk 1.6.3, elixir since elixir-sdk 1.1.1, php since
+php-sdk 1.3.1 and go since go-sdk 1.5.0 (go-sdk#21). The capability is measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
@@ -340,14 +351,17 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
 | python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
 | ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
-| java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
+| go (go-sdk 1.5.0) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| java, kotlin, go (before 1.5.0), rust, cpp, php | none | identity | false | pass (identity) | skip |
 
 Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed) and dotnet (dotnet-sdk 1.6.3); every other SDK is a reviewed
-exception in `orchestrator/expected-capabilities.json` naming what is missing.
+Policy: `required` for swift and swift-v1 (observed), cpp (cpp-sdk 1.3.0), dotnet (dotnet-sdk
+1.6.3), elixir (elixir-sdk 1.1.1), php (php-sdk 1.3.1), ruby and liquid (ruby-sdk 1.5.1) and go
+(go-sdk 1.5.0, observed on the go lane); every other SDK is a reviewed exception in
+`orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
@@ -433,10 +447,13 @@ An exception that starts measuring true fails the run until it is moved.
   `brotlicffi` (MIT) is the PyPy-friendly alternative. Safe: as an optional
   extra (`absmartly[brotli]`) yes; as a hard dependency acceptable but it adds a
   native wheel to every install.
-- **go** (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
+- **go**: done in go-sdk 1.5.0 with a copy of the `andybalholm/brotli` v1.2.8 decoder (required on the lane).
+  Pre-fix reading (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
-  Go's transport only adds and decodes gzip by itself. Change (dependency):
-  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo), plus a manual
+  Go's transport only adds and decodes gzip by itself. Proposed change (dependency):
+  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo; go-sdk 1.5.0 copies
+  its v1.2.8 decoder instead, since v1.2+ needs Go 1.22 and releases before v1.2.7
+  are affected by GHSA-c9gr-gmg4-2vqv), plus a manual
   `Accept-Encoding: br, gzip` and a decode on `Content-Encoding: br` (setting
   the header by hand turns off Go's transparent gzip, so gzip must be decoded
   too; resty already gunzips). Cost: pure Go (no cgo), so every Go platform;
@@ -496,7 +513,8 @@ An exception that starts measuring true fails the run until it is moved.
    Rust). The javascript family needs none on Node >= 24.22.3 over https
    (observed, see above); only its http measurement here is false.
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
-   go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
+   go (`andybalholm/brotli`, pure Go, plus header/decode code; done in go-sdk 1.5.0 with a copy of its
+   v1.2.8 decoder, no module dependency), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
    + brotli4j, native), kotlin (`org.brotli:dec`, pure but unmaintained).
 4. **Not worth it**: scala, dart/flutter (non-web), elixir, java

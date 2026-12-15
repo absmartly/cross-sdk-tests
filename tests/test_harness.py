@@ -617,7 +617,12 @@ class CapabilityPolicyTests(unittest.TestCase):
         ready_error_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "readyError" in entry["unsupported"]
         )
-        self.assertEqual(ready_error_exceptions, ["go"])
+        self.assertEqual(ready_error_exceptions, [])
+        # Scenario 229: SDKs whose released 1.x refetches on refresh() of a failed context.
+        refresh_exceptions = sorted(
+            sdk for sdk, entry in policy["sdks"].items() if "refreshNoOpOnFailedContext" in entry["unsupported"]
+        )
+        self.assertEqual(refresh_exceptions, ["go", "php", "python", "swift-v1"])
 
     def test_diagnostics_split_per_helper(self):
         with open(SCENARIOS_PATH) as src:
@@ -1961,7 +1966,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-sdk": ("main", "e50fd49bbb7a7348eed922a09acd2deddda15609"),
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),
         "flutter-sdk": ("feat/switchbacks", None),
-        "go-sdk": ("main", "693ac7929efcd9acdb520b222fec051c4a1af4a4"),
+        "go-sdk": ("fix/cross-sdk-gaps-2026-12", "cb324abead5cc47864966b6929073efe66461950"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.9.0", None),
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),

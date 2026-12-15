@@ -251,13 +251,14 @@ func capabilitiesHandler(w http.ResponseWriter, r *http.Request) {
 		"globalCustomFieldKeys": true,
 		"getUnits":              true,
 		"getAttributes":         true,
-		// The Go SDK has no ReadyError API (SetDataFailed discards the error),
-		// so the wrapper cannot report it without fabricating it.
-		"readyError":                      false,
+		// Context.ReadyError (go-sdk 1.5.0) returns the load error. Refresh
+		// re-fetches on a failed context (v1.1.1 behaviour, kept in go-sdk 1.x),
+		// so refreshNoOpOnFailedContext is false.
+		"readyError":                      true,
 		"numericUnitIds":                  true,
 		"publishThrowsOnFailure":          true,
 		"trackRejectsNonObjectProperties": true,
-		"refreshNoOpOnFailedContext":      true,
+		"refreshNoOpOnFailedContext":      false,
 		"throwsOnMisuse":                  true,
 		"rejectsSettersAfterFinalize":     true,
 		"singleFinalizeEvent":             true,
@@ -980,12 +981,11 @@ func finalize(cd *ContextData, _ func(interface{}) error) (interface{}, error) {
 	return nil, err
 }
 
-func readyErrorHandler(w http.ResponseWriter, r *http.Request) {
-	// The Go SDK exposes IsFailed() but no ReadyError()/error accessor, so the
-	// wrapper has nothing real to return. Capability "readyError" is false.
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotImplemented)
-	json.NewEncoder(w).Encode(map[string]string{"error": "readyError not supported by Go SDK"})
+func readyError(cd *ContextData, _ func(interface{}) error) (interface{}, error) {
+	if err := cd.context.ReadyError(); err != nil {
+		return map[string]interface{}{"isError": true, "message": err.Error()}, nil
+	}
+	return nil, nil
 }
 
 func deleteContextHandler(w http.ResponseWriter, r *http.Request) {
@@ -1047,7 +1047,7 @@ func newRouter() *mux.Router {
 	router.HandleFunc("/context/{contextId}/experiments", contextRoute(experiments)).Methods("GET")
 	router.HandleFunc("/context/{contextId}/getUnits", contextRoute(getUnits)).Methods("POST")
 	router.HandleFunc("/context/{contextId}/getAttributes", contextRoute(getAttributes)).Methods("POST")
-	router.HandleFunc("/context/{contextId}/readyError", readyErrorHandler).Methods("POST")
+	router.HandleFunc("/context/{contextId}/readyError", contextRoute(readyError)).Methods("POST")
 	router.HandleFunc("/context/{contextId}/variableKeysMap", contextRoute(variableKeysMap)).Methods("POST")
 	router.HandleFunc("/context/{contextId}/globalCustomFieldKeys", contextRoute(customFieldKeys)).Methods("POST")
 	router.HandleFunc("/context/{contextId}/publishFail", contextRoute(publishFail)).Methods("POST")

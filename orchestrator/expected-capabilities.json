@@ -273,7 +273,6 @@
         "numericUnitIds",
         "publishThrowsOnFailure",
         "trackRejectsNonObjectProperties",
-        "refreshNoOpOnFailedContext",
         "clientNoEnvironment",
         "assignmentRules",
         "semverOperators",
@@ -287,13 +286,14 @@
         "holdout_arms",
         "switchback",
         "integralFloatAttributes",
-        "sharedVariableKeys"
+        "sharedVariableKeys",
+        "readyError",
+        "contextFetchCompression",
+        "contextFetchBrotli"
       ],
       "unsupported": {
-        "readyError": "go-sdk has no ReadyError API (SetDataFailed discards the error)",
         "clientRejectsBlankApplication": "go-sdk's client accepts a blank application (it is left out of the evaluation map), so creation does not fail; scenario 323 covers this lane instead",
-        "contextFetchCompression": "observed: go-sdk sets Transport.DisableCompression, so no Accept-Encoding is sent (resty still decodes gzip); fix pending",
-        "contextFetchBrotli": "observed: go-sdk sets DisableCompression and sends no Accept-Encoding; br is not in the Go stdlib (needs andybalholm/brotli plus a manual header and decode)"
+        "refreshNoOpOnFailedContext": "go-sdk 1.x keeps the released v1.1.1 behaviour that Refresh() re-fetches and installs data on a context whose initial load failed (IsFailed() and ReadyError() stay set), so scenario 229 differs from JS by design; making it a no-op breaks back-compat and waits for go-sdk 2.0; reviewed Go exception, as for python, php and swift-v1"
       },
       "e2e": {
         "required": [
