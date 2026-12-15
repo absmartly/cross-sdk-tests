@@ -159,12 +159,12 @@
         "holdout_arms",
         "switchback",
         "contextFetchCompression",
+        "contextFetchBrotli",
         "integralFloatAttributes",
         "sharedVariableKeys"
       ],
       "unsupported": {
-        "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder; the SDK's Faraday stack adds none"
+        "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead"
       },
       "e2e": {
         "required": [
@@ -199,6 +199,7 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "contextFetchCompression",
+        "contextFetchBrotli",
         "sharedVariableKeys"
       ],
       "unsupported": {
@@ -206,8 +207,7 @@
         "switchback": "switchback serving not implemented in liquid (ruby-sdk)",
         "holdout_arms": "depends on holdouts, which the liquid wrapper does not advertise",
         "clientAcceptsBlankApplication": "ruby-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "integralFloatAttributes": "depends on switchback, which the liquid lane does not serve yet",
-        "contextFetchBrotli": "observed: wraps ruby-sdk; Net::HTTP sends `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` and has no br decoder"
+        "integralFloatAttributes": "depends on switchback, which the liquid lane does not serve yet"
       },
       "e2e": {
         "required": [

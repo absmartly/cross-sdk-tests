@@ -265,15 +265,17 @@ def test_required_where_observed_or_read_from_code():
 
 
 def test_brotli_required_where_observed_or_read_from_code():
-    """contextFetchBrotli: cpp (cpp-sdk#11), dotnet (dotnet-sdk#25), elixir (elixir-sdk#10), php (php-sdk#16), swift and
-    swift-v1 are required; the rest are reviewed exceptions with provenance."""
+    """contextFetchBrotli: cpp (cpp-sdk#11), dotnet (dotnet-sdk#25), elixir (elixir-sdk#10), php (php-sdk#16), ruby and
+    liquid (ruby-sdk 1.5.1 with the optional brotli gem), swift and swift-v1 are required; the rest are reviewed
+    exceptions with provenance."""
     policy = test_runner.load_capability_policy()
     br = "contextFetchBrotli"
+    brotli_required = {"cpp", "dotnet", "elixir", "liquid", "php", "ruby", "swift", "swift-v1"}
     required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == ["cpp", "dotnet", "elixir", "php", "swift", "swift-v1"]
+    assert required == sorted(brotli_required)
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
-    assert sorted(excepted) == sorted(set(policy["sdks"]) - {"cpp", "dotnet", "elixir", "php", "swift", "swift-v1"})
-    assert len(excepted) == 18
+    assert sorted(excepted) == sorted(set(policy["sdks"]) - brotli_required)
+    assert len(excepted) == 16
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 

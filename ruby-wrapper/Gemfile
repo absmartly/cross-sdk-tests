@@ -6,3 +6,7 @@ gem 'puma', '~> 6.0'
 gem 'json'
 
 gem 'minitest', '~> 5.0'
+
+# ruby-sdk decodes br on the context fetch when this optional gem is installed
+# (>= 0.9.1, the CVE-2026-111497 fix; contextFetchBrotli).
+gem 'brotli', '>= 0.9.1'

@@ -1964,7 +1964,7 @@ class StaticRepoChecks(unittest.TestCase):
         "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
         "python3-sdk": ("main", "f4fa6ec062c4475e72e0c749aa8d8151e4c3d67f"),
-        "ruby-sdk": ("main", "f0314d8a8277a67fdf62ae85957de3ddca021552"),
+        "ruby-sdk": ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"),
         "rust-sdk": ("main", "85ef02527c26099e073a32ef82035d3c71f8438d"),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
         "swift-sdk-v1": ("release/1.x", "ce06f74523cbcd8067f5b80a77395c24c0515ed8"),
@@ -2121,7 +2121,7 @@ class StaticRepoChecks(unittest.TestCase):
         # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
         # real /capabilities handler, so dropping the key fails the ruby or liquid lane.
         policy = test_runner.load_capability_policy()
-        self.assertEqual(self.EXPECTED_PINS["ruby-sdk"], ("main", "f0314d8a8277a67fdf62ae85957de3ddca021552"))
+        self.assertEqual(self.EXPECTED_PINS["ruby-sdk"], ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"))
         for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
             with self.subTest(sdk=sdk):
                 self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["required"])
