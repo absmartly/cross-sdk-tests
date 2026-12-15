@@ -376,7 +376,7 @@ int main() {
                     {"publishFail", true}, {"variableKeysMap", true},
                     {"globalCustomFieldKeys", true}, {"getUnits", true},
                     {"getAttributes", true}, {"readyError", true},
-                    {"diagnosticsUtf8", false}, {"numericUnitIds", true},
+                    {"diagnosticsUtf8", true}, {"numericUnitIds", true},
                     {"publishThrowsOnFailure", true}, {"trackRejectsNonObjectProperties", true},
                     {"refreshNoOpOnFailedContext", true},
                     {"throwsOnMisuse", true},
@@ -468,8 +468,9 @@ int main() {
                  json result;
                  if (op == "hashUnit") {
                      result = absmartly::hash_unit(text);
+                 } else if (op == "utf8Bytes") {
+                     result = absmartly::utf8_bytes(text);
                  } else {
-                     // utf8Bytes has no C++ SDK implementation to call.
                      res.status = 501;
                      res.set_content(
                          make_error_response("Unsupported diagnostic operation: " + op, "BAD_REQUEST").dump(),

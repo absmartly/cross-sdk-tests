@@ -207,6 +207,10 @@ stated.
   libcurl then advertises and decodes everything it was built with. The lane image's
   libcurl links zlib, brotli and zstd. Also in `async_http_client.cpp` if it fetches context.
 - br/zstd: whatever the system libcurl was built with. No SDK dependency added.
+- Fixed in cpp-sdk#11 (1.3.0): both built-in clients set `CURLOPT_ACCEPT_ENCODING ""` on the
+  context GET. **Observed** on the lane (2026-12-12): `deflate, gzip, br, zstd` on create and
+  refresh, served gzip/br and decoded, forced gzip decoded. Policy: `required` for
+  `contextFetchCompression` and `contextFetchBrotli`.
 
 ## elixir (elixir-sdk `main` ea4fecb) — lane not built here
 

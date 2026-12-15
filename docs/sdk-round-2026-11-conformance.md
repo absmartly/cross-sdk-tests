@@ -109,7 +109,7 @@ remains gated for PHP by its separate `variableKeysMap` exception.
 
 | capability | meaning | gated scenarios | gated SDKs (divergence) |
 | --- | --- | --- | --- |
-| `sharedVariableKeys` | shared variable keys resolve like java-sdk `Context.getVariableAssignment`: lowest id first, only the selected experiment exposed (plus the applicable holdouts of the candidates visited), no fall-through past a winner whose variant lacks the key (scenarios 340-368, `generate_shared_variable_key_scenarios.py`) | 340-368 | **swift**, **swift-v1** (expose every visited candidate and fall through past a winner lacking the key), **elixir** (also visits candidates in payload order), **scala** (the last candidate wins). Owner-decided: java-sdk is the contract, so exposing every visited candidate and falling through are bugs in these SDKs; each exception is removed when its fixed SDK is pinned. Required for java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2, dotnet, php, rust (rust-sdk v0.3.0) and cpp (cpp-sdk v1.1.0) from wrapper self-tests, go (go-sdk v1.4.0, the go-sdk#17 merge commit 693ac79, from `go-wrapper/shared_variable_keys_selftest.go`), ruby and liquid (ruby-sdk 1.5.0, the ruby-sdk#48 merge commit f0314d8; liquid runs the 22 of 340-368 its holdouts/switchback exceptions do not skip), python (the python3-sdk#18 merge commit f4fa6ec, from `python-wrapper/shared_variable_keys_self_test.py`) and, at the javascript-sdk#69 merge commit 95fe105, javascript, react, vue2, vue3 and angular. |
+| `sharedVariableKeys` | shared variable keys resolve like java-sdk `Context.getVariableAssignment`: lowest id first, only the selected experiment exposed (plus the applicable holdouts of the candidates visited), no fall-through past a winner whose variant lacks the key (scenarios 340-368, `generate_shared_variable_key_scenarios.py`) | 340-368 | **swift**, **swift-v1** (expose every visited candidate and fall through past a winner lacking the key), **elixir** (also visits candidates in payload order), **scala** (the last candidate wins). Owner-decided: java-sdk is the contract, so exposing every visited candidate and falling through are bugs in these SDKs; each exception is removed when its fixed SDK is pinned. Required for java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2, dotnet, php, rust (rust-sdk v0.3.0) and cpp (cpp-sdk v1.2.0) from wrapper self-tests, go (go-sdk v1.4.0, the go-sdk#17 merge commit 693ac79, from `go-wrapper/shared_variable_keys_selftest.go`), ruby and liquid (ruby-sdk 1.5.0, the ruby-sdk#48 merge commit f0314d8; liquid runs the 22 of 340-368 its holdouts/switchback exceptions do not skip), python (the python3-sdk#18 merge commit f4fa6ec, from `python-wrapper/shared_variable_keys_self_test.py`) and, at the javascript-sdk#69 merge commit 95fe105, javascript, react, vue2, vue3 and angular. |
 
 Three more reviewed exceptions replace wrapper code that used to hide an SDK
 divergence (`WRAPPER_API_SPEC.md`, "What a wrapper must not do"):
@@ -143,8 +143,9 @@ round.
 Lanes that now require `holdouts`/`holdout_arms` and `switchback` build their
 SDK's open feature branch, not `main`: `sdk-branches.sh` lists each pin, the SDK
 PR it belongs to and its merge order in one comment block, and `SDK_REVISIONS`
-pins the merged and released inputs to exact commits. cpp-sdk is pinned to its v1.1.0 release
-(holdouts only): its switchbacks (cpp-sdk#6) ship in 1.2.0, so the cpp lane excepts `switchback` until then. Every branch pin is a pre-merge
+pins the merged and released inputs to exact commits. cpp-sdk is pinned to its v1.2.0 release
+(d531210: holdouts and the cpp-sdk#6 switchbacks), so the cpp lane requires `switchback` and
+`integralFloatAttributes`. Every branch pin is a pre-merge
 item: merge the SDK PR(s), re-pin that SDK to `main` (or, for swift-sdk-v1, to
 `release/1.x`) here in the same change, and re-run its lane. Keep each pinned SDK
 branch (delete-branch-on-merge **off**) until then; re-run the lane after any push
