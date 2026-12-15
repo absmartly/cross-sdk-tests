@@ -29,7 +29,7 @@
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
 #   php-sdk        main @ 7f68f86    php-sdk#13 (switchbacks) merge commit, tag v1.3.0.
-#   python3-sdk    fix/cross-sdk-gaps-2026-12 @ 9598628  python3-sdk#22 (0.5.1: Brotli context fetch) on the
+#   python3-sdk    fix/cross-sdk-gaps-2026-12 @ d79d246  python3-sdk#22 (0.5.1: Brotli context fetch) on the
 #                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
 #   ruby-sdk       main @ f0314d8    ruby-sdk#48 (switchbacks additive on released 1.4.0) merge commit; tag v1.5.0
 #                                    (4b022af) adds only the dated CHANGELOG.
