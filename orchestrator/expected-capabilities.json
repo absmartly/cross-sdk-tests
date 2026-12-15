@@ -74,13 +74,13 @@
         "semverNumericOperands",
         "switchback",
         "sharedVariableKeys",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader"
       ],
       "unsupported": {
-        "xAgentHeader": "javascript-sdk#68 (the reference) sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "integralFloatAttributes": "JavaScript cannot tell 3.0 from 3: a cluster attribute of 3.0 is keyed \"3\" like the integer (owner decision 2026-11-17, documented in javascript-sdk)",
-        "contextFetchBrotli": "observed: over http (the harness's context server) Node's global fetch sends `gzip, deflate`; over https undici 7.30.2 (Node 24.22.3) sends `br, gzip, deflate` and decodes br; the SDK sets no Accept-Encoding and uses global fetch (src/fetch.ts:22-23), so false here is a harness-transport artefact"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. javascript-sdk sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       },
       "e2e": {
         "required": [
@@ -845,14 +845,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "sharedVariableKeys",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in react (javascript-sdk)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "integralFloatAttributes": "JavaScript cannot tell 3.0 from 3: a cluster attribute of 3.0 is keyed \"3\" like the integer (owner decision 2026-11-17, documented in javascript-sdk)",
-        "contextFetchBrotli": "from code (lane not built here, yarn registry unreachable): wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. react wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       },
       "e2e": {
         "required": [
@@ -888,14 +888,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "sharedVariableKeys",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in vue2 (javascript-sdk)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "integralFloatAttributes": "JavaScript cannot tell 3.0 from 3: a cluster attribute of 3.0 is keyed \"3\" like the integer (owner decision 2026-11-17, documented in javascript-sdk)",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue2 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       },
       "e2e": {
         "required": [
@@ -931,14 +931,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "sharedVariableKeys",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in vue3 (javascript-sdk)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "integralFloatAttributes": "JavaScript cannot tell 3.0 from 3: a cluster attribute of 3.0 is keyed \"3\" like the integer (owner decision 2026-11-17, documented in javascript-sdk)",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue3 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       },
       "e2e": {
         "required": [
@@ -974,14 +974,14 @@
         "singleFinalizeEvent",
         "semverNumericOperands",
         "sharedVariableKeys",
-        "contextFetchCompression"
+        "contextFetchCompression",
+        "xAgentHeader"
       ],
       "unsupported": {
         "switchback": "switchback serving not implemented in angular (javascript-sdk)",
-        "xAgentHeader": "wraps javascript-sdk#68 (the reference), which sends X-Agent: absmartly-javascript-sdk, with no version; the versioned agent is only on the other SDKs' parity branches",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
         "integralFloatAttributes": "JavaScript cannot tell 3.0 from 3: a cluster attribute of 3.0 is keyed \"3\" like the integer (owner decision 2026-11-17, documented in javascript-sdk)",
-        "contextFetchBrotli": "observed: wraps javascript-sdk, as javascript: global fetch (src/fetch.ts:22-23) sends `gzip, deflate` over the harness's http and `br, gzip, deflate` over https, so false here is a harness-transport artefact"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. angular wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       },
       "e2e": {
         "required": [

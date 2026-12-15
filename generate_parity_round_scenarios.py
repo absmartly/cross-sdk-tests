@@ -17,9 +17,10 @@ javascript-sdk#68 reference already carried the first two):
   * Semver operators: each operator both ways, pre-release ordering (the semver.org precedence
     chain), build metadata ignored, and invalid / missing versions evaluating the way JS does.
   * X-Agent: the context fetch and publish requests carry `absmartly-<lang>-sdk/<version>`.
-    That group is not computed by the JS reference: javascript-sdk#68 sends the bare
+    That group is not computed by the JS reference: javascript-sdk#68 sent the bare
     `absmartly-javascript-sdk`, without a version, so the expectation is the brief's contract
-    (a regex) and the JS-family lanes list `xAgentHeader` as a reviewed exception.
+    (a regex). javascript-sdk sends `absmartly-javascript-sdk/<version>` since 1.14.1 (the first published 1.14.x), so the
+    JS-family lanes require `xAgentHeader`.
 
 Every rules/semver expectation is recorded by running the steps through the javascript-sdk
 reference (tools/sdk-round-2026-11/compute.js, the pinned build of the round generator), not

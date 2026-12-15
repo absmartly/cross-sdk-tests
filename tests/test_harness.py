@@ -1970,7 +1970,7 @@ class StaticRepoChecks(unittest.TestCase):
         "go-sdk": ("fix/cross-sdk-gaps-2026-12", "cb324abead5cc47864966b6929073efe66461950"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
-        "javascript-sdk": ("main", "95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"),
+        "javascript-sdk": ("fix/cross-sdk-gaps-2026-12", "2d8711d229ec45f0b503bd20216ca127c7b9346f"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
         "python3-sdk": ("fix/cross-sdk-gaps-2026-12", "d79d24618fef2d1147bae11c0849fd62432f6e28"),
         "ruby-sdk": ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"),
@@ -2112,6 +2112,22 @@ class StaticRepoChecks(unittest.TestCase):
                     continue
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
+
+    def test_x_agent_header_required_everywhere(self):
+        """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.1 (the first published 1.14.x), so no lane keeps an
+        xAgentHeader exception, and the JS-family wrappers report it as true (naming it is not enough)."""
+        policy = test_runner.load_capability_policy()
+        for sdk, entry in policy["sdks"].items():
+            with self.subTest(sdk=sdk):
+                self.assertIn("xAgentHeader", entry["required"])
+                self.assertNotIn("xAgentHeader", entry["unsupported"])
+        for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
+            with self.subTest(wrapper=sdk):
+                with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
+                    # Exactly one xAgentHeader key, outside comments, and it is a literal true (a later key would win).
+                    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src.read(), flags=re.S)
+                    values = re.findall(r"""['"]?\bxAgentHeader['"]?\s*:\s*([^,}\n]*)""", code)
+                    self.assertEqual([v.strip() for v in values], ["true"])
 
     def test_no_wrapper_reports_a_measured_capability(self):
         """A measured capability is never self-reported: the orchestrator would drop the value, so a

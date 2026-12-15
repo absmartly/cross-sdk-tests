@@ -426,7 +426,9 @@ def test_foreign_unit_rows_are_ignored(runner):
 @pytest.mark.parametrize("sdk,agent,ok", [
     ("python", "absmartly-python-sdk/0.4.0", True),
     ("python", "absmartly-python-sdk", False),
-    ("javascript", "absmartly-javascript-sdk", True),
+    # javascript-sdk sends a versioned agent since 1.14.1, so the JS lanes require xAgentHeader too.
+    ("javascript", "absmartly-javascript-sdk/1.14.2", True),
+    ("javascript", "absmartly-javascript-sdk", False),
 ])
 def test_agent_version_required_unless_policy_excepts(runner, sdk, agent, ok):
     case = next(c for c in case_specs(runner.run_id, sdk) if c["name"] == "strings")

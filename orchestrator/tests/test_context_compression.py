@@ -282,6 +282,18 @@ def test_brotli_required_where_observed_or_read_from_code():
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 
+def test_javascript_family_brotli_skip_cites_the_https_only_decision():
+    """The JS family skips 274 over this harness's plain http by the 2026-12-15 owner decision (Brotli over HTTPS
+    only, javascript-sdk#74), which each reason names along with the upstream Undici issue."""
+    policy = test_runner.load_capability_policy()
+    for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
+        reason = policy["sdks"][sdk]["unsupported"]["contextFetchBrotli"]
+        assert "plain-http" in reason
+        assert "Owner decision 2026-12-15" in reason
+        assert "Brotli over HTTPS only" in reason
+        assert "https://github.com/nodejs/undici/issues/6395" in reason
+
+
 def test_measured_capability_needs_a_probe():
     policy = test_runner.load_capability_policy()
     policy["measuredCapabilities"] = ["holdouts"]

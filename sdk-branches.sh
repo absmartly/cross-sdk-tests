@@ -28,8 +28,11 @@
 #   go-sdk         fix/cross-sdk-gaps-2026-12 @ cb324ab  go-sdk#21 head (1.5.0: ReadyError, gzip/br context fetch, on
 #                                    1.4.1). Re-pin to its merge commit on main when #21 merges.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
-#   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
-#                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
+#   javascript-sdk fix/cross-sdk-gaps-2026-12 @ 2d8711d  javascript-sdk#74 head (1.14.2) on main's v1.14.1 release
+#                                    (ff23cbf): the java-sdk shared-variable-key rule (javascript-sdk#69), switchback and
+#                                    X-Agent absmartly-javascript-sdk/<version>, so the JS-family lanes require
+#                                    `sharedVariableKeys` (340-368) and `xAgentHeader`. Re-pin to its merge commit on main
+#                                    when #74 merges.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    fix/cross-sdk-gaps-2026-12 @ d79d246  python3-sdk#22 (0.5.1: Brotli context fetch) on the
 #                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
@@ -53,7 +56,7 @@ declare -A SDK_REVISIONS=(
   ["go-sdk"]="cb324abead5cc47864966b6929073efe66461950"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
-  ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
+  ["javascript-sdk"]="2d8711d229ec45f0b503bd20216ca127c7b9346f"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["java-sdk-v1"]="19ecd84da24bd148a26f0d31f51046efdc005d5f"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -82,7 +85,7 @@ declare -A SDK_BRANCHES=(
   # The 1.x line, for the `java-v1` lane (java-v1-wrapper): release/1.x once the owner cuts it, until then the
   # last 1.x tag on main (pinned to its commit in SDK_REVISIONS).
   ["java-sdk-v1"]="v1.10.2"
-  ["javascript-sdk"]="main"
+  ["javascript-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
   ["php-sdk"]="main"
