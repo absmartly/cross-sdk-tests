@@ -1168,7 +1168,7 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
 
     def test_x_agent_header_required_everywhere(self):
-        """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.0, so no lane keeps an
+        """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.1 (the first published 1.14.x), so no lane keeps an
         xAgentHeader exception, and the JS-family wrappers report it as true (naming it is not enough)."""
         policy = test_runner.load_capability_policy()
         for sdk, entry in policy["sdks"].items():
@@ -1178,8 +1178,9 @@ class StaticRepoChecks(unittest.TestCase):
         for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
             with self.subTest(wrapper=sdk):
                 with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
-                    # Exactly one xAgentHeader key, and it is a literal true (a later key would win).
-                    values = re.findall(r"""^[ \t]*['"]?xAgentHeader['"]?\s*:\s*([^,}\n]*)""", src.read(), re.M)
+                    # Exactly one xAgentHeader key, outside comments, and it is a literal true (a later key would win).
+                    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", src.read(), flags=re.S)
+                    values = re.findall(r"""['"]?\bxAgentHeader['"]?\s*:\s*([^,}\n]*)""", code)
                     self.assertEqual([v.strip() for v in values], ["true"])
 
     def test_no_wrapper_reports_a_measured_capability(self):

@@ -19,7 +19,7 @@ javascript-sdk#68 reference already carried the first two):
   * X-Agent: the context fetch and publish requests carry `absmartly-<lang>-sdk/<version>`.
     That group is not computed by the JS reference: javascript-sdk#68 sent the bare
     `absmartly-javascript-sdk`, without a version, so the expectation is the brief's contract
-    (a regex). javascript-sdk sends `absmartly-javascript-sdk/<version>` since 1.14.0, so the
+    (a regex). javascript-sdk sends `absmartly-javascript-sdk/<version>` since 1.14.1 (the first published 1.14.x), so the
     JS-family lanes require `xAgentHeader`.
 
 Every rules/semver expectation is recorded by running the steps through the javascript-sdk

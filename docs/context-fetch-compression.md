@@ -268,7 +268,7 @@ stated.
   https only ([nodejs/undici#6395](https://github.com/nodejs/undici/issues/6395)); it does
   not add br itself because an app-provided fetch may not decode Brotli. Over this harness's
   plain-http context server the JS family therefore keeps a reviewed `contextFetchBrotli`
-  exception and 274 skips; javascript-sdk's own tests check br over https.
+  exception and 274 skips; javascript-sdk#74 adds a test of br over https.
 
 ## Summary of the gzip gate (`contextFetchCompression`)
 

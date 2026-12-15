@@ -22,7 +22,7 @@ from (javascript-sdk#68) sent the unversioned `absmartly-javascript-sdk`, so the
 expectation is the round's contract, `absmartly-<lang>-sdk/<semver>`, asserted
 with a regex. `<lang>` must name the SDK under test and `<semver>` must follow
 the semver.org 2.0.0 grammar. javascript-sdk sends
-`absmartly-javascript-sdk/<version>` since 1.14.0, so the JS-family lanes
+`absmartly-javascript-sdk/<version>` since 1.14.1 (the first published 1.14.x), so the JS-family lanes
 require `xAgentHeader`.
 
 ## Coverage

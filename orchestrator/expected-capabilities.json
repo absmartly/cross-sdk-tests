@@ -74,7 +74,7 @@
       "unsupported": {
         "switchback": "switchback serving not implemented in javascript-sdk; java-sdk only (R33)",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. javascript-sdk sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk's own tests prove br over https"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. javascript-sdk sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       }
     },
     "python": {
@@ -586,7 +586,7 @@
       "unsupported": {
         "switchback": "switchback serving not implemented in react (javascript-sdk); java-sdk only (R33)",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. react wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk's own tests prove br over https"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. react wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       }
     },
     "vue2": {
@@ -618,7 +618,7 @@
       "unsupported": {
         "switchback": "switchback serving not implemented in vue2 (javascript-sdk); java-sdk only (R33)",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue2 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk's own tests prove br over https"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue2 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       }
     },
     "vue3": {
@@ -650,7 +650,7 @@
       "unsupported": {
         "switchback": "switchback serving not implemented in vue3 (javascript-sdk); java-sdk only (R33)",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue3 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk's own tests prove br over https"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. vue3 wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       }
     },
     "angular": {
@@ -682,7 +682,7 @@
       "unsupported": {
         "switchback": "switchback serving not implemented in angular (javascript-sdk); java-sdk only (R33)",
         "clientAcceptsBlankApplication": "javascript-sdk's client rejects a blank application at construction, so there is no context to evaluate; scenario 322 covers this lane instead",
-        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. angular wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk's own tests prove br over https"
+        "contextFetchBrotli": "observed: `gzip, deflate` over this harness's plain-http context server, so 274 skips here. Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only. angular wraps javascript-sdk, which sets no Accept-Encoding; Node's built-in fetch (Undici) offers br only over https (https://github.com/nodejs/undici/issues/6395), and the SDK does not add br itself because an app-provided fetch may not decode it. javascript-sdk#74 adds a br-over-https test"
       }
     }
   }
