@@ -523,11 +523,11 @@ An exception that starts measuring true fails the run until it is moved.
 
 ### Recommendation (ranked)
 
-1. **Already done** (all `required`): swift and swift-v1 (observed), and in this round cpp 1.3.0,
-   dotnet 1.6.3, elixir 1.1.1, php 1.3.1, ruby 1.5.1, java 1.10.2, rust 0.3.1, python 0.5.1 and go 1.5.0.
 Items 2-4 are the pre-fix assessment of 2026-11-17, kept for its reasoning; item 1 says which
 of those SDKs have since shipped br.
 
+1. **Already done** (all `required`): swift and swift-v1 (observed), and in this round cpp 1.3.0,
+   dotnet 1.6.3, elixir 1.1.1, php 1.3.1, ruby 1.5.1, java 1.10.2, rust 0.3.1, python 0.5.1 and go 1.5.0.
 2. **(Almost) free, a flag or one header, no new dependency**: cpp
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet

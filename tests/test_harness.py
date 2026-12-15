@@ -1971,12 +1971,12 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-sdk": ("main", "e50fd49bbb7a7348eed922a09acd2deddda15609"),
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),
         "flutter-sdk": ("feat/switchbacks", None),
-        "go-sdk": ("fix/cross-sdk-gaps-2026-12", "a8503d3a5e0cca59709a7c3cfaf3247021b25005"),
+        "go-sdk": ("fix/cross-sdk-gaps-2026-12", "2a8db32507ccc862a905bf6ab8ed14474ed6815f"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
-        "javascript-sdk": ("fix/cross-sdk-gaps-2026-12", "917127b71fb0d934a86b24a6273fa2fecea7e690"),
+        "javascript-sdk": ("fix/cross-sdk-gaps-2026-12", "012ed9397e7647d26612b7c997d0e7f253ecc206"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
-        "python3-sdk": ("fix/cross-sdk-gaps-2026-12", "6397b6dc7537af7967ba190b1db31527ec27c397"),
+        "python3-sdk": ("main", "d005bef480be4ed9ff8e1e610c3bb41609bff01f"),
         "ruby-sdk": ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"),
         "rust-sdk": ("main", "b49a006acb001f5eb4bb9e25ded5d89bdf3d46bb"),
         "swift-sdk": ("main", "a3d8f05131f373c2102d13d1f4e8217733b10c32"),
@@ -2116,6 +2116,9 @@ class StaticRepoChecks(unittest.TestCase):
                     continue
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
+                    # A required capability must never be hard-coded false (only the lane run would notice).
+                    self.assertNotRegex(source, rf"""["']?\b{re.escape(cap)}\b["']?\s*(=>|[:=,])\s*(false|False)\b""",
+                                        f"{path} hard-codes required {cap} as false")
 
     # Wrapper opt-ins that make an SDK offer br on the context fetch (owner decisions for rust and python).
     # Without one the lane measures contextFetchBrotli false and fails its policy check, but only at run time.
@@ -2124,6 +2127,8 @@ class StaticRepoChecks(unittest.TestCase):
         "rust-wrapper/src/main.rs": (".accept_compressed(true)", 2),
         "ruby-wrapper/Gemfile": ("gem 'brotli'", 1),
         "liquid-wrapper/Gemfile": ("gem 'brotli'", 1),
+        "elixir-wrapper/mix.exs": ('{:brotli, "~> 0.3"}', 1),
+        "php-wrapper/Dockerfile": ("&& docker-php-ext-enable brotli", 1),
         "java-wrapper/build.gradle": ("implementation 'org.brotli:dec:", 1),
         "java-v1-wrapper/build.gradle": ("implementation 'org.brotli:dec:", 1),
     }
@@ -2135,12 +2140,6 @@ class StaticRepoChecks(unittest.TestCase):
                     # Only live lines count: a commented-out opt-in is the same as a missing one.
                     live = [line.strip() for line in src if not line.strip().startswith(("#", "//"))]
                 self.assertEqual(sum(line.startswith(needle) for line in live), count)
-
-    def test_swift_reports_shared_variable_keys(self):
-        # swift-sdk 2.2.0 requires sharedVariableKeys; the wrapper reports it statically, so pin the literal.
-        with open(os.path.join(REPO_ROOT, "swift-wrapper/Sources/App/routes.swift"), encoding="utf-8") as src:
-            live = [line.strip() for line in src if not line.strip().startswith("//")]
-        self.assertEqual([line for line in live if line.startswith('"sharedVariableKeys":')], ['"sharedVariableKeys": true,'])
 
     def test_x_agent_header_required_everywhere(self):
         """Every SDK sends absmartly-<lang>-sdk/<version>: javascript-sdk since 1.14.1 (the first published 1.14.x), so no lane keeps an
