@@ -222,7 +222,15 @@ The findings below are the pre-fix reading.
   refresh, served gzip/br and decoded, forced gzip decoded. Policy: `required` for
   `contextFetchCompression` and `contextFetchBrotli`.
 
-## elixir (elixir-sdk `main` ea4fecb) — lane not built here
+## elixir — fixed in elixir-sdk 1.1.1 (fix/cross-sdk-gaps-2026-12)
+
+elixir-sdk 1.1.1 sends `Accept-Encoding: gzip` on the context GET, or `br, gzip` when the
+application includes the optional `brotli` hex package (erl-brotli, a C NIF), and decodes
+the body by `Content-Encoding` itself (`:zlib` for gzip, `:brotli_decoder` for br). The
+elixir wrapper depends on `brotli`, so the lane requires both `contextFetchCompression` and
+`contextFetchBrotli`. The findings below are the pre-fix reading.
+
+### Before the fix (elixir-sdk `main` ea4fecb) — lane not built here
 
 - Client: HTTPoison over hackney (`lib/absmartly/http/client.ex:38`, options `:90-92`).
   The SDK's mix.lock has httpoison 3.0.0/hackney 4.9.1. The wrapper's mix.lock pins
@@ -285,8 +293,8 @@ Required, observed or from code; CI proves it. Observed on a lane here:
 javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
 `orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
-(observed, fix pending), elixir (code sends no Accept-Encoding, fix
-pending). dotnet is required since dotnet-sdk 1.6.3. The capability is measured by the orchestrator, not reported by the
+(observed, fix pending). cpp is required since cpp-sdk 1.3.0, dotnet since dotnet-sdk 1.6.3 and
+elixir since elixir-sdk 1.1.1. The capability is measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
@@ -465,7 +473,8 @@ An exception that starts measuring true fails the run until it is moved.
   Change: a manual header plus a pure-Dart Brotli decoder package (not
   verified here, pub.dev unreachable) and turning off `autoUncompress`. Flutter
   web: the browser handles it. Not worth it.
-- **elixir** (elixir-sdk ea4fecb), from code. Native: none
+- **elixir**: done in elixir-sdk 1.1.1 with the optional `brotli` NIF (required on the lane).
+  Pre-fix reading (elixir-sdk ea4fecb), from code. Native: none
   (HTTPoison/hackney, `lib/absmartly/http/client.ex:48`, options `:101`); OTP
   has no Brotli. Change: a NIF dependency (Rust or C) plus manual header and
   decode; not verified here (hex.pm unreachable). Native build per platform:

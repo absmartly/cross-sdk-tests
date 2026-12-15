@@ -21,6 +21,8 @@ defmodule ElixirWrapper.MixProject do
   defp deps do
     [
       {:absmartly, path: "../elixir-sdk"},
+      # elixir-sdk's optional Brotli decoder: with it the SDK's context fetch requests and decodes br.
+      {:brotli, "~> 0.3"},
       {:plug_cowboy, "~> 2.6"},
       {:jason, "~> 1.4"},
       {:uuid, "~> 1.1"}

@@ -46,6 +46,8 @@ defmodule ElixirWrapper.Router do
       xAgentHeader: true,
       clientRejectsBlankApplication: false,
       clientAcceptsBlankApplication: true,
+      # elixir-sdk 1.0.0 (#7) resolves a shared variable key as java-sdk getVariableAssignment does.
+      sharedVariableKeys: true,
       # Measured by a behavioural self-test against the SDK this wrapper was
       # built from (holdout_self_test.ex); false when it fails.
       holdouts: ElixirWrapper.HoldoutSelfTest.holdouts?(),
