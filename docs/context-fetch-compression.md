@@ -157,6 +157,12 @@ The findings below are the pre-fix reading.
   `Accept-Encoding: gzip` and `gzdecode` the body when `Content-Encoding: gzip`
   (ReactPHP `Browser` does not decode by itself).
 - br/zstd: through curl when built with them. gzip via ext-zlib otherwise.
+- **Fixed in php-sdk 1.3.1** (php-sdk#16, tag v1.3.1 = `5082bc2`): both clients send
+  `Accept-Encoding: gzip` on GET (`br, gzip` with the optional PECL `brotli` extension, which the
+  php-wrapper image builds) and decode the body in the SDK, strictly. The curl client does not use
+  `CURLOPT_ENCODING`, because libcurl returns a truncated gzip body as a success.
+  **Observed** on the php lane at v1.3.1: `br, gzip` on create and refresh, served gzip on the gzip
+  probe and br on the br probe, both decoded; 270-274 pass. Both capabilities are `required` for php.
 
 ## python (python3-sdk `main` 80daada)
 

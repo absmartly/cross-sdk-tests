@@ -1,11 +1,23 @@
 FROM php:8.4-cli AS sdk-builder
 
+# ext-brotli (kjdev/php-ext-brotli, the PECL `brotli` extension, linked against the
+# system libbrotli) is optional for php-sdk: with it, both of its HTTP clients (the
+# wrapper injects ReactHttpClient) advertise and decode br on the context GET
+# (contextFetchBrotli). Without it they offer gzip only.
+ARG PHP_EXT_BROTLI_VERSION=0.18.2
 RUN apt-get update && apt-get install -y \
     git \
     unzip \
+    curl \
     libcurl4-openssl-dev \
+    libbrotli-dev \
+    $PHPIZE_DEPS \
     && docker-php-ext-install curl \
-    && rm -rf /var/lib/apt/lists/*
+    && curl -fsSL "https://github.com/kjdev/php-ext-brotli/archive/refs/tags/${PHP_EXT_BROTLI_VERSION}.tar.gz" | tar xz -C /tmp \
+    && cd "/tmp/php-ext-brotli-${PHP_EXT_BROTLI_VERSION}" && phpize && ./configure --with-libbrotli && make -j"$(nproc)" && make install \
+    && docker-php-ext-enable brotli \
+    && php -r 'exit(function_exists("brotli_uncompress") ? 0 : 1);' \
+    && cd / && rm -rf "/tmp/php-ext-brotli-${PHP_EXT_BROTLI_VERSION}" /var/lib/apt/lists/*
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
