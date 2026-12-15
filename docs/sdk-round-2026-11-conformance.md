@@ -98,13 +98,13 @@ then the exposure rule): java-sdk is correct.
 
 So the SDKs gated below are not reviewed differences but SDK bugs: each must change to the java-sdk
 rule, and its exception is removed (making `sharedVariableKeys` required) in the change that pins
-its fixed SDK. The javascript-sdk fix is javascript-sdk#69, merged and pinned in
-`SDK_REVISIONS` at its merge commit 95fe105: the javascript lane passes 342/342 there with the capability required,
+its fixed SDK. The javascript-sdk fix is javascript-sdk#69, merged as 95fe105 (the JS family now builds javascript-sdk#74's
+head 2d8711d, on v1.14.1): the javascript lane passed 342/342 at 95fe105 with the capability required,
 and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) pass all 315 scenarios
 they run, including every 340-368 scenario except 359-360, which their `switchback` exception skips.
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
 evidence-based if the pin moves. PHP also requires it, using a behavioral probe against the
-shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Scenario 343
+shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, since the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1). Scenario 343
 remains gated for PHP by its separate `variableKeysMap` exception.
 
 | capability | meaning | gated scenarios | gated SDKs (divergence) |

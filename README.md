@@ -245,21 +245,21 @@ across languages.
   the per-mutant kill counts locally).
   java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2 and dotnet require the capability (dotnet from
   dotnet-sdk 1.4.1, [dotnet-sdk#17](https://github.com/absmartly/dotnet-sdk/pull/17),
-  merged; the lane is pinned to the dotnet-sdk v1.6.1 release commit 048ac30 on `main`), and so do
+  merged; the lane builds the dotnet-sdk 1.6.3 merge commit e50fd49 on `main`), and so do
   javascript, react, vue2, vue3 and angular, which build javascript-sdk
-  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged) pinned at its merge commit 95fe105
+  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged; now built from javascript-sdk#74's head 2d8711d on v1.14.1)
   and report it from a behavioral self-test (`sharedVariableKeysSelfTest.js`).
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
-  winner-only behavior and the additive 1.3.0 switchbacks, pinned at the php-sdk#13 merge commit 7f68f86. Its image build runs mutation regressions for
+  winner-only behavior and the additive 1.3.0 switchbacks, from the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1, 5082bc2). Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
-  it also requires `variableKeysMap`. Rust (rust-sdk v0.3.0, 85ef025) and C++ (cpp-sdk v1.2.0, d531210)
+  it also requires `variableKeysMap`. Rust (since rust-sdk v0.3.0) and C++ (since cpp-sdk v1.2.0)
   require it from behavioral self-tests (`rust-wrapper/src/holdout_self_test.rs`,
-  `cpp-wrapper/shared_variable_keys_self_test.h`). Go requires it from go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
+  `cpp-wrapper/shared_variable_keys_self_test.h`). Go requires it since go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
-  Ruby and liquid require it at ruby-sdk 1.5.0 (the [ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48)
+  Ruby and liquid require it since ruby-sdk 1.5.0 (the [ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48)
   merge commit f0314d8, tag v1.5.0): ruby runs all of 340-368 and liquid the 22 its holdouts and switchback
   exceptions do not skip. `ruby-wrapper/capabilities_test.rb` fails either image build if the key is dropped.
-  Python requires it at the python3-sdk#18 merge commit f4fa6ec, measured by
+  Python requires it since the python3-sdk#18 merge commit f4fa6ec, measured by
   `python-wrapper/shared_variable_keys_self_test.py`.
   Every other SDK lists a reviewed exception naming its divergence.
 
