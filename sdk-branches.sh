@@ -14,6 +14,8 @@
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
 # pin; liquid wraps ruby-sdk. android-sdk has no wrapper.
+# sdk-gaps/rust-sdk: the rust lane builds rust-sdk b49a006, the rust-sdk#16 merge commit on main
+# (opt-in gzip/br context fetch, accept_compressed, release 0.3.1). A 40-hex value is a commit pin.
 declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"
@@ -29,7 +31,7 @@ declare -A SDK_BRANCHES=(
   ["python3-sdk"]="main"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
-  ["rust-sdk"]="main"
+  ["rust-sdk"]="b49a006acb001f5eb4bb9e25ded5d89bdf3d46bb"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
   ["vue2-sdk"]="fix/all-tests-passing"

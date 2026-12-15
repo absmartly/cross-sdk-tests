@@ -57,6 +57,9 @@ clone_or_update() {
   else
     if git clone -b "$branch" --depth 1 "$url" "$repo" 2>/dev/null; then
       echo "  CLONE $repo ($branch)"
+    elif [[ "$branch" =~ ^[0-9a-f]{40}$ ]] && git init -q "$repo" && git -C "$repo" fetch -q --depth 1 "$url" "$branch" \
+        && git -C "$repo" checkout -q --detach FETCH_HEAD; then
+      echo "  CLONE $repo ($branch)"
     else
       echo "  FAIL $repo: could not clone branch '$branch'"
       return 1
