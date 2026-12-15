@@ -279,8 +279,8 @@ contract is `absmartly-<lang>-sdk/<semver>`, with `<semver>` per the semver.org
 2.0.0 grammar (no leading zeroes, no empty pre-release or build identifiers).
 
 The javascript-family wrappers implement the endpoints and advertise
-`xAgentHeader`: javascript-sdk sends `absmartly-javascript-sdk/<version>` since
-1.14.0.
+`xAgentHeader`: javascript-sdk sends `absmartly-javascript-sdk/<version>` since 1.14.1 (the first
+published 1.14.x).
 
 ### 2b-ii. Context Server Endpoints (context-fetch compression)
 
