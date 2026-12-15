@@ -25,22 +25,21 @@
 #                                    numeric operands).
 #   elixir-sdk     main @ 55487fa    elixir-sdk 1.1.1 (gzip/br context fetch; elixir-sdk#10 merged as 55487fa).
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         fix/cross-sdk-gaps-2026-12 @ cb324ab  go-sdk#21 head (1.5.0: ReadyError, gzip/br context fetch, on
+#   go-sdk         fix/cross-sdk-gaps-2026-12 @ a8503d3  go-sdk#21 head (1.5.0: ReadyError, gzip/br context fetch, on
 #                                    1.4.1). Re-pin to its merge commit on main when #21 merges.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
-#   javascript-sdk fix/cross-sdk-gaps-2026-12 @ 2d8711d  javascript-sdk#74 head (1.14.2) on main's v1.14.1 release
+#   javascript-sdk fix/cross-sdk-gaps-2026-12 @ 917127b  javascript-sdk#74 head (1.14.2) on main's v1.14.1 release
 #                                    (ff23cbf): the java-sdk shared-variable-key rule (javascript-sdk#69), switchback and
 #                                    X-Agent absmartly-javascript-sdk/<version>, so the JS-family lanes require
 #                                    `sharedVariableKeys` (340-368) and `xAgentHeader`. Re-pin to its merge commit on main
 #                                    when #74 merges.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
-#   python3-sdk    fix/cross-sdk-gaps-2026-12 @ d79d246  python3-sdk#22 (0.5.1: Brotli context fetch) on the
+#   python3-sdk    fix/cross-sdk-gaps-2026-12 @ 6397b6d  python3-sdk#22 (0.5.1: opt-in absmartly[brotli] context fetch) on the
 #                                    python3-sdk#18 merge. Re-pin to its merge commit on main when #22 merges.
 #   ruby-sdk       main @ 34a757d    ruby-sdk#50 (1.5.1, br on the context fetch) merge commit; on 1.5.0 (tag v1.5.0)
 #                                    (4b022af) adds only the dated CHANGELOG.
-#   rust-sdk       fix/cross-sdk-gaps-2026-12 @ 620091d  rust-sdk#16 head (0.3.1: opt-in gzip/br context fetch,
-#                                    `accept_compressed`, which rust-wrapper enables) on v0.3.0. Re-pin to its merge
-#                                    commit on main when #16 merges.
+#   rust-sdk       main @ b49a006    rust-sdk 0.3.1 (rust-sdk#16 merge commit: opt-in gzip/br context fetch,
+#                                    `accept_compressed`, which rust-wrapper enables); not yet tagged.
 #   swift-sdk      main @ a3d8f05    swift-sdk 2.2.0 (switchbacks #19 merged), tag v2.2.0; the `swift` lane (2.x).
 #   java-sdk-v1    v1.10.2 @ 19ecd84  java-sdk 1.10.2 (tag v1.10.2 on main: the java-sdk#30 merge 9d16778, gzip/br context
 #                                    fetch, plus the dated CHANGELOG); the `java-v1` lane (1.x line). Carries switchback.
@@ -55,15 +54,15 @@ declare -A SDK_REVISIONS=(
   ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
   ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"
-  ["go-sdk"]="cb324abead5cc47864966b6929073efe66461950"
-  ["rust-sdk"]="620091da7457bca5995247a72ebf4c1459cb1a1c"
+  ["go-sdk"]="a8503d3a5e0cca59709a7c3cfaf3247021b25005"
+  ["rust-sdk"]="b49a006acb001f5eb4bb9e25ded5d89bdf3d46bb"
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
-  ["javascript-sdk"]="2d8711d229ec45f0b503bd20216ca127c7b9346f"
+  ["javascript-sdk"]="917127b71fb0d934a86b24a6273fa2fecea7e690"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["java-sdk-v1"]="19ecd84da24bd148a26f0d31f51046efdc005d5f"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="34a757d5a45acfa1dc884b02a8483beead1923f8"
-  ["python3-sdk"]="d79d24618fef2d1147bae11c0849fd62432f6e28"
+  ["python3-sdk"]="6397b6dc7537af7967ba190b1db31527ec27c397"
 )
 
 # Checkout directories that are not repository names: the directory a wrapper's Dockerfile COPYs, mapped to the
@@ -94,7 +93,7 @@ declare -A SDK_BRANCHES=(
   ["python3-sdk"]="fix/cross-sdk-gaps-2026-12"
   ["react-sdk"]="feat/react-sdk-fixes-and-tests"
   ["ruby-sdk"]="main"
-  ["rust-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["rust-sdk"]="main"
   ["scala-sdk"]="main"
   ["swift-sdk"]="main"
   ["swift-sdk-v1"]="release/1.x"

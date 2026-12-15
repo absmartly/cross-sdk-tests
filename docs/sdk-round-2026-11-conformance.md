@@ -99,7 +99,7 @@ then the exposure rule): java-sdk is correct.
 So the SDKs gated below are not reviewed differences but SDK bugs: each must change to the java-sdk
 rule, and its exception is removed (making `sharedVariableKeys` required) in the change that pins
 its fixed SDK. The javascript-sdk fix is javascript-sdk#69, merged as 95fe105 (the JS family now builds javascript-sdk#74's
-head 2d8711d, on v1.14.1): the javascript lane passed 342/342 at 95fe105 with the capability required,
+head 917127b, on v1.14.1): the javascript lane passed 342/342 at 95fe105 with the capability required,
 and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) pass all 315 scenarios
 they run, including every 340-368 scenario except 359-360, which their `switchback` exception skips.
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
