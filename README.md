@@ -247,7 +247,7 @@ across languages.
   dotnet-sdk 1.4.1, [dotnet-sdk#17](https://github.com/absmartly/dotnet-sdk/pull/17),
   merged; the lane builds the dotnet-sdk 1.6.3 merge commit e50fd49 on `main`), and so do
   javascript, react, vue2, vue3 and angular, which build javascript-sdk
-  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged; now built from javascript-sdk#74's head 012ed93 on v1.14.1)
+  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged; now built from javascript-sdk#74's head 7f82929 on v1.14.1)
   and report it from a behavioral self-test (`sharedVariableKeysSelfTest.js`).
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
   winner-only behavior and the additive 1.3.0 switchbacks, from the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1, 5082bc2). Its image build runs mutation regressions for

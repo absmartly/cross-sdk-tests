@@ -1971,10 +1971,10 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-sdk": ("main", "e50fd49bbb7a7348eed922a09acd2deddda15609"),
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),
         "flutter-sdk": ("feat/switchbacks", None),
-        "go-sdk": ("fix/cross-sdk-gaps-2026-12", "2a8db32507ccc862a905bf6ab8ed14474ed6815f"),
+        "go-sdk": ("fix/cross-sdk-gaps-2026-12", "aa915157b6de384f6d2c31617f7ccd41d6956431"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
-        "javascript-sdk": ("fix/cross-sdk-gaps-2026-12", "012ed9397e7647d26612b7c997d0e7f253ecc206"),
+        "javascript-sdk": ("fix/cross-sdk-gaps-2026-12", "7f829295bd1a1ee5a6394ec61c41913d3181b359"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
         "python3-sdk": ("main", "d005bef480be4ed9ff8e1e610c3bb41609bff01f"),
         "ruby-sdk": ("main", "34a757d5a45acfa1dc884b02a8483beead1923f8"),
@@ -2117,7 +2117,7 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertRegex(source, rf"\b{re.escape(cap)}\b", f"{path} never names {cap}")
                     # A required capability must never be hard-coded false (only the lane run would notice).
-                    self.assertNotRegex(source, rf"""["']?\b{re.escape(cap)}\b["']?\s*(=>|[:=,])\s*(false|False)\b""",
+                    self.assertNotRegex(source, rf"""["':]?\b{re.escape(cap)}\b["']?\s*(=>|->|[:=,]|\bto\b)\s*(Json\.fromBoolean\(\s*)?(false|False)\b""",
                                         f"{path} hard-codes required {cap} as false")
 
     # Wrapper opt-ins that make an SDK offer br on the context fetch (owner decisions for rust and python).
