@@ -195,6 +195,15 @@ stated.
   source by cargo with no system package).
 - br/zstd: br is light (pure Rust). zstd is a vendored C build.
 
+- **Update (rust-sdk 0.3.1, rust-sdk#16):** compressed context fetches are
+  opt-in, `ClientBuilder::accept_compressed(true)` (default off, so 0.3.0
+  behaviour is unchanged). With it on, the context GET sends
+  `Accept-Encoding: gzip, br` and the SDK decodes gzip and Brotli itself
+  (strict Content-Encoding validation, 64 MiB decoded cap; reqwest's own
+  decoders are off for that request). The harness wrapper enables it in
+  `mock_endpoint_sdk` and in e2e mode, so this lane measures the opt-in path:
+  both capabilities are `required` for rust.
+
 ## cpp (cpp-sdk `main` 9ea8669)
 
 - Client: libcurl easy handle, `src/default_http_client.cpp:21-45`. The wrapper
