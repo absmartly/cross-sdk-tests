@@ -73,6 +73,22 @@ class CollectorServerTest(unittest.TestCase):
         if count is not None:
             self.assertEqual(len(stored["publishes"]), count)
 
+    def test_duplicate_member_names_are_rejected_at_every_level(self):
+        # Same value twice, so a check that only compares values would let these through.
+        bodies = ('{"hashed": true, "hashed": true, "units": []}',
+                  '{"units": [{"type": "user_id", "uid": "u", "uid": "u"}]}',
+                  '{"exposures": [{"id": 1, "name": "e", "name": "e"}]}',
+                  '{"goals": [{"name": "purchase", "properties": {"amount": 1, "amount": 1}}]}')
+        for body in bodies:
+            with self.subTest(body=body):
+                status, response = self.request("PUT", "/context", body.encode("utf-8"), {})
+                self.assertEqual(status, 400)
+                self.assertIn("duplicate JSON member", response["error"])
+        self.assertOnlyRejectedStored(len(bodies))
+        # The same name across array elements or at different levels is not a duplicate.
+        status, _ = self.request("PUT", "/context", b'{"units": [{"uid": "a"}, {"uid": "b"}], "uid": "c"}', {})
+        self.assertEqual(status, 200)
+
     def test_context_is_deterministic_on_both_prefixes(self):
         for path in ("/context", "/v1/context", "/v1/context?application=e2e-tests"):
             status, body = self.request("GET", path, headers={"X-Agent": "absmartly-go-sdk/1.2.0"})
