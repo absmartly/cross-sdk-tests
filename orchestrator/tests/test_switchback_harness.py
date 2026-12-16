@@ -317,11 +317,6 @@ def test_capability_false_skips_switchback_scenarios_without_any_request(runner,
     assert calls == []
 
 
-def test_switchback_capability_has_no_bucket_variant(runner):
-    # The exact switchback roster is test_harness.py's test_switchback_required_only_where_evidenced.
-    assert "bucket" not in runner.policy["capabilities"]["switchback"]
-
-
 def test_go_without_switchback_is_a_policy_violation(runner):
     assert any("'switchback'" in v for v in runner.policy_violations_for("go", {"switchback": False}))
 

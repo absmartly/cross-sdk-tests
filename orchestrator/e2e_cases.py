@@ -16,8 +16,8 @@ AGENT_LANGUAGE = {
 
 NUMERIC_VALUES = (10, 10.5, 0.1, -4, 0, 1000000)
 
-# The semver.org 2.0.0 version grammar of X-Agent: absmartly-<language>-sdk/<version> (the same grammar as
-# XAGENT_PATTERN in generate_parity_round_scenarios.py, which the X-Agent scenarios carry).
+# The semver.org 2.0.0 version grammar of X-Agent: absmartly-<language>-sdk/<version> (no leading zeroes, no empty
+# identifiers). generate_parity_round_scenarios.py builds the X-Agent scenarios' XAGENT_PATTERN from it.
 _NUM = r"(?:0|[1-9][0-9]*)"
 _PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 _BUILD_ID = r"[0-9A-Za-z-]+"

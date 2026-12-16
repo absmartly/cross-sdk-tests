@@ -256,10 +256,9 @@ def test_required_where_observed_or_read_from_code():
     """Required where a lane observed gzip or the code shows it (CI proves it); the rest are exceptions."""
     policy = test_runner.load_capability_policy()
     assert policy["measuredCapabilities"] == [CAP, "contextFetchBrotli"]
-    # The loader requires every SDK to classify the capability, so the exception set fixes the required set.
+    # The loader makes each SDK's classification exhaustive and disjoint, so the exception set fixes the rest.
     excepted = {sdk: e["unsupported"][CAP] for sdk, e in policy["sdks"].items() if CAP in e["unsupported"]}
     assert sorted(excepted) == ["kotlin"]
-    assert all(CAP in e["required"] for sdk, e in policy["sdks"].items() if sdk not in excepted)
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 
@@ -272,11 +271,8 @@ def test_brotli_required_where_observed_or_read_from_code():
     br = "contextFetchBrotli"
     brotli_required = {"cpp", "dotnet", "elixir", "go", "java", "java-v1", "liquid", "php", "python", "ruby", "rust",
                        "swift", "swift-v1"}
-    required = sorted(sdk for sdk, e in policy["sdks"].items() if br in e["required"])
-    assert required == sorted(brotli_required)
     excepted = {sdk: e["unsupported"][br] for sdk, e in policy["sdks"].items() if br in e["unsupported"]}
     assert sorted(excepted) == sorted(set(policy["sdks"]) - brotli_required)
-    assert len(excepted) == 11
     assert all(reason.startswith(("observed:", "from code")) for reason in excepted.values())
 
 

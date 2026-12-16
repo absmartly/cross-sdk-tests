@@ -415,6 +415,14 @@ def test_duplicate_exposures_fail_raw_arrival(runner):
     assert "exactly one exposure" in result["errors"][0]
 
 
+@pytest.mark.parametrize("row", [None, "row", 7, []])
+def test_non_object_collector_row_is_unmeasurable(runner, row):
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
+    rows = raw_fixture(runner, case) + [row]
+    with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
+        assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
+
+
 def test_foreign_unit_rows_are_ignored(runner):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = raw_fixture(runner, case)

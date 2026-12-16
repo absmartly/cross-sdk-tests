@@ -40,6 +40,8 @@ import subprocess
 import sys
 
 import generate_sdk_round_2026_11_scenarios as round2611
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "orchestrator"))
+from e2e_cases import SEMVER  # noqa: E402  (the grammar the collector and e2e agent checks use)
 import scenario_groups
 from generate_sdk_round_2026_11_scenarios import (
     PENDING, SYSATTR_APP, SYSATTR_ENV, attribute, audience_filter, custom_assignment, experiment, override, peek,
@@ -89,14 +91,9 @@ SPLIT_UNITS = (("split-unit-21", [0.1, 0.45, 0.45]),
 # zero seeds.
 LATE_UNIT = "late-unit-1"
 
-# The X-Agent contract from the brief: absmartly-<lang>-sdk/<semver>. The version is the semver.org
-# 2.0.0 grammar (no leading zeroes, no empty identifiers). {lang} is replaced by the orchestrator with
-# the language of the SDK under test, so the header must also name that SDK.
-_NUM = r"(?:0|[1-9][0-9]*)"
-_PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
-_BUILD_ID = r"[0-9A-Za-z-]+"
-XAGENT_PATTERN = (rf"^absmartly-{{lang}}-sdk/{_NUM}\.{_NUM}\.{_NUM}"
-                  rf"(?:-{_PRE_ID}(?:\.{_PRE_ID})*)?(?:\+{_BUILD_ID}(?:\.{_BUILD_ID})*)?$")
+# The X-Agent contract from the brief: absmartly-<lang>-sdk/<semver>, the version in the semver.org 2.0.0
+# grammar. {lang} is replaced by the orchestrator with the language of the SDK under test.
+XAGENT_PATTERN = "^absmartly-{lang}-sdk/" + SEMVER + "$"
 
 
 def seeded(exp, *, seed=SEED, traffic_seed=TRAFFIC_SEED, unit_type=None, full_on=None):

@@ -19,7 +19,6 @@ sys.path.insert(0, os.path.join(ROOT, "orchestrator"))
 
 import local_collector as collector  # noqa: E402
 import local_collector_gate as gate  # noqa: E402
-import e2e_cases  # noqa: E402
 
 
 @contextlib.contextmanager
@@ -681,11 +680,6 @@ class GateVerifyTest(unittest.TestCase):
         prerelease = lambda out: [r.update(headers=[["X-Agent", "absmartly-javascript-sdk/1.15.0-rc.1+b5"]] + r["headers"][1:])
                                   for r in out]
         self.assertTrue(self.check(prerelease)["pass"])
-
-    def test_agent_grammar_matches_the_x_agent_scenarios(self):
-        sys.path.insert(0, ROOT)
-        import generate_parity_round_scenarios
-        self.assertEqual(generate_parity_round_scenarios.XAGENT_PATTERN, "^absmartly-{lang}-sdk/" + e2e_cases.SEMVER + "$")
 
     def test_revenue_is_summed_from_received_amounts(self):
         # Same goal count, different amount: a count-based revenue would still pass.

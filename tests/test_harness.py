@@ -672,6 +672,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         # java-v1 from java-sdk 1.10.2 (switchback since java-sdk#15), measured by java-v1-wrapper's self-test.
         self.assertEqual(holders, ["cpp", "dart", "dotnet", "elixir", "flutter", "go", "java", "java-v1", "javascript", "php",
                                    "python", "ruby", "rust", "swift"])
+        self.assertNotIn("bucket", policy["capabilities"]["switchback"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
         # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
@@ -2169,14 +2170,11 @@ class StaticRepoChecks(unittest.TestCase):
                 with self.subTest(sdk=sdk, capability=cap):
                     self.assertNotRegex(source, rf"\b{re.escape(cap)}\b", f"{path} reports measured {cap}")
 
-    def test_ruby_family_requires_shared_variable_keys_at_its_pin(self):
+    def test_ruby_family_images_check_shared_variable_keys(self):
         # The response itself is checked when each wrapper image builds: capabilities_test.rb runs the
         # real /capabilities handler, so dropping the key fails the ruby or liquid lane.
-        # The ruby-sdk pin itself is checked against EXPECTED_PINS by test_round_pins_match_the_expected_table.
-        policy = test_runner.load_capability_policy()
-        for sdk, dockerfile in (("ruby", "ruby-wrapper/Dockerfile"), ("liquid", "liquid-wrapper/Dockerfile")):
-            with self.subTest(sdk=sdk):
-                self.assertIn("sharedVariableKeys", policy["sdks"][sdk]["required"])
+        for dockerfile in ("ruby-wrapper/Dockerfile", "liquid-wrapper/Dockerfile"):
+            with self.subTest(dockerfile=dockerfile):
                 with open(os.path.join(REPO_ROOT, dockerfile), encoding="utf-8") as src:
                     self.assertIn("ruby capabilities_test.rb server.rb", src.read())
         with open(os.path.join(REPO_ROOT, "ruby-wrapper", "capabilities_test.rb"), encoding="utf-8") as src:

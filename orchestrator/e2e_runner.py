@@ -675,7 +675,7 @@ class E2ERunner:
                 rc, output = run_abs(["events", "list", "--from", "1d", "--unit-uid", hashed,
                                       "--items", "500", "--skip", str(offset)], self.profile, deadline=deadline)
                 page = parse_json_output(output) if rc == 0 else None
-                if not isinstance(page, list):
+                if not isinstance(page, list) or not all(isinstance(e, dict) for e in page):
                     return {"pass": False, "errors": ["Collector event query unmeasurable"]}
                 events.extend(page)
                 if len(page) < 500:

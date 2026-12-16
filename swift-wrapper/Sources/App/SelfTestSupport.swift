@@ -1,7 +1,7 @@
 import Foundation
 
 enum SelfTestSupport {
-    // Runs async SDK work from a synchronous self-test (each runs once, off the event loop).
+    // Runs async SDK work from a synchronous self-test; each self-test runs once and is cached.
     static func blocking(_ work: @escaping @Sendable () async throws -> Void) throws {
         final class Outcome: @unchecked Sendable { var error: Error? }
         let outcome = Outcome()
