@@ -24,8 +24,7 @@
 #   dotnet-sdk     main @ 048ac30    dotnet-sdk 1.6.1 (switchbacks #16 merged), tag v1.6.1.
 #   elixir-sdk     main @ 00eb80a    elixir-sdk 1.1.0 (switchbacks #6 merged as 0cd740b), tag v1.1.0.
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         fix/cross-sdk-gaps-2026-12  go-sdk 1.5.0 (ReadyError, gzip/br context fetch; the open
-#                                    fix/cross-sdk-gaps-2026-12 PR on 1.4.1). Re-pin to its merge commit.
+#   go-sdk         main @ e0e1cfa    go-sdk#21 (ReadyError, gzip/br context fetch) merge commit, go-sdk 1.5.0.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ 95fe105    javascript-sdk#69 merge commit; it carries the java-sdk shared-variable-key
 #                                    rule, so the JS-family lanes require `sharedVariableKeys` (340-368).
@@ -46,6 +45,7 @@ declare -A SDK_REVISIONS=(
   ["cpp-sdk"]="ebb286b41cfd35b6e7c0f4d7605f122b6050e5a5"
   ["dotnet-sdk"]="048ac30e7ce3ea0f5a16e936e3796c7e7b4db7cb"
   ["php-sdk"]="7f68f8625b23f486e576d4e0cbc905d9a7ed68b2"
+  ["go-sdk"]="e0e1cfa95cd06ebeeadaee816515f510e44fd6c3"
   ["rust-sdk"]="85ef02527c26099e073a32ef82035d3c71f8438d"
   ["elixir-sdk"]="00eb80ae330d39507696be4ca1a5f21892964f42"
   ["javascript-sdk"]="95fe105b3a1855b2bba37171c2d4cdd212ab8c4f"
@@ -69,7 +69,7 @@ declare -A SDK_BRANCHES=(
   ["dotnet-sdk"]="main"
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
-  ["go-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["go-sdk"]="main"
   # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
   # next/major until it merges, then on main.
   ["java-sdk"]="next/major"

@@ -159,7 +159,7 @@ stated.
   `gzip,deflate`. urllib3 adds `br` when `brotli`/`brotlicffi` is importable and
   `zstd` when its zstd support is available (optional packages, not installed here).
 
-## go — fixed in go-sdk 1.5.0 (fix/cross-sdk-gaps-2026-12)
+## go — fixed in go-sdk 1.5.0 (go-sdk#21, merge commit e0e1cfa)
 
 go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
 caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty
