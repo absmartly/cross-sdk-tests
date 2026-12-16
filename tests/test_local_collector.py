@@ -667,6 +667,7 @@ class GateVerifyTest(unittest.TestCase):
             "wrong variant": lambda out: out[0]["json"]["exposures"][0].update(variant=0),
             "overridden": lambda out: out[0]["json"]["exposures"][0].update(overridden=True),
             "override flag missing": lambda out: out[0]["json"]["exposures"][0].pop("overridden"),
+            "override flag as 0": lambda out: out[0]["json"]["exposures"][0].update(overridden=0),
             "wrong experiment": lambda out: out[0]["json"]["exposures"][0].update(id=1),
             "session exposure missing": lambda out: out[-1]["json"]["exposures"].pop(),
             "unhashed": lambda out: out[0]["json"].update(hashed=False),

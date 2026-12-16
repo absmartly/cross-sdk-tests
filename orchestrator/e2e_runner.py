@@ -714,7 +714,8 @@ class E2ERunner:
             try:
                 actual = Counter(canonical(e.get("properties")) for e in goals)
                 expected = Counter(canonical(g) for g in case["goals"])
-            except (ArithmeticError, ValueError, TypeError):  # Decimal raises InvalidOperation on a huge exponent
+            # Decimal raises InvalidOperation on a huge exponent; deep nesting exhausts exact_json's recursion.
+            except (ArithmeticError, RecursionError, ValueError, TypeError):
                 errors.append("Malformed collector properties")
             else:
                 if actual != expected:

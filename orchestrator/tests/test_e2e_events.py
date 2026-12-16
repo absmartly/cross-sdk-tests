@@ -428,11 +428,15 @@ def test_non_object_collector_row_is_unmeasurable(runner, row, page):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
 
 
-def test_out_of_range_property_exponent_fails_its_case(runner):
-    # Decimal raises InvalidOperation (an ArithmeticError) on this exponent; the case fails, the run goes on.
+@pytest.mark.parametrize("properties", [
+    '{"a": {"b": 1E-99999999999999999999999}}',  # Decimal raises InvalidOperation (an ArithmeticError)
+    '{"a": ' * 2000 + "1" + "}" * 2000,           # loads, but the exact comparison exceeds the recursion limit
+])
+def test_unreadable_property_fails_its_case(runner, properties):
+    # The case fails and the run goes on to report every other case.
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = raw_fixture(runner, case)
-    rows[-1]["properties"] = '{"a": {"b": 1E-99999999999999999999999}}'
+    rows[-1]["properties"] = properties
     with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Malformed collector properties"]}
 
