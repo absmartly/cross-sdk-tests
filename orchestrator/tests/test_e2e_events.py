@@ -422,9 +422,19 @@ def test_non_object_collector_row_is_unmeasurable(runner, row, page):
     rows = raw_fixture(runner, case)
     # Page 1 is full (500 rows), so the runner fetches page 2; the bad row is on the page under test.
     filler = [dict(rows[0], unit_uid="someone-else") for _ in range(500 - len(rows) - (page == 1))]
-    pages = [rows + filler + ([row] if page == 1 else []), [row] if page == 2 else []]
-    with patch("e2e_runner.run_abs", side_effect=[(0, json.dumps(p)) for p in pages] * 4):
+    pages = [rows + filler + [row]] if page == 1 else [rows + filler, [row]]
+    # Exactly the pages read: a further read would raise StopIteration and fail the test.
+    with patch("e2e_runner.run_abs", side_effect=[(0, json.dumps(p)) for p in pages]):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
+
+
+def test_out_of_range_property_exponent_fails_its_case(runner):
+    # Decimal raises InvalidOperation (an ArithmeticError) on this exponent; the case fails, the run goes on.
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
+    rows = raw_fixture(runner, case)
+    rows[-1]["properties"] = '{"a": {"b": 1E-99999999999999999999999}}'
+    with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
+        assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Malformed collector properties"]}
 
 
 def test_foreign_unit_rows_are_ignored(runner):

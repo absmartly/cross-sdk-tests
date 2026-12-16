@@ -211,6 +211,9 @@ def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]
                 errors.append(f"exposure for {unit_type} has variant {exposure.get('variant')!r}, expected 1")
             if exposure.get("assigned") is not True or exposure.get("eligible") is not True:
                 errors.append(f"exposure for {unit_type} assigned/eligible not true")
+            # The plan sets no override, so an exposure flagged overridden is not the planned treatment call.
+            if exposure.get("overridden") is not False:
+                errors.append(f"exposure for {unit_type} has overridden={exposure.get('overridden')!r}, expected false")
             exposures[(unit_type, uid, exposure.get("name"))] += 1
         user = next((u for t, u in mine if t == "user_id"), None)
         for goal in _entries(record, "goals", ("name",), errors):

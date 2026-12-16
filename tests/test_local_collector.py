@@ -570,7 +570,8 @@ def _publishes_for(sdk, cases, mutate=None):
         for t in case["units"]:
             exp_id, name = ((collector.SESSION_EXPERIMENT_ID, collector.SESSION_EXPERIMENT_NAME) if t == "session_id"
                             else (collector.EXPERIMENT_ID, collector.EXPERIMENT_NAME))
-            exposures.append({"id": exp_id, "name": name, "unit": t, "variant": 1, "assigned": True, "eligible": True})
+            exposures.append({"id": exp_id, "name": name, "unit": t, "variant": 1, "assigned": True, "eligible": True,
+                              "overridden": False})
         goals = []
         for p in case["goals"]:
             goal = {"name": "purchase", "achievedAt": 1}
@@ -664,6 +665,8 @@ class GateVerifyTest(unittest.TestCase):
             "missing exposure": lambda out: out[0]["json"]["exposures"].clear(),
             "duplicate exposure": lambda out: out[1]["json"]["exposures"].append(dict(out[1]["json"]["exposures"][0])),
             "wrong variant": lambda out: out[0]["json"]["exposures"][0].update(variant=0),
+            "overridden": lambda out: out[0]["json"]["exposures"][0].update(overridden=True),
+            "override flag missing": lambda out: out[0]["json"]["exposures"][0].pop("overridden"),
             "wrong experiment": lambda out: out[0]["json"]["exposures"][0].update(id=1),
             "session exposure missing": lambda out: out[-1]["json"]["exposures"].pop(),
             "unhashed": lambda out: out[0]["json"].update(hashed=False),
@@ -1215,26 +1218,22 @@ class CollectorEndToEndTest(unittest.TestCase):
                     self.assertTrue(any("purchase.amount sum" in e for e in errors), errors)
                     self.assertTrue(any(e.startswith("goal purchase") for e in errors), errors)
 
-    def test_a_duplicate_json_member_fails_whichever_value_comes_last(self):
-        # json.loads keeps the last of repeated names; the collector rejects the body instead.
-        for edit in (lambda text: text.replace('"amount": 0.1}', '"amount": 999, "amount": 0.1}'),
-                     lambda text: text.replace('"amount": 0.1}', '"amount": 0.1, "amount": 999}')):
-            with self.subTest(edit=edit):
-                # A rejected publish leaves its case incomplete, so let the gate's wait run out at once.
-                with mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
-                    result = self.run_gate(edit)
-                self.assertFalse(result["overall_pass"])
-                errors = result["sdks"]["javascript"]["errors"]
-                self.assertTrue(any("duplicate JSON member 'amount'" in e for e in errors), errors)
+    # Wire edits the real collector or the gate must reject, each with its expected diagnostic.
+    # Rejected publishes leave their cases incomplete, so the fake clock lets the gate's wait run out.
+    REJECTED_WIRE_EDITS = [
+        ("every exposure overridden", ('"overridden": false', '"overridden": true'), "overridden=True, expected false"),
+        ("duplicate amount, expected last", ('"amount": 0.1}', '"amount": 999, "amount": 0.1}'), "duplicate JSON member 'amount'"),
+        ("duplicate amount, expected first", ('"amount": 0.1}', '"amount": 0.1, "amount": 999}'), "duplicate JSON member 'amount'"),
+    ] + [(f"out of range {token}", ('"amount": 10}', f'"amount": {token}}}'), f"is not a JSON object: number out of range: {token}")
+         # Each overflows a float, so the collector rejects the publish before the gate compares it;
+         # the gate's own exact comparison and unparseable-body paths are pinned in GateNumberTest.
+         for token in ("1e999999999", "1e1000000", "-1e99999999", "1e9999999999999999999")]
 
-    def test_an_out_of_range_wire_number_is_a_reported_failure(self):
-        # Each overflows a float, so the collector rejects the publish before the gate compares it;
-        # the gate's own exact comparison and unparseable-body paths are pinned in GateNumberTest.
-        for token in ("1e999999999", "1e1000000", "-1e99999999", "1e9999999999999999999"):
-            diagnostic = f"is not a JSON object: number out of range: {token}"
-            with self.subTest(token=token):
+    def test_rejected_wire_edits_fail_the_replay(self):
+        for label, (old, new), diagnostic in self.REJECTED_WIRE_EDITS:
+            with self.subTest(label):
                 with mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
-                    result = self.run_gate(lambda text, token=token: text.replace('"amount": 10}', f'"amount": {token}}}'))
+                    result = self.run_gate(lambda text, old=old, new=new: text.replace(old, new))
                 self.assertFalse(result["overall_pass"])
                 errors = result["sdks"]["javascript"]["errors"]
                 self.assertTrue(any(diagnostic in e for e in errors), errors)

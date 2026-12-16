@@ -714,7 +714,7 @@ class E2ERunner:
             try:
                 actual = Counter(canonical(e.get("properties")) for e in goals)
                 expected = Counter(canonical(g) for g in case["goals"])
-            except (ValueError, TypeError):
+            except (ArithmeticError, ValueError, TypeError):  # Decimal raises InvalidOperation on a huge exponent
                 errors.append("Malformed collector properties")
             else:
                 if actual != expected:
