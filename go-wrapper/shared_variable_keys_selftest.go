@@ -105,9 +105,6 @@ type svkObserved struct {
 	exposures     []probeExposure
 }
 
-// svkVerdict compares one observation with the case: both reads return the
-// expected value, the peek exposes nothing, and exactly the winner (variant 1)
-// is exposed and pending, or nothing when no candidate wins.
 func svkVerdict(c svkCase, got svkObserved) error {
 	var wantExposures = 1
 	if c.wantId == 0 {

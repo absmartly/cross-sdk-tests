@@ -1199,6 +1199,18 @@ class CollectorEndToEndTest(unittest.TestCase):
                     self.assertTrue(any("purchase.amount sum" in e for e in errors), errors)
                     self.assertTrue(any(e.startswith("goal purchase") for e in errors), errors)
 
+    def test_a_duplicate_json_member_fails_whichever_value_comes_last(self):
+        # json.loads keeps the last of repeated names; the collector rejects the body instead.
+        for edit in (lambda text: text.replace('"amount": 0.1}', '"amount": 999, "amount": 0.1}'),
+                     lambda text: text.replace('"amount": 0.1}', '"amount": 0.1, "amount": 999}')):
+            with self.subTest(edit=edit):
+                # A rejected publish leaves its case incomplete, so let the gate's wait run out at once.
+                with mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
+                    result = self.run_gate(edit)
+                self.assertFalse(result["overall_pass"])
+                errors = result["sdks"]["javascript"]["errors"]
+                self.assertTrue(any("duplicate JSON member 'amount'" in e for e in errors), errors)
+
     def test_an_out_of_range_wire_number_is_a_reported_failure(self):
         # Each overflows a float, so the collector rejects the publish before the gate compares it;
         # the gate's own exact comparison and unparseable-body paths are pinned in GateNumberTest.

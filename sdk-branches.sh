@@ -6,9 +6,7 @@
 # javascript-sdk the custom assignment rules (Experiment.assignmentRules), the
 # semver_* JSON-expression operators, the javascript-sdk#68 system attributes
 # (always-on application/environment in audience/rule evaluation, no app_version)
-# and the `X-Agent: absmartly-<lang>-sdk/<version>` request header. Every parity
-# PR is merged; java-sdk main also carries switchback (java-sdk#15). Each SDK's
-# current pin, merged or an open gap-round PR head, is in the table below.
+# and the `X-Agent: absmartly-<lang>-sdk/<version>` request header.
 # react-sdk, vue2-sdk and vue3-sdk stay on their open PR branches (react-sdk#31,
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
@@ -44,8 +42,6 @@
 #                                    fetch, plus the dated CHANGELOG); the `java-v1` lane (1.x line). Carries switchback.
 #   swift-sdk-v1   release/1.x @ ce06f74  swift-sdk 1.6.0 (switchbacks #15 merged), tag v1.6.0; the `swift-v1`
 #                                    lane (swift-v1-wrapper, cloned from absmartly/swift-sdk) requires holdouts.
-# SDK_REVISIONS pins a repo to an exact commit, so a later push to its branch cannot change
-# what this commit tests.
 # Flutter 2.2.0 compatibility is separate from flutter-sdk 3.x. The v2 checkout pins
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(

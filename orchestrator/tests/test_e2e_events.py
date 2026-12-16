@@ -416,10 +416,14 @@ def test_duplicate_exposures_fail_raw_arrival(runner):
 
 
 @pytest.mark.parametrize("row", [None, "row", 7, []])
-def test_non_object_collector_row_is_unmeasurable(runner, row):
+@pytest.mark.parametrize("page", [1, 2])
+def test_non_object_collector_row_is_unmeasurable(runner, row, page):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
-    rows = raw_fixture(runner, case) + [row]
-    with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
+    rows = raw_fixture(runner, case)
+    # Page 1 is full (500 rows), so the runner fetches page 2; the bad row is on the page under test.
+    filler = [dict(rows[0], unit_uid="someone-else") for _ in range(500 - len(rows) - (page == 1))]
+    pages = [rows + filler + ([row] if page == 1 else []), [row] if page == 2 else []]
+    with patch("e2e_runner.run_abs", side_effect=[(0, json.dumps(p)) for p in pages] * 4):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
 
 

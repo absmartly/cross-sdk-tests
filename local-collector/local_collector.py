@@ -160,6 +160,17 @@ def _reject_constant(name):
     raise ValueError(f"non-standard JSON constant {name}")
 
 
+def _unique_members(pairs):
+    # json.loads keeps the last of repeated member names, so a body carrying two values for one key
+    # (e.g. two purchase amounts) would be judged on whichever came last. Such a body is ambiguous: reject it.
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON member {key!r}")
+        obj[key] = value
+    return obj
+
+
 def _finite_float(text):
     # 1e400 is valid JSON but overflows to Infinity, which GET /publishes could not re-emit as JSON.
     value = float(text)
@@ -327,7 +338,7 @@ def make_handler(store):
                 # Parse the strictly decoded text, not the bytes: json.loads(bytes) would auto-detect
                 # UTF-16/32 and strip a UTF-8 BOM, accepting a body that is not plain UTF-8 JSON.
                 record["json"] = json.loads(record["rawBody"], parse_constant=_reject_constant,
-                                            parse_float=_finite_float)
+                                            parse_float=_finite_float, object_pairs_hook=_unique_members)
                 depth_error = json_depth_error(record["json"])
                 if depth_error:
                     raise ValueError(depth_error)
