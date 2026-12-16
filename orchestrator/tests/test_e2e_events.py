@@ -420,25 +420,41 @@ def test_duplicate_exposures_fail_raw_arrival(runner):
 def test_non_object_collector_row_is_unmeasurable(runner, row, page):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = raw_fixture(runner, case)
-    # Page 1 is full (500 rows), so the runner fetches page 2; the bad row is on the page under test.
-    filler = [dict(rows[0], unit_uid="someone-else") for _ in range(500 - len(rows) - (page == 1))]
-    pages = [rows + filler + [row]] if page == 1 else [rows + filler, [row]]
-    # Exactly the pages read: a further read would raise StopIteration and fail the test.
+    # A full first page (500 rows) makes the runner read page 2.
+    filler = [dict(rows[0], unit_uid="someone-else") for _ in range(500 - len(rows))]
+    pages = [rows + [row]] if page == 1 else [rows + filler, [row]]
     with patch("e2e_runner.run_abs", side_effect=[(0, json.dumps(p)) for p in pages]):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
 
 
 @pytest.mark.parametrize("properties", [
     '{"a": {"b": 1E-99999999999999999999999}}',  # Decimal raises InvalidOperation (an ArithmeticError)
-    '{"a": ' * 2000 + "1" + "}" * 2000,           # loads, but the exact comparison exceeds the recursion limit
+    '{"a": ' * 2000 + "1" + "}" * 2000,           # nested past the recursion limit
 ])
 def test_unreadable_property_fails_its_case(runner, properties):
-    # The case fails and the run goes on to report every other case.
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = raw_fixture(runner, case)
     rows[-1]["properties"] = properties
     with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Malformed collector properties"]}
+
+
+DEEP = '{"a": ' * 100000 + "1" + "}" * 100000  # past the parser's recursion limit on every Python
+
+
+def test_deeply_nested_response_page_is_unmeasurable(runner):
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
+    rows = json.dumps(raw_fixture(runner, case))
+    with patch("e2e_runner.run_abs", return_value=(0, rows[:-1] + ", " + DEEP + "]")):
+        assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
+
+
+def test_deeply_nested_exposure_attributes_fail_their_case(runner):
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
+    rows = raw_fixture(runner, case)
+    rows[0]["unit_attributes"] = DEEP
+    with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
+        assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Exposure attributes changed"]}
 
 
 def test_foreign_unit_rows_are_ignored(runner):

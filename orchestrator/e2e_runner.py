@@ -674,7 +674,10 @@ class E2ERunner:
             for offset in range(0, 5000, 500):
                 rc, output = run_abs(["events", "list", "--from", "1d", "--unit-uid", hashed,
                                       "--items", "500", "--skip", str(offset)], self.profile, deadline=deadline)
-                page = parse_json_output(output) if rc == 0 else None
+                try:
+                    page = parse_json_output(output) if rc == 0 else None
+                except RecursionError:  # a malformed response nested past the parser's limit
+                    page = None
                 if not isinstance(page, list) or not all(isinstance(e, dict) for e in page):
                     return {"pass": False, "errors": ["Collector event query unmeasurable"]}
                 events.extend(page)
@@ -699,7 +702,7 @@ class E2ERunner:
                 attrs = exposure.get("unit_attributes")
                 try:
                     attrs = json.loads(attrs) if isinstance(attrs, str) else attrs
-                except ValueError:
+                except (RecursionError, ValueError):
                     attrs = None
                 if not isinstance(attrs, dict) or attrs.get("e2e_sdk") != sdk or attrs.get("e2e_case") != case["name"]:
                     errors.append("Exposure attributes changed")
