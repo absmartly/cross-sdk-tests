@@ -14,6 +14,13 @@
 # vue2-sdk#17, vue3-sdk#13), which carry the wrapper fixes their lanes need.
 # The JS-family wrappers (react/vue2/vue3/angular) build javascript-sdk from its
 # pin; liquid wraps ruby-sdk. android-sdk has no wrapper.
+# SDK_REVISIONS pins a repo to an exact commit (fetched by SHA), so a later push to its branch cannot change what
+# this commit tests; it wins over SDK_BRANCHES.
+#   javascript-sdk main @ afa248b  javascript-sdk#74 merge commit (1.14.2: case-insensitive codings on the
+#                                  node-fetch fallback; Brotli over HTTPS only, owner decision 2026-12-15).
+declare -A SDK_REVISIONS=(
+  ["javascript-sdk"]="afa248bc11b2f0f34545079d57644f7c6de224f2"
+)
 declare -A SDK_BRANCHES=(
   ["angular-sdk"]="main"
   ["cpp-sdk"]="main"

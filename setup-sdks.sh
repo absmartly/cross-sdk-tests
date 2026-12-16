@@ -72,10 +72,25 @@ fi
 echo "Working directory: $(pwd)"
 echo ""
 
+# An exact-commit pin (SDK_REVISIONS) wins unless --branch overrides every repo.
+checkout_revision() {
+  local repo="$1" revision="$2" url="https://github.com/absmartly/$1.git"
+  [ -d "$repo" ] || git init -q "$repo"
+  if git -C "$repo" fetch -q --depth 1 "$url" "$revision" && git -C "$repo" checkout -q FETCH_HEAD; then
+    echo "  PIN  $repo @ $revision"
+  else
+    echo "  FAIL $repo: could not fetch $revision"
+    return 1
+  fi
+}
+
 FAILED=()
 for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
-  if ! clone_or_update "$repo" "$branch"; then
+  revision="${SDK_REVISIONS[$repo]:-}"
+  if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
+    checkout_revision "$repo" "$revision" || FAILED+=("$repo")
+  elif ! clone_or_update "$repo" "$branch"; then
     FAILED+=("$repo")
   fi
 done
