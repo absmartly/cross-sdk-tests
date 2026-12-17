@@ -153,8 +153,8 @@ def _normalized(publishes: Any) -> List[Dict[str, Any]]:
             for index, record in enumerate(records)]
 
 
-# An event timestamp is epoch milliseconds from the SDK's clock. It must precede the collector receiving its
-# publish (receivedAt, the collector's clock; allowing clock skew) and fall within the run.
+# An event timestamp is epoch milliseconds from the SDK's clock, checked against the collector's clock (the
+# publish's receivedAt): at most TIMESTAMP_SKEW_MS after it (clock skew) and at most TIMESTAMP_MAX_AGE_MS before.
 TIMESTAMP_SKEW_MS = 5 * 60 * 1000
 TIMESTAMP_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -166,8 +166,10 @@ def _timestamp_error(record: Dict[str, Any], label: str, field: str, value: Any)
     if type(received) is not int:
         # The collector stamps every publish; without it the range below cannot be checked.
         return f"{label} has {field}={value}, but its publish has no collector receivedAt to check it against"
-    if not received - TIMESTAMP_MAX_AGE_MS <= value <= received + TIMESTAMP_SKEW_MS:
-        return f"{label} has {field}={value}, not within a day before its publish arrived ({received})"
+    if value > received + TIMESTAMP_SKEW_MS:
+        return f"{label} has {field}={value}, more than 5 minutes after its publish arrived ({received})"
+    if value < received - TIMESTAMP_MAX_AGE_MS:
+        return f"{label} has {field}={value}, more than a day before its publish arrived ({received})"
     return None
 
 

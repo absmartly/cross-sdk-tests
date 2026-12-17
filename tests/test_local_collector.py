@@ -598,7 +598,6 @@ class GateVerifyTest(unittest.TestCase):
                            "e2e-tests", "production", versioned)
 
     def test_timestamp_window_is_the_documented_one(self):
-        # README: at most 5 minutes after and at most a day before the publish arrived.
         self.assertEqual((gate.TIMESTAMP_SKEW_MS, gate.TIMESTAMP_MAX_AGE_MS), (5 * 60 * 1000, 24 * 60 * 60 * 1000))
 
     def test_timestamps_at_the_window_edges_pass(self):
@@ -609,6 +608,16 @@ class GateVerifyTest(unittest.TestCase):
                 result = self.check(lambda out, offset=offset: [
                     e.update(exposedAt=r["receivedAt"] + offset) for r in out for e in r["json"]["exposures"]])
                 self.assertTrue(result["pass"], result["errors"])
+
+    def test_a_window_failure_names_the_limit_it_broke(self):
+        for offset, limit in ((gate.TIMESTAMP_SKEW_MS + 1, "more than 5 minutes after"),
+                              (-gate.TIMESTAMP_MAX_AGE_MS - 1, "more than a day before")):
+            with self.subTest(limit=limit):
+                def stamp(out, offset=offset):
+                    record = next(r for r in out if r["json"]["goals"])
+                    record["json"]["goals"][0].update(achievedAt=record["receivedAt"] + offset)
+                result = self.check(stamp)
+                self.assertTrue(any("achievedAt=" in e and limit in e for e in result["errors"]), result["errors"])
 
     def test_bool_stamp_fails_on_type_even_without_receivedAt(self):
         result = self.check(lambda out: (out[0].pop("receivedAt"), out[0]["json"]["exposures"][0].update(exposedAt=True)))
@@ -703,8 +712,6 @@ class GateVerifyTest(unittest.TestCase):
             "exposedAt older than a day": lambda out: out[0]["json"]["exposures"][0].update(
                 exposedAt=out[0]["receivedAt"] - gate.TIMESTAMP_MAX_AGE_MS - 1),
             "publish without receivedAt": lambda out: out[0].pop("receivedAt"),
-            "bool stamp without receivedAt": lambda out: (out[0].pop("receivedAt"),
-                                                          out[0]["json"]["exposures"][0].update(exposedAt=True)),
             "achievedAt as string": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt="now"),
             "achievedAt missing": lambda out: goals_of("purchase_amounts")(out)[0].pop("achievedAt"),
             "achievedAt as bool": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt=True),
@@ -1306,7 +1313,7 @@ class CollectorEndToEndTest(unittest.TestCase):
             result = self.run_gate(lambda text: re.sub(r'"exposedAt": \d+', '"exposedAt": 1', text))
         self.assertFalse(result["overall_pass"])
         errors = result["sdks"]["javascript"]["errors"]
-        self.assertTrue(any("exposedAt=1, not within a day" in e for e in errors), errors)
+        self.assertTrue(any("exposedAt=1, more than a day before" in e for e in errors), errors)
 
     def test_rejected_wire_edits_fail_the_replay(self):
         for label, (old, new), diagnostic in self.REJECTED_WIRE_EDITS:
