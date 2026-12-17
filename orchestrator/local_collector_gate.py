@@ -214,6 +214,9 @@ def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]
             # The plan sets no override, so an exposure flagged overridden is not the planned treatment call.
             if exposure.get("overridden") is not False:
                 errors.append(f"exposure for {unit_type} has overridden={exposure.get('overridden')!r}, expected false")
+            # Nor does it have assignment rules; an SDK without rules may omit ruleOverride (python3-sdk does).
+            if exposure.get("ruleOverride", False) is not False:
+                errors.append(f"exposure for {unit_type} has ruleOverride={exposure.get('ruleOverride')!r}, expected false")
             exposures[(unit_type, uid, exposure.get("name"))] += 1
         user = next((u for t, u in mine if t == "user_id"), None)
         for goal in _entries(record, "goals", ("name",), errors):
@@ -373,6 +376,7 @@ def run(sdks: Dict[str, str], collector_url: str, application: str, environment:
                                                            for case in applicable[sdk]])
     if log_error:
         results.setdefault("transport_errors", []).append(log_error)
+    # fetch_publishes normalizes what it reads; this re-check keeps run() total for any record list it is given.
     publishes = _normalized(publishes)
     arrived = []
     for record in publishes:

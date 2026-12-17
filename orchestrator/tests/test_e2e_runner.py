@@ -456,6 +456,14 @@ def test_revenue_sum_exceeds_aggregate_fails(monkeypatch):
         assert "sum of per-SDK revenue (1500) exceeds" in results["sdks"][s]["note"]
 
 
+@pytest.mark.parametrize("bad", ['{"a": ' * 100000 + "1" + "}" * 100000, '[{"x": ' + "9" * 5000 + "}]"])
+def test_unreadable_aggregate_revenue_keeps_the_report(monkeypatch, bad):
+    # Deep nesting or an over-long integer in the optional aggregate read is an unavailable aggregate, not a crash.
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_aggregate=(0, bad))
+    assert set(results["sdks"]) == set(SDKS)
+    assert results["overall_pass"] is True
+
+
 def test_dry_run_revenue_row_is_planned_amount():
     runner = make_runner(sdks=("java",))
     runner.dry_run = True

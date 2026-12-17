@@ -668,6 +668,8 @@ class GateVerifyTest(unittest.TestCase):
             "overridden": lambda out: out[0]["json"]["exposures"][0].update(overridden=True),
             "override flag missing": lambda out: out[0]["json"]["exposures"][0].pop("overridden"),
             "override flag as 0": lambda out: out[0]["json"]["exposures"][0].update(overridden=0),
+            "rule override": lambda out: out[0]["json"]["exposures"][0].update(ruleOverride=True),
+            "rule override as 0": lambda out: out[0]["json"]["exposures"][0].update(ruleOverride=0),
             "wrong experiment": lambda out: out[0]["json"]["exposures"][0].update(id=1),
             "session exposure missing": lambda out: out[-1]["json"]["exposures"].pop(),
             "unhashed": lambda out: out[0]["json"].update(hashed=False),
@@ -1223,12 +1225,20 @@ class CollectorEndToEndTest(unittest.TestCase):
     # Rejected publishes leave their cases incomplete, so the fake clock lets the gate's wait run out.
     REJECTED_WIRE_EDITS = [
         ("every exposure overridden", ('"overridden": false', '"overridden": true'), "overridden=True, expected false"),
+        ("every exposure a rule override", ('"overridden": false', '"overridden": false, "ruleOverride": true'),
+         "ruleOverride=True, expected false"),
         ("duplicate amount, expected last", ('"amount": 0.1}', '"amount": 999, "amount": 0.1}'), "duplicate JSON member 'amount'"),
         ("duplicate amount, expected first", ('"amount": 0.1}', '"amount": 0.1, "amount": 999}'), "duplicate JSON member 'amount'"),
     ] + [(f"out of range {token}", ('"amount": 10}', f'"amount": {token}}}'), f"is not a JSON object: number out of range: {token}")
          # Each overflows a float, so the collector rejects the publish before the gate compares it;
          # the gate's own exact comparison and unparseable-body paths are pinned in GateNumberTest.
          for token in ("1e999999999", "1e1000000", "-1e99999999", "1e9999999999999999999")]
+
+    def test_rule_override_false_or_omitted_passes_the_replay(self):
+        for edit in (lambda text: text, lambda text: text.replace('"overridden": false', '"overridden": false, "ruleOverride": false')):
+            with self.subTest(edit=edit):
+                result = self.run_gate(edit)
+                self.assertTrue(result["overall_pass"], result["sdks"]["javascript"]["errors"])
 
     def test_rejected_wire_edits_fail_the_replay(self):
         for label, (old, new), diagnostic in self.REJECTED_WIRE_EDITS:

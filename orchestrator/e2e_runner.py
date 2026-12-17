@@ -110,12 +110,16 @@ def run_abs(args: List[str], profile: str = "", api_key: str = "", endpoint: str
     return result.returncode, output
 
 
-def parse_json_output(output: str) -> Any:
+def parse_json_output(output: str, **parse_options) -> Any:
+    """The JSON in a CLI's output (also when decorated with other text), or None when there is none or it is
+    unreadable: nested past the parser's recursion limit, or an integer past Python's digit limit."""
     try:
-        return json.loads(output)
+        return json.loads(output, **parse_options)
     except json.JSONDecodeError:
         pass
-    decoder = json.JSONDecoder()
+    except (RecursionError, ValueError):
+        return None
+    decoder = json.JSONDecoder(**parse_options)
     for start_char in ('[', '{'):
         idx = output.find(start_char)
         if idx >= 0:
@@ -124,6 +128,8 @@ def parse_json_output(output: str) -> Any:
                 return result
             except json.JSONDecodeError:
                 continue
+            except (RecursionError, ValueError):
+                return None
     return None
 
 
@@ -621,10 +627,7 @@ class E2ERunner:
         if rc:
             self.log(f"Unmeasurable {sdk}/{case}/{metric_id}: {output}")
             return None
-        try:
-            data = parse_json_output(output)
-        except (RecursionError, ValueError):  # a malformed response is unmeasurable, like a failed query
-            data = None
+        data = parse_json_output(output)
         if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
             if str(data[0].get("metric_id")) == str(metric_id):
                 return data[0]
@@ -647,12 +650,12 @@ class E2ERunner:
                     results["overall_pass"] = False
                     continue
                 metrics = rows[name]["metrics"] = {}
-                cache = {}
+                # exposures and events are read from one response (the events metric's unit_count and count).
+                events = self._query_metric(self.case_metric_ids["events"], sdk, name, deadline=deadline)
                 for key, expected in case["expected"].items():
-                    source = "events" if key == "exposures" else key
-                    if source not in cache:
-                        cache[source] = self._query_metric(self.case_metric_ids[source], sdk, name, deadline=deadline)
-                    actual = measured_total(cache[source], "unit_count" if key == "exposures" else "count")
+                    metric = events if key in ("exposures", "events") else self._query_metric(
+                        self.case_metric_ids[key], sdk, name, deadline=deadline)
+                    actual = measured_total(metric, "unit_count" if key == "exposures" else "count")
                     metrics[key] = {"expected": str(expected), "actual": str(actual) if actual is not None else None,
                                     "pass": matches(expected, actual)}
                 if "session" in case:
@@ -677,10 +680,8 @@ class E2ERunner:
             for offset in range(0, 5000, 500):
                 rc, output = run_abs(["events", "list", "--from", "1d", "--unit-uid", hashed,
                                       "--items", "500", "--skip", str(offset)], self.profile, deadline=deadline)
-                try:
-                    page = parse_json_output(output) if rc == 0 else None
-                except (RecursionError, ValueError):  # nested past the parser's limit, or an over-long integer
-                    page = None
+                # Decimal keeps an inline property number exact for the comparison below (0.1 vs 0.100000000000000001).
+                page = parse_json_output(output, parse_float=Decimal) if rc == 0 else None
                 if not isinstance(page, list) or not all(isinstance(e, dict) for e in page):
                     return {"pass": False, "errors": ["Collector event query unmeasurable"]}
                 events.extend(page)

@@ -420,9 +420,10 @@ def test_duplicate_exposures_fail_raw_arrival(runner):
 def test_non_object_collector_row_is_unmeasurable(runner, row, page):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = raw_fixture(runner, case)
-    # A full first page (500 rows) makes the runner read page 2.
-    filler = [dict(rows[0], unit_uid="someone-else") for _ in range(500 - len(rows))]
-    pages = [rows + [row]] if page == 1 else [rows + filler, [row]]
+    if page == 1:
+        pages = [rows + [row]]
+    else:
+        pages = [rows + [dict(rows[0], unit_uid="someone-else")] * (500 - len(rows)), [row]]
     with patch("e2e_runner.run_abs", side_effect=[(0, json.dumps(p)) for p in pages]):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
 
@@ -439,7 +440,7 @@ def test_unreadable_property_fails_its_case(runner, properties):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Malformed collector properties"]}
 
 
-DEEP = '{"a": ' * 100000 + "1" + "}" * 100000  # past the parser's recursion limit on every Python
+DEEP = '{"a": ' * 100000 + "1" + "}" * 100000  # past CPython's default recursion limit (3.11 and 3.14)
 
 
 # json.loads raises a plain ValueError on an integer past Python's 4300-digit limit.
@@ -463,6 +464,22 @@ def test_deeply_nested_exposure_attributes_fail_their_case(runner):
     rows[0]["unit_attributes"] = DEEP
     with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Exposure attributes changed"]}
+
+
+def test_inline_property_numbers_compare_exactly(runner):
+    # 0.100000000000000001 is the float 0.1; only an exact parse of the page tells them apart.
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "numeric_2")
+    rows = raw_fixture(runner, case)
+    planned = case["goals"][-1]["amount"]  # 0.1
+    for row in rows[1:]:
+        row["properties"] = json.loads(row["properties"])
+    page = json.dumps(rows)
+    with patch("e2e_runner.run_abs", return_value=(0, page)):
+        assert runner._verify_arrival("javascript", case)["pass"]
+    tampered = page.replace(f'"amount": {json.dumps(planned)}', f'"amount": {json.dumps(planned)}00000000000000001')
+    assert tampered != page
+    with patch("e2e_runner.run_abs", return_value=(0, tampered)):
+        assert not runner._verify_arrival("javascript", case)["pass"]
 
 
 def test_foreign_unit_rows_are_ignored(runner):

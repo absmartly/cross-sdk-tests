@@ -1627,8 +1627,12 @@ class ConsistencyTests(unittest.TestCase):
         with open(os.path.join(REPO_ROOT, "setup-sdks.sh")) as src:
             setup = src.read()
         with open(os.path.join(REPO_ROOT, "sdk-checkout.sh")) as src:
-            self.assertIn('source_repo="${SDK_REPO_SOURCES[$repo]:-$repo}"', src.read())
-        self.assertEqual(setup.count('https://github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git'), 1)
+            checkout = src.read()
+        # One URL rule, in sdk-checkout.sh, used by CI's checkout_sdk and by setup-sdks.sh (which sources it).
+        self.assertEqual(checkout.count('github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git'), 1)
+        self.assertEqual(checkout.count('url=$(sdk_url "$repo")'), 1)
+        self.assertNotIn("sdk_url() {", setup)
+        self.assertIn('source "$SCRIPT_DIR/sdk-checkout.sh"', setup)
         self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 2)
         matrix = json.loads(re.search(r"matrix='(.*?)'", workflow, re.DOTALL).group(1))
         pins = sdk_pins("SDK_BRANCHES")
@@ -1878,7 +1882,7 @@ class StaticRepoChecks(unittest.TestCase):
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
-        "python-wrapper/server.py": "'integralFloatAttributes': switchback_self_test.run()",
+        "python-wrapper/server.py": "'integralFloatAttributes': switchback\n",
         "php-wrapper/server.php": "'integralFloatAttributes' => SwitchbackSelfTest::run()",
         "go-wrapper/server.go": '"integralFloatAttributes": switchbackSupported()',
         "rust-wrapper/src/main.rs": '"integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)',
@@ -1912,6 +1916,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dart-wrapper/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "flutter-wrapper/lib/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "swift-wrapper/Sources/App/SwitchbackSelfTest.swift": "guard run() else { return false }",
+        "python-wrapper/server.py": "switchback = switchback_self_test.run()",
     }
 
     def test_integral_float_attributes_comes_from_the_switchback_self_test(self):

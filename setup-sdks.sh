@@ -44,10 +44,6 @@ source "$SCRIPT_DIR/sdk-branches.sh"
 # shellcheck source=sdk-checkout.sh
 source "$SCRIPT_DIR/sdk-checkout.sh"
 
-sdk_url() {
-  echo "https://github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git"
-}
-
 clone_or_update() {
   local repo="$1"
   local branch="$2"

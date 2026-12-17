@@ -37,10 +37,9 @@ void main() {
 
       try {
         final dynamic result = request.type == WidgetTestRequestType.treatment
-            ? await renderTreatment(
-                tester, request.context, request.experimentName)
-            : await renderVariableValue(tester, request.context,
-                request.variableKey!, request.defaultValue);
+            ? await renderTreatment(tester, request.context, request.name)
+            : await renderVariableValue(
+                tester, request.context, request.name, request.defaultValue);
         if (!request.completer.isCompleted) {
           request.completer.complete(result);
         }

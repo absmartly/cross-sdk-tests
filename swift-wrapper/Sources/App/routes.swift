@@ -517,7 +517,7 @@ func routes(_ app: VaporApplication) throws {
     // Stored as written, so the SDK's fetch sees each switchbackClusters object in its key order.
     app.put("context_payload", ":payloadId") { req -> HTTPResponse in
         guard let payloadId = req.parameters.get("payloadId") else { throw Abort(.badRequest) }
-        _ = try requestBody(req)  // rejects malformed input, e.g. trailing junk
+        _ = try requestBody(req)
         payloadStore[payloadId] = RawJSON.member(rawBody(req), "data") ?? Data("null".utf8)
         return try reply(["success": true])
     }

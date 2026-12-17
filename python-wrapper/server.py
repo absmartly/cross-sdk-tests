@@ -191,6 +191,8 @@ def health():
 
 @app.route('/capabilities', methods=['GET'])
 def capabilities():
+    # The switchback battery also checks that a whole float keys no cluster (switchback_self_test.py).
+    switchback = switchback_self_test.run()
     return jsonify({'diagnostics': True,
         'diagnosticsUtf8': True,
         'attrsSeq': False,
@@ -217,9 +219,8 @@ def capabilities():
         'holdouts': holdout_self_test.run_holdouts(),
         'holdout_arms': holdout_self_test.run_holdout_arms(),
         'sharedVariableKeys': shared_variable_keys_self_test.run(),
-        'switchback': switchback_self_test.run(),
-        # The switchback battery checks that a whole float keys no cluster (switchback_self_test.py).
-        'integralFloatAttributes': switchback_self_test.run()
+        'switchback': switchback,
+        'integralFloatAttributes': switchback
     })
 
 @app.route('/context_payload/<payload_id>', methods=['PUT'])

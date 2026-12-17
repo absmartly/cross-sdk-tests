@@ -407,9 +407,11 @@ raw publishes:
 - `X-Agent` (versioned unless `xAgentHeader` is a reviewed exception),
   `X-Application` and `X-Environment` on every publish.
 
-This verifies what the SDK emits and transports, not the analysis backend. A
-release requires this gate to pass. The report is written to
-`test-results/local-collector.json`.
+This verifies what the SDK emits and transports, not the analysis backend. The
+report, `test-results/local-collector.json`, describes event verification only.
+A release requires `run-local-collector-tests.sh` itself to exit 0: it also
+fails when it cannot remove the containers it started, even if the report says
+PASS.
 
 PR CI runs this gate automatically for javascript, python, java, java-v1, dart-v2 and flutter-v2
 (the `local-collector-gate` job). Every other wrapper is configured for it in

@@ -740,7 +740,7 @@ Future<void> startServer() async {
 
       final widgetRequest = WidgetTestRequest(
         type: WidgetTestRequestType.treatment,
-        experimentName: body['experimentName'] as String,
+        name: body['experimentName'] as String,
         context: ctxData.context,
       );
       WidgetTestQueue.instance.enqueue(widgetRequest);
@@ -804,9 +804,8 @@ Future<void> startServer() async {
 
       final widgetRequest = WidgetTestRequest(
         type: WidgetTestRequestType.variableValue,
-        experimentName: '',
+        name: body['key'] as String,
         context: ctxData.context,
-        variableKey: body['key'] as String,
         defaultValue: body['defaultValue'],
       );
       WidgetTestQueue.instance.enqueue(widgetRequest);

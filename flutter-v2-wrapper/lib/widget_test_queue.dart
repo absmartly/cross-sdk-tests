@@ -10,16 +10,15 @@ enum WidgetTestRequestType {
 class WidgetTestRequest {
   WidgetTestRequest({
     required this.type,
-    required this.experimentName,
+    required this.name,
     required this.context,
-    this.variableKey,
     this.defaultValue,
   }) : completer = Completer<dynamic>();
 
   final WidgetTestRequestType type;
-  final String experimentName;
+  // The experiment name for a treatment, the variable key for a variableValue.
+  final String name;
   final Context context;
-  final String? variableKey;
   final dynamic defaultValue;
   final Completer<dynamic> completer;
 

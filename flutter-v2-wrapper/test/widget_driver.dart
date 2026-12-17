@@ -14,14 +14,9 @@ import 'package:absmartly_sdk/absmartly.dart';
 /// Avoids pumpAndSettle() (which waits for the Treatment widget's long timeout
 /// timer to fire). The widget resolves synchronously once the context is ready,
 /// so this returns after one or two frames in practice.
-Future<void> _pumpUntil(
-  WidgetTester tester,
-  bool Function() isDone, {
-  int maxFrames = 60,
-  Duration step = const Duration(milliseconds: 16),
-}) async {
-  for (var i = 0; i < maxFrames; i++) {
-    await tester.pump(step);
+Future<void> _pumpUntil(WidgetTester tester, bool Function() isDone) async {
+  for (var i = 0; i < 60; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
     _rethrowWidgetException(tester);
     if (isDone()) return;
   }
