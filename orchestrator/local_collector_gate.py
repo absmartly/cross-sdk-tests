@@ -163,7 +163,10 @@ def _timestamp_error(record: Dict[str, Any], label: str, field: str, value: Any)
     if type(value) is not int:
         return f"{label} has {field}={value!r}, expected integer epoch milliseconds"
     received = record.get("receivedAt")
-    if type(received) is int and not received - TIMESTAMP_MAX_AGE_MS <= value <= received + TIMESTAMP_SKEW_MS:
+    if type(received) is not int:
+        # The collector stamps every publish; without it the range below cannot be checked.
+        return f"{label} has {field}={value}, but its publish has no collector receivedAt to check it against"
+    if not received - TIMESTAMP_MAX_AGE_MS <= value <= received + TIMESTAMP_SKEW_MS:
         return f"{label} has {field}={value}, not within a day before its publish arrived ({received})"
     return None
 

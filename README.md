@@ -398,7 +398,10 @@ all headers). `orchestrator/local_collector_gate.py` then checks per SDK, from t
 raw publishes:
 
 - exactly one exposure per planned unit and experiment, with the experiment
-  id/name, variant 1, assigned/eligible, `overridden: false`, hashed units (UTF-8 MD5, base64url);
+  id/name, variant 1, assigned/eligible, `overridden: false`, `ruleOverride` false or absent, hashed units
+  (UTF-8 MD5, base64url);
+- every `exposedAt` and `achievedAt` an integer of epoch milliseconds, at most 5 minutes after and at most a
+  day before the collector received its publish (`receivedAt`);
 - the exact multiset of goals and their properties: nested objects, booleans,
   numbers by value (integer, 10.5, 0.1, negative, zero, large), Unicode and
   null; a missing, extra, duplicated or mutated event fails;

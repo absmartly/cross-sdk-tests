@@ -597,6 +597,20 @@ class GateVerifyTest(unittest.TestCase):
         return gate.verify("javascript", self.cases, _publishes_for("javascript", self.cases, mutate),
                            "e2e-tests", "production", versioned)
 
+    def test_timestamps_at_the_window_edges_pass(self):
+        # The SDK clock may run ahead of the collector's by up to 5 minutes; an event may be up to a day old.
+        for label, offset in (("skew limit", gate.TIMESTAMP_SKEW_MS), ("max age", -gate.TIMESTAMP_MAX_AGE_MS),
+                              ("4 minutes ahead", 4 * 60 * 1000), ("23 hours old", -23 * 60 * 60 * 1000)):
+            with self.subTest(label):
+                result = self.check(lambda out, offset=offset: [
+                    e.update(exposedAt=r["receivedAt"] + offset) for r in out for e in r["json"]["exposures"]])
+                self.assertTrue(result["pass"], result["errors"])
+
+    def test_bool_stamp_fails_on_type_even_without_receivedAt(self):
+        result = self.check(lambda out: (out[0].pop("receivedAt"), out[0]["json"]["exposures"][0].update(exposedAt=True)))
+        self.assertTrue(any("exposedAt=True, expected integer epoch milliseconds" in e for e in result["errors"]),
+                        result["errors"])
+
     def test_real_planned_unit_types_and_uids_are_not_absent_type_aliases(self):
         for bad in (None, "", "wrong"):
             with self.subTest(exposure_unit=bad):
@@ -682,6 +696,11 @@ class GateVerifyTest(unittest.TestCase):
                 exposedAt=out[0]["receivedAt"] // 1000),
             "exposedAt in the future": lambda out: out[0]["json"]["exposures"][0].update(
                 exposedAt=out[0]["receivedAt"] + gate.TIMESTAMP_SKEW_MS + 1),
+            "exposedAt older than a day": lambda out: out[0]["json"]["exposures"][0].update(
+                exposedAt=out[0]["receivedAt"] - gate.TIMESTAMP_MAX_AGE_MS - 1),
+            "publish without receivedAt": lambda out: out[0].pop("receivedAt"),
+            "bool stamp without receivedAt": lambda out: (out[0].pop("receivedAt"),
+                                                          out[0]["json"]["exposures"][0].update(exposedAt=True)),
             "achievedAt as string": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt="now"),
             "achievedAt missing": lambda out: goals_of("purchase_amounts")(out)[0].pop("achievedAt"),
             "achievedAt as bool": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt=True),
@@ -1022,6 +1041,18 @@ class GateRunTest(unittest.TestCase):
                 errors = result["sdks"]["javascript"]["errors"]
                 self.assertTrue(any(diagnostic in e for e in errors), errors)
 
+    def test_the_real_publish_reader_normalizes_malformed_records(self):
+        response = mock.Mock(json=lambda: {"publishes": ["junk"], "requests": []})
+        with mock.patch.object(gate, "load_policy", return_value=gate.load_policy()), \
+             mock.patch.object(gate, "drive", return_value=[]), \
+             mock.patch.object(gate.requests, "delete"), \
+             mock.patch.object(gate.requests, "get", return_value=response), \
+             mock.patch.object(gate.time, "sleep"), \
+             mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
+            result = gate.run({"javascript": "http://w"}, "http://c", "e2e-tests", "production", "r")
+        self.assertFalse(result["overall_pass"])
+        self.assertIn("malformed collector record", json.dumps(result))
+
     def test_malformed_request_log_is_a_reported_failure(self):
         cases = gate.plan("r", "javascript")
         for label, body in (("null requests", {"requests": None}), ("bare list", ["x"]), ("bad row", {"requests": ["x"]})):
@@ -1265,6 +1296,13 @@ class CollectorEndToEndTest(unittest.TestCase):
                 errors = result["sdks"]["javascript"]["errors"]
                 self.assertTrue(any(f"{field}='" in e and "expected integer epoch milliseconds" in e for e in errors),
                                 errors)
+
+    def test_the_real_collector_stamps_receivedAt_so_an_old_stamp_fails(self):
+        with mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
+            result = self.run_gate(lambda text: re.sub(r'"exposedAt": \d+', '"exposedAt": 1', text))
+        self.assertFalse(result["overall_pass"])
+        errors = result["sdks"]["javascript"]["errors"]
+        self.assertTrue(any("exposedAt=1, not within a day" in e for e in errors), errors)
 
     def test_rejected_wire_edits_fail_the_replay(self):
         for label, (old, new), diagnostic in self.REJECTED_WIRE_EDITS:
