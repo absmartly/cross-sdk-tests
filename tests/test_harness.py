@@ -1916,7 +1916,8 @@ class StaticRepoChecks(unittest.TestCase):
         "dart-wrapper/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "flutter-wrapper/lib/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "swift-wrapper/Sources/App/SwitchbackSelfTest.swift": "guard run() else { return false }",
-        "python-wrapper/server.py": "switchback = switchback_self_test.run()",
+        # Both flags read the one cached self-test result.
+        "python-wrapper/server.py": ("switchback = switchback_self_test.run()", "'switchback': switchback,"),
     }
 
     def test_integral_float_attributes_comes_from_the_switchback_self_test(self):
@@ -1925,10 +1926,12 @@ class StaticRepoChecks(unittest.TestCase):
         paths = {path.split("-wrapper/")[0] for path in self.INTEGRAL_FLOAT_SOURCES}
         self.assertEqual(requiring - {"java-v1"}, paths)
         for table in (self.INTEGRAL_FLOAT_SOURCES, self.INTEGRAL_FLOAT_PROBES, self.INTEGRAL_FLOAT_WIRING):
-            for path, needle in table.items():
+            for path, needles in table.items():
                 with self.subTest(path=path):
                     with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as src:
-                        self.assertIn(needle, src.read())
+                        source = src.read()
+                    for needle in (needles if isinstance(needles, tuple) else (needles,)):
+                        self.assertIn(needle, source)
 
     def test_java_wrapper_publishes_over_http_only_with_publish_to_endpoint(self):
         """An endpoint that serves the context (the context server, 270-274) need not accept a publish, so

@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from e2e_cases import BATCH_SIZE, case_specs, eq_filter, matches, measured_total, metric_specs
+import e2e_runner
 from e2e_runner import E2ERunner, run_abs
 
 
@@ -444,7 +445,7 @@ DEEP = '{"a": ' * 100000 + "1" + "}" * 100000  # past CPython's default recursio
 
 
 # json.loads raises a plain ValueError on an integer past Python's 4300-digit limit.
-@pytest.mark.parametrize("bad_row", [DEEP, '{"x": ' + "9" * 5000 + "}"])
+@pytest.mark.parametrize("bad_row", [DEEP, '{"x": ' + "9" * 5000 + "}", '{"x": 1e9999999999999999999}'])
 def test_unparseable_response_page_is_unmeasurable(runner, bad_row):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = json.dumps(raw_fixture(runner, case))
@@ -464,6 +465,17 @@ def test_deeply_nested_exposure_attributes_fail_their_case(runner):
     rows[0]["unit_attributes"] = DEEP
     with patch("e2e_runner.run_abs", return_value=(0, json.dumps(rows))):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Exposure attributes changed"]}
+
+
+@pytest.mark.parametrize("body", [DEEP, "9" * 5000, '{"x": 1e9999999999999999999}'])
+def test_decorated_unreadable_output_parses_to_none(body):
+    # The fallback for output with text before the JSON is as strict as the plain parse.
+    assert e2e_runner.parse_json_output("abs: note\n[" + body + "]", parse_float=Decimal) is None
+
+
+def test_decorated_output_keeps_parse_options():
+    parsed = e2e_runner.parse_json_output('abs: note\n[{"amount": 0.100000000000000001}]', parse_float=Decimal)
+    assert parsed == [{"amount": Decimal("0.100000000000000001")}]
 
 
 def test_inline_property_numbers_compare_exactly(runner):

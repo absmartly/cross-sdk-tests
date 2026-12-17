@@ -112,12 +112,13 @@ def run_abs(args: List[str], profile: str = "", api_key: str = "", endpoint: str
 
 def parse_json_output(output: str, **parse_options) -> Any:
     """The JSON in a CLI's output (also when decorated with other text), or None when there is none or it is
-    unreadable: nested past the parser's recursion limit, or an integer past Python's digit limit."""
+    unreadable: nested past the parser's recursion limit, an integer past Python's digit limit, or (with
+    parse_float=Decimal) an exponent past Decimal's range."""
     try:
         return json.loads(output, **parse_options)
     except json.JSONDecodeError:
         pass
-    except (RecursionError, ValueError):
+    except (ArithmeticError, RecursionError, ValueError):  # ArithmeticError: Decimal's InvalidOperation
         return None
     decoder = json.JSONDecoder(**parse_options)
     for start_char in ('[', '{'):
@@ -128,7 +129,7 @@ def parse_json_output(output: str, **parse_options) -> Any:
                 return result
             except json.JSONDecodeError:
                 continue
-            except (RecursionError, ValueError):
+            except (ArithmeticError, RecursionError, ValueError):
                 return None
     return None
 
