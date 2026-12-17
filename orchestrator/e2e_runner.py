@@ -114,23 +114,21 @@ def parse_json_output(output: str, **parse_options) -> Any:
     """The JSON in a CLI's output (also when decorated with other text), or None when there is none or it is
     unreadable: nested past the parser's recursion limit, an integer past Python's digit limit, or (with
     parse_float=Decimal) an exponent past Decimal's range."""
-    try:
-        return json.loads(output, **parse_options)
-    except json.JSONDecodeError:
-        pass
-    except (ArithmeticError, RecursionError, ValueError):  # ArithmeticError: Decimal's InvalidOperation
-        return None
     decoder = json.JSONDecoder(**parse_options)
-    for start_char in ('[', '{'):
-        idx = output.find(start_char)
-        if idx >= 0:
-            try:
-                result, _ = decoder.raw_decode(output, idx)
-                return result
-            except json.JSONDecodeError:
-                continue
-            except (ArithmeticError, RecursionError, ValueError):
-                return None
+    try:
+        try:
+            return decoder.decode(output)
+        except json.JSONDecodeError:
+            pass
+        for start_char in ('[', '{'):
+            idx = output.find(start_char)
+            if idx >= 0:
+                try:
+                    return decoder.raw_decode(output, idx)[0]
+                except json.JSONDecodeError:
+                    continue
+    except (ArithmeticError, RecursionError, ValueError):
+        return None
     return None
 
 
@@ -681,7 +679,9 @@ class E2ERunner:
             for offset in range(0, 5000, 500):
                 rc, output = run_abs(["events", "list", "--from", "1d", "--unit-uid", hashed,
                                       "--items", "500", "--skip", str(offset)], self.profile, deadline=deadline)
-                # Decimal keeps an inline property number exact for the comparison below (0.1 vs 0.100000000000000001).
+                # Decimal keeps the digits the CLI printed, for the exact comparison below. It cannot recover
+                # digits the CLI already rounded (JavaScript's JSON.parse turns 0.100000000000000001 into 0.1),
+                # so the hosted smoke compares inline numbers only as exactly as the CLI reports them.
                 page = parse_json_output(output, parse_float=Decimal) if rc == 0 else None
                 if not isinstance(page, list) or not all(isinstance(e, dict) for e in page):
                     return {"pass": False, "errors": ["Collector event query unmeasurable"]}

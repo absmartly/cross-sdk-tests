@@ -7,8 +7,10 @@ import itertools
 import json
 from decimal import Decimal
 import os
+import re
 import sys
 import threading
+import time
 import unittest
 from collections import Counter
 from unittest import mock
@@ -563,6 +565,7 @@ def _record(seq, body, agent="absmartly-javascript-sdk/1.14.0", app="e2e-tests",
 
 def _publishes_for(sdk, cases, mutate=None):
     """Independent fixture: the publishes a correct SDK sends for its plan."""
+    now = int(time.time() * 1000)
     out = []
     for case in cases:
         units = [{"type": t, "uid": gate.unit_hash(u)} for t, u in case["units"].items()]
@@ -570,15 +573,17 @@ def _publishes_for(sdk, cases, mutate=None):
         for t in case["units"]:
             exp_id, name = ((collector.SESSION_EXPERIMENT_ID, collector.SESSION_EXPERIMENT_NAME) if t == "session_id"
                             else (collector.EXPERIMENT_ID, collector.EXPERIMENT_NAME))
-            exposures.append({"id": exp_id, "name": name, "unit": t, "variant": 1, "assigned": True, "eligible": True,
-                              "overridden": False})
+            exposures.append({"id": exp_id, "name": name, "unit": t, "variant": 1, "exposedAt": now, "assigned": True,
+                              "eligible": True, "overridden": False})
         goals = []
         for p in case["goals"]:
-            goal = {"name": "purchase", "achievedAt": 1}
+            goal = {"name": "purchase", "achievedAt": now}
             if p is not None:
                 goal["properties"] = copy.deepcopy(p)
             goals.append(goal)
-        out.append(_record(len(out), {"hashed": True, "units": units, "exposures": exposures, "goals": goals}))
+        record = _record(len(out), {"hashed": True, "units": units, "exposures": exposures, "goals": goals})
+        record["receivedAt"] = now + 50
+        out.append(record)
     if mutate:
         mutate(out)
     return out
@@ -670,6 +675,17 @@ class GateVerifyTest(unittest.TestCase):
             "override flag as 0": lambda out: out[0]["json"]["exposures"][0].update(overridden=0),
             "rule override": lambda out: out[0]["json"]["exposures"][0].update(ruleOverride=True),
             "rule override as 0": lambda out: out[0]["json"]["exposures"][0].update(ruleOverride=0),
+            "exposedAt as string": lambda out: out[0]["json"]["exposures"][0].update(exposedAt="1734450000000"),
+            "exposedAt missing": lambda out: out[0]["json"]["exposures"][0].pop("exposedAt"),
+            "exposedAt as float": lambda out: out[0]["json"]["exposures"][0].update(exposedAt=1734450000000.5),
+            "exposedAt in seconds": lambda out: out[0]["json"]["exposures"][0].update(
+                exposedAt=out[0]["receivedAt"] // 1000),
+            "exposedAt in the future": lambda out: out[0]["json"]["exposures"][0].update(
+                exposedAt=out[0]["receivedAt"] + gate.TIMESTAMP_SKEW_MS + 1),
+            "achievedAt as string": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt="now"),
+            "achievedAt missing": lambda out: goals_of("purchase_amounts")(out)[0].pop("achievedAt"),
+            "achievedAt as bool": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt=True),
+            "achievedAt zero": lambda out: goals_of("purchase_amounts")(out)[0].update(achievedAt=0),
             "wrong experiment": lambda out: out[0]["json"]["exposures"][0].update(id=1),
             "session exposure missing": lambda out: out[-1]["json"]["exposures"].pop(),
             "unhashed": lambda out: out[0]["json"].update(hashed=False),
@@ -787,7 +803,7 @@ class GateRunTest(unittest.TestCase):
             response = mock.Mock(json=lambda: {"requests": []})
         with mock.patch.object(gate, "load_policy", return_value=policy or gate.load_policy()), \
              mock.patch.object(gate, "drive", return_value=[]), \
-             mock.patch.object(gate, "fetch_publishes", return_value=(publishes, None)), \
+             mock.patch.object(gate, "fetch_publishes", return_value=(gate._normalized(publishes), None)), \
              mock.patch.object(gate.requests, "delete"), \
              mock.patch.object(gate.requests, "get", return_value=response):
             return gate.run({sdk: "http://w"}, "http://c", "e2e-tests", "production", "r")
@@ -1239,6 +1255,16 @@ class CollectorEndToEndTest(unittest.TestCase):
             with self.subTest(edit=edit):
                 result = self.run_gate(edit)
                 self.assertTrue(result["overall_pass"], result["sdks"]["javascript"]["errors"])
+
+    def test_timestamps_that_are_not_epoch_milliseconds_fail_the_replay(self):
+        for field in ("exposedAt", "achievedAt"):
+            with self.subTest(field=field):
+                with mock.patch.object(gate.time, "monotonic", side_effect=itertools.count(0, 100)):
+                    result = self.run_gate(lambda text, field=field: re.sub(rf'"{field}": (\d+)', rf'"{field}": "\1"', text))
+                self.assertFalse(result["overall_pass"])
+                errors = result["sdks"]["javascript"]["errors"]
+                self.assertTrue(any(f"{field}='" in e and "expected integer epoch milliseconds" in e for e in errors),
+                                errors)
 
     def test_rejected_wire_edits_fail_the_replay(self):
         for label, (old, new), diagnostic in self.REJECTED_WIRE_EDITS:

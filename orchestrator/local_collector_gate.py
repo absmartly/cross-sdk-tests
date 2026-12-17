@@ -153,6 +153,21 @@ def _normalized(publishes: Any) -> List[Dict[str, Any]]:
             for index, record in enumerate(records)]
 
 
+# An event timestamp is epoch milliseconds from the SDK's clock. It must precede the collector receiving its
+# publish (receivedAt, the collector's clock; allowing clock skew) and fall within the run.
+TIMESTAMP_SKEW_MS = 5 * 60 * 1000
+TIMESTAMP_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
+
+def _timestamp_error(record: Dict[str, Any], label: str, field: str, value: Any) -> Optional[str]:
+    if type(value) is not int:
+        return f"{label} has {field}={value!r}, expected integer epoch milliseconds"
+    received = record.get("receivedAt")
+    if type(received) is int and not received - TIMESTAMP_MAX_AGE_MS <= value <= received + TIMESTAMP_SKEW_MS:
+        return f"{label} has {field}={value}, not within a day before its publish arrived ({received})"
+    return None
+
+
 def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]],
            application: str, environment: str, xagent_versioned: bool = True,
            excepted: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -217,9 +232,15 @@ def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]
             # Nor does it have assignment rules; an SDK without rules may omit ruleOverride (python3-sdk does).
             if exposure.get("ruleOverride", False) is not False:
                 errors.append(f"exposure for {unit_type} has ruleOverride={exposure.get('ruleOverride')!r}, expected false")
+            stamp_error = _timestamp_error(record, f"exposure for {unit_type}", "exposedAt", exposure.get("exposedAt"))
+            if stamp_error:
+                errors.append(stamp_error)
             exposures[(unit_type, uid, exposure.get("name"))] += 1
         user = next((u for t, u in mine if t == "user_id"), None)
         for goal in _entries(record, "goals", ("name",), errors):
+            stamp_error = _timestamp_error(record, f"goal {goal.get('name')}", "achievedAt", goal.get("achievedAt"))
+            if stamp_error:
+                errors.append(stamp_error)
             properties = goal.get("properties")
             try:
                 key = (user, goal.get("name"), _canonical(properties if properties is not None else {}))
@@ -376,8 +397,6 @@ def run(sdks: Dict[str, str], collector_url: str, application: str, environment:
                                                            for case in applicable[sdk]])
     if log_error:
         results.setdefault("transport_errors", []).append(log_error)
-    # fetch_publishes normalizes what it reads; this re-check keeps run() total for any record list it is given.
-    publishes = _normalized(publishes)
     arrived = []
     for record in publishes:
         units, unit_errors = _publish_units(record)

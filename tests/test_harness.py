@@ -1916,7 +1916,6 @@ class StaticRepoChecks(unittest.TestCase):
         "dart-wrapper/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "flutter-wrapper/lib/switchback_self_test.dart": "_integralFloat ??= runIntegralFloatAfter(runSwitchback);",
         "swift-wrapper/Sources/App/SwitchbackSelfTest.swift": "guard run() else { return false }",
-        # Both flags read the one cached self-test result.
         "python-wrapper/server.py": ("switchback = switchback_self_test.run()", "'switchback': switchback,"),
     }
 

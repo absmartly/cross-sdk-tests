@@ -60,7 +60,6 @@ cleanup() {
     fi
   done
   if [ "$cleanup_status" -ne 0 ]; then
-    # The event report may already say PASS; a release needs this script's exit status as well.
     echo "Local collector cleanup failed; selected run containers may remain (the run fails regardless of the event report)" >&2
     [ "$status" -ne 0 ] || status=1
   fi
