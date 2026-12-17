@@ -127,9 +127,8 @@ across languages.
   main (`19ecd84`: the java-sdk#30 merge `9d16778` plus the dated CHANGELOG),
   which carries switchback and the gzip/br context fetch; both java wrappers
   add the optional `org.brotli:dec` decoder.
-  The go lane pins `go-sdk` to `fix/cross-sdk-gaps-2026-12` (go-sdk 1.5.0 on
-  v1.4.1: `ReadyError` and the gzip/br context fetch; re-pin to its merge
-  commit). The go wrapper decodes attribute values with `UseNumber`, so a
+  The go lane pins `go-sdk` to the go-sdk#21 merge commit `e0e1cfa` (go-sdk
+  1.5.0: `ReadyError` and the gzip/br context fetch). The go wrapper decodes attribute values with `UseNumber`, so a
   JSON integer reaches the SDK as an integer and `3.0` as a float (scenario
   411), and advertises `switchback` from a behavioural self-test
   (`go-wrapper/switchback.go`) that fails closed on a sorted cluster map.
@@ -247,7 +246,7 @@ across languages.
   dotnet-sdk 1.4.1, [dotnet-sdk#17](https://github.com/absmartly/dotnet-sdk/pull/17),
   merged; the lane builds the dotnet-sdk 1.6.3 merge commit e50fd49 on `main`), and so do
   javascript, react, vue2, vue3 and angular, which build javascript-sdk
-  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged; now built from javascript-sdk#74's head 7f82929 on v1.14.1)
+  [#69](https://github.com/absmartly/javascript-sdk/pull/69) (merged; now built from the javascript-sdk#74 merge commit afa248b, 1.14.2)
   and report it from a behavioral self-test (`sharedVariableKeysSelfTest.js`).
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
   winner-only behavior and the additive 1.3.0 switchbacks, from the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1, 5082bc2). Its image build runs mutation regressions for

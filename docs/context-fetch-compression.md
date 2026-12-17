@@ -161,7 +161,7 @@ The findings below are the pre-fix reading.
   refresh, served gzip on the gzip probe and br on the br probe, both decoded; 274 passes. Both
   capabilities are `required` for python.
 
-## go — fixed in go-sdk 1.5.0 (fix/cross-sdk-gaps-2026-12)
+## go — fixed in go-sdk 1.5.0 (go-sdk#21, `main` e0e1cfa)
 
 go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
 caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty

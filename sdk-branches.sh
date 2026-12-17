@@ -21,14 +21,13 @@
 #                                    numeric operands).
 #   elixir-sdk     main @ 55487fa    elixir-sdk 1.1.1 (gzip/br context fetch; elixir-sdk#10 merged as 55487fa).
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         fix/cross-sdk-gaps-2026-12 @ aa91515  go-sdk#21 head (1.5.0: ReadyError, gzip/br context fetch, on
-#                                    1.4.1). Re-pin to its merge commit on main when #21 merges.
+#   go-sdk         main @ e0e1cfa    go-sdk 1.5.0 (go-sdk#21 merge commit: ReadyError, gzip/br context fetch); not yet
+#                                    tagged.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
-#   javascript-sdk fix/cross-sdk-gaps-2026-12 @ 7f82929  javascript-sdk#74 head (1.14.2) on main's v1.14.1 release
-#                                    (ff23cbf): the java-sdk shared-variable-key rule (javascript-sdk#69), switchback and
-#                                    X-Agent absmartly-javascript-sdk/<version>, so the JS-family lanes require
-#                                    `sharedVariableKeys` (340-368) and `xAgentHeader`. Re-pin to its merge commit on main
-#                                    when #74 merges.
+#   javascript-sdk main @ afa248b    javascript-sdk 1.14.2 (javascript-sdk#74 merge commit, on v1.14.1): the java-sdk
+#                                    shared-variable-key rule (javascript-sdk#69), switchback and X-Agent
+#                                    absmartly-javascript-sdk/<version>, so the JS-family lanes require
+#                                    `sharedVariableKeys` (340-368) and `xAgentHeader`; not yet tagged.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    main @ d005bef    python3-sdk 0.5.1 (python3-sdk#22 merge commit: opt-in absmartly[brotli] context
 #                                    fetch); not yet tagged (latest tag v0.5.0).
@@ -49,10 +48,10 @@ declare -A SDK_REVISIONS=(
   ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
   ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"
-  ["go-sdk"]="aa915157b6de384f6d2c31617f7ccd41d6956431"
+  ["go-sdk"]="e0e1cfa95cd06ebeeadaee816515f510e44fd6c3"
   ["rust-sdk"]="b49a006acb001f5eb4bb9e25ded5d89bdf3d46bb"
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
-  ["javascript-sdk"]="7f829295bd1a1ee5a6394ec61c41913d3181b359"
+  ["javascript-sdk"]="afa248bc11b2f0f34545079d57644f7c6de224f2"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
   ["java-sdk-v1"]="19ecd84da24bd148a26f0d31f51046efdc005d5f"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
@@ -74,14 +73,14 @@ declare -A SDK_BRANCHES=(
   ["dotnet-sdk"]="main"
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
-  ["go-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["go-sdk"]="main"
   # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
   # next/major until it merges, then on main.
   ["java-sdk"]="next/major"
   # The 1.x line, for the `java-v1` lane (java-v1-wrapper): release/1.x once the owner cuts it, until then the
   # last 1.x tag on main (pinned to its commit in SDK_REVISIONS).
   ["java-sdk-v1"]="v1.10.2"
-  ["javascript-sdk"]="fix/cross-sdk-gaps-2026-12"
+  ["javascript-sdk"]="main"
   ["kotlin-sdk"]="main"
   ["liquid-sdk"]="main"
   ["php-sdk"]="main"
