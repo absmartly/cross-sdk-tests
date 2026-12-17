@@ -597,6 +597,10 @@ class GateVerifyTest(unittest.TestCase):
         return gate.verify("javascript", self.cases, _publishes_for("javascript", self.cases, mutate),
                            "e2e-tests", "production", versioned)
 
+    def test_timestamp_window_is_the_documented_one(self):
+        # README: at most 5 minutes after and at most a day before the publish arrived.
+        self.assertEqual((gate.TIMESTAMP_SKEW_MS, gate.TIMESTAMP_MAX_AGE_MS), (5 * 60 * 1000, 24 * 60 * 60 * 1000))
+
     def test_timestamps_at_the_window_edges_pass(self):
         # The SDK clock may run ahead of the collector's by up to 5 minutes; an event may be up to a day old.
         for label, offset in (("skew limit", gate.TIMESTAMP_SKEW_MS), ("max age", -gate.TIMESTAMP_MAX_AGE_MS),
