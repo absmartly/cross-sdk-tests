@@ -442,11 +442,19 @@ def test_unreadable_property_fails_its_case(runner, properties):
 DEEP = '{"a": ' * 100000 + "1" + "}" * 100000  # past the parser's recursion limit on every Python
 
 
-def test_deeply_nested_response_page_is_unmeasurable(runner):
+# json.loads raises a plain ValueError on an integer past Python's 4300-digit limit.
+@pytest.mark.parametrize("bad_row", [DEEP, '{"x": ' + "9" * 5000 + "}"])
+def test_unparseable_response_page_is_unmeasurable(runner, bad_row):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "strings")
     rows = json.dumps(raw_fixture(runner, case))
-    with patch("e2e_runner.run_abs", return_value=(0, rows[:-1] + ", " + DEEP + "]")):
+    with patch("e2e_runner.run_abs", return_value=(0, rows[:-1] + ", " + bad_row + "]")):
         assert runner._verify_arrival("javascript", case) == {"pass": False, "errors": ["Collector event query unmeasurable"]}
+
+
+@pytest.mark.parametrize("bad", [DEEP, '[{"x": ' + "9" * 5000 + "}]"])
+def test_unparseable_metric_response_is_unmeasurable(runner, bad):
+    with patch("e2e_runner.run_abs", return_value=(0, bad)):
+        assert runner._query_metric(1, "javascript", "strings") is None
 
 
 def test_deeply_nested_exposure_attributes_fail_their_case(runner):

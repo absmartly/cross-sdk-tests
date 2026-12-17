@@ -621,7 +621,10 @@ class E2ERunner:
         if rc:
             self.log(f"Unmeasurable {sdk}/{case}/{metric_id}: {output}")
             return None
-        data = parse_json_output(output)
+        try:
+            data = parse_json_output(output)
+        except (RecursionError, ValueError):  # a malformed response is unmeasurable, like a failed query
+            data = None
         if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
             if str(data[0].get("metric_id")) == str(metric_id):
                 return data[0]
@@ -676,7 +679,7 @@ class E2ERunner:
                                       "--items", "500", "--skip", str(offset)], self.profile, deadline=deadline)
                 try:
                     page = parse_json_output(output) if rc == 0 else None
-                except RecursionError:  # a malformed response nested past the parser's limit
+                except (RecursionError, ValueError):  # nested past the parser's limit, or an over-long integer
                     page = None
                 if not isinstance(page, list) or not all(isinstance(e, dict) for e in page):
                     return {"pass": False, "errors": ["Collector event query unmeasurable"]}

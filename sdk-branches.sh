@@ -21,13 +21,14 @@
 #                                    numeric operands).
 #   elixir-sdk     main @ 55487fa    elixir-sdk 1.1.1 (gzip/br context fetch; elixir-sdk#10 merged as 55487fa).
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         main @ e0e1cfa    go-sdk 1.5.0 (go-sdk#21 merge commit: ReadyError, gzip/br context fetch); not yet
-#                                    tagged.
+#   go-sdk         main @ e0e1cfa    go-sdk 1.5.0 (go-sdk#21 merge commit: ReadyError, gzip/br context fetch); tag v1.5.0
+#                                    (4ea7e91) adds only the dated CHANGELOG.
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ afa248b    javascript-sdk 1.14.2 (javascript-sdk#74 merge commit, on v1.14.1): the java-sdk
 #                                    shared-variable-key rule (javascript-sdk#69), switchback and X-Agent
 #                                    absmartly-javascript-sdk/<version>, so the JS-family lanes require
-#                                    `sharedVariableKeys` (340-368) and `xAgentHeader`; not yet tagged.
+#                                    `sharedVariableKeys` (340-368) and `xAgentHeader`; tag v1.14.2 (2867474) adds only
+#                                    the dated CHANGELOG.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    main @ d005bef    python3-sdk 0.5.1 (python3-sdk#22 merge commit: opt-in absmartly[brotli] context
 #                                    fetch); not yet tagged (latest tag v0.5.0).
