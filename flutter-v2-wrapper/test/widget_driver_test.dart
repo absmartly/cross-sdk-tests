@@ -102,10 +102,18 @@ void main() {
 
     // Only control is mapped. The widget falls back to variants[0]; the
     // driver must report that rather than return 0.
-    await expectLater(
-        renderTreatment(tester, context, 'exp_full_on', variantKeys: {0}),
-        throwsA(isA<StateError>().having((e) => e.message, 'message',
-            contains('rendered variant 0 but the SDK assigned variant 1'))));
+    // Awaited in a try, not expectLater: renderTreatment pumps frames, so its error must be caught
+    // before testWidgets completes, or it surfaces after the test as an unhandled failure.
+    Object? error;
+    try {
+      await renderTreatment(tester, context, 'exp_full_on', variantKeys: {0});
+    } catch (e) {
+      error = e;
+    }
+    expect(
+        error,
+        isA<StateError>().having((e) => e.message, 'message',
+            contains('rendered variant 0 but the SDK assigned variant 1')));
     await _close(tester, context);
   });
 
