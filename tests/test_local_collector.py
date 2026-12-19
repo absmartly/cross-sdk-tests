@@ -1207,7 +1207,7 @@ class WrapperResponseTest(unittest.TestCase):
         created = mock.Mock(status_code=200, text="[[[", json=mock.Mock(side_effect=RecursionError("too deep")))
         with mock.patch.object(gate.requests, "post", return_value=created), mock.patch.object(gate.requests, "delete"):
             errors = gate.drive("javascript", "http://w", gate.plan("r", "javascript")[:2])
-        self.assertEqual(len(errors), 2)  # the next case still runs
+        self.assertEqual(len(errors), 2)
         self.assertIn("invalid /context response", errors[0])
 
 
