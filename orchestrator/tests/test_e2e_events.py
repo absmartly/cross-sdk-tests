@@ -279,11 +279,24 @@ def test_case_metrics_read_the_raw_definition(runner):
     ("events", "type", "goal_unique_count", "wrong type/goal"),
     ("amount", "goal_id", 999, "wrong type/goal"),
     ("eur", "outlier_limit_method", "quantile", "must not limit outliers"),
+    # An unfiltered metric reused with a filter would hide events.
+    ("events", "property_filter", {"filter": {"and": [{"eq": [{"var": {"path": "currency"}}, {"value": "EUR"}]}]}},
+     "must have no property filter"),
+    ("amount", "property_filter", json.dumps({"filter": {"and": [{"eq": [{"var": {"path": "gift"}}, {"value": True}]}]}}),
+     "must have no property filter"),
 ])
 def test_existing_metric_validation(runner, key, field, wrong, match):
     name = metric_specs()[key]["name"]
     cli, calls, specs = _metric_cli(runner, {name: {field: wrong}})
     with patch("e2e_runner.run_abs", side_effect=cli), pytest.raises(RuntimeError, match=match):
+        runner._ensure_case_metrics()
+
+
+@pytest.mark.parametrize("empty", [None, "", {}, {"filter": {"and": []}}, json.dumps({"filter": {"and": []}})])
+def test_unfiltered_metrics_accept_an_empty_filter(runner, empty):
+    overrides = {metric_specs()[key]["name"]: {"property_filter": empty} for key in ("events", "amount", "nested")}
+    cli, calls, specs = _metric_cli(runner, overrides)
+    with patch("e2e_runner.run_abs", side_effect=cli):
         runner._ensure_case_metrics()
 
 

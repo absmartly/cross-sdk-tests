@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from decimal import Decimal
 import json
+import math
 import os
 import re
 import subprocess
@@ -417,6 +418,9 @@ class E2ERunner:
                 raw_filter = json.loads(raw_filter)
             if "filter" in spec and raw_filter != spec["filter"]:
                 raise RuntimeError(f"Metric {spec['name']} has the wrong property filter")
+            # An unfiltered metric must count every event: a reused definition with a filter would hide events.
+            if "filter" not in spec and raw_filter not in (None, "", {}, {"filter": {"and": []}}):
+                raise RuntimeError(f"Metric {spec['name']} must have no property filter")
             if detail.get("outlier_limit_method") != "unlimited":
                 raise RuntimeError(f"Metric {spec['name']} must not limit outliers")
             # A run whose review/activation failed left this metric archived or in
@@ -1322,6 +1326,9 @@ class E2ERunner:
             if isinstance(count, bool) or not isinstance(count, (int, float)):
                 return None, f"variant count is not numeric ({count!r})"
             total += count
+        if isinstance(total, float) and not math.isfinite(total):
+            # Finite counts can still overflow to inf (or inf - inf to NaN): no measurement, not a huge revenue.
+            return None, f"revenue total is not finite ({total!r})"
         if isinstance(total, float) and total.is_integer():
             total = int(total)
         return total, None

@@ -468,6 +468,18 @@ def test_revenue_sum_exceeds_aggregate_fails(monkeypatch):
         assert "sum of per-SDK revenue (1500) exceeds" in results["sdks"][s]["note"]
 
 
+@pytest.mark.parametrize("counts", [[-1.7e308, -1.7e308], [1.7e308, 1.7e308], ["inf_minus_inf"]])
+def test_non_finite_aggregate_revenue_is_unavailable(monkeypatch, counts):
+    # Each count is finite, but their sum overflows: the aggregate revenue is unavailable, not a measurement.
+    body = ('[{"metric_id": %d, "name": "e2e_purchase_revenue", "type": "custom", "variants": '
+            '[{"variant": 0, "count": 1e308}, {"variant": 1, "count": 1e308}, {"variant": 1, "count": -1e999}]}]'
+            % REVENUE_METRIC_ID) if counts == ["inf_minus_inf"] else json.dumps([revenue_result(counts)])
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_aggregate=(0, body))
+    assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
+    assert results["aggregate"]["actual_revenue"] is None
+    assert "not finite" in results["aggregate"]["revenue_note"]
+
+
 @pytest.mark.parametrize("count", ["1e999", "-1e999", "NaN"])
 def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, capsys, count):
     # json.loads reads 1e999 as inf and NaN as nan; int() raises OverflowError or ValueError. The aggregate is
