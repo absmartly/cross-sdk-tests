@@ -1975,6 +1975,7 @@ class StaticRepoChecks(unittest.TestCase):
     # the change that re-pins.
     EXPECTED_PINS = {
         "flutter-sdk-v2": ("main", "5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"),
+        "angular-sdk": ("main", "451699bc71f9c7f1a8cb0af2d08ef1a656879eae"),
         "cpp-sdk": ("main", "92de015675515b29778461a7a57d9f8c95499868"),
         "dotnet-sdk": ("main", "e50fd49bbb7a7348eed922a09acd2deddda15609"),
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),

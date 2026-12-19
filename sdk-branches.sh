@@ -15,6 +15,8 @@
 # Round inputs (one consolidated cross-sdk-tests PR). A row on an open PR branch must be re-pinned to
 # its merge commit on `main` in the change that follows the merge, before the branch is deleted, or the
 # lane's clone fails:
+#   angular-sdk    main @ 451699b    angular-sdk 1.0.1, tag v1.0.1 (angular-sdk#21 merge 7049b93: getUnit() may return
+#                                    undefined, so it builds against javascript-sdk >= 1.14; owner decision 2026-12-18).
 #   cpp-sdk        main @ 92de015    cpp-sdk 1.3.0 (cpp-sdk#11 merge commit: compressed context fetch, utf8_bytes); tag v1.3.0
 #                                    (c2fa8b7) adds only the dated CHANGELOG.
 #   dotnet-sdk     main @ e50fd49    dotnet-sdk 1.6.3 (dotnet-sdk#25 merge commit: gzip/br context fetch, plain-notation
@@ -46,6 +48,7 @@
 # flutter-sdk#12's merge commit on main; do not replace the 3.x lane.
 declare -A SDK_REVISIONS=(
   ["flutter-sdk-v2"]="5390f0bb9b6825785c0fc3cf3e783acc6a909dcf"
+  ["angular-sdk"]="451699bc71f9c7f1a8cb0af2d08ef1a656879eae"
   ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
   ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"
