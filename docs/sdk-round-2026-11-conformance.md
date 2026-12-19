@@ -72,7 +72,7 @@ differences from the JS reference as reviewed per-SDK exceptions, using the same
 `orchestrator/expected-capabilities.json` mechanism. They are advertised `true`
 by every wrapper that honours the JS behaviour and listed as a reviewed
 `unsupported` exception (with reason) only for the SDK the owner exempted, so the
-gated scenarios SKIP for that SDK instead of failing. The scenarios themselves
+gated scenarios SKIP for that SDK instead of failing. (go's `refreshNoOpOnFailedContext` row is temporary: it is removed when go-sdk 1.5.1 is pinned.) The scenarios themselves
 are unchanged.
 
 | capability | meaning | gated scenarios | exempted SDK (reason) |
@@ -260,7 +260,7 @@ wrapper API. They are listed so the matrix is complete.
 | Shared variable-key resolution | php#8, go#10, ruby#39, python#11, dotnet#8 | Covered by the separate **Shared Variable Key** group (scenarios 340-368, `generate_shared_variable_key_scenarios.py`), recorded from java-sdk: lowest id first, only the selected experiment exposed (plus the applicable holdouts of the candidates visited), no fall-through past a winner whose variant lacks the key. SDKs that expose every visited candidate or fall through list a reviewed `sharedVariableKeys` exception. |
 | `getVariableKeys` / `variableKeys` shape (one name per key vs lists vs `*_all`) | php/go/ruby/python | Encoded as the existing `variableKeysMap` per-SDK capability, not a single hard assertion. |
 | Failed `close()`/`finalize()` surfaces the error, keeps the context open and events queued, retries on a second call | php#8, go#10, ruby#39, python#11, kotlin#1, dotnet#8 | Covered by existing scenario 228 (`publishFail`) and the `publishFail` capability. |
-| `refresh()` on a failed context is a no-op | go#10 | Covered by existing scenario 229 (`readyError`, gated on `refreshNoOpOnFailedContext`). go-sdk later restored v1.1.1's refetch, so go is a reviewed exception too. python#11 reverted to the v0.2.4 recover-on-refresh behaviour, so python is a reviewed exception here (see the reviewed per-SDK exceptions table). |
+| `refresh()` on a failed context is a no-op | go#10 | Covered by existing scenario 229 (`readyError`, gated on `refreshNoOpOnFailedContext`). go-sdk later restored v1.1.1's refetch, so go is a reviewed exception too, until go-sdk 1.5.1 (go-sdk#23) is pinned (owner decision 2026-12-18). python#11 reverted to the v0.2.4 recover-on-refresh behaviour, so python is a reviewed exception here (see the reviewed per-SDK exceptions table). |
 | Unit-id hashing reassignments (non-ASCII/UTF-8, float/typed uids, uid "0") | go#10, ruby#39, python#11, php#8 | Reassignment is accepted; the hashing itself is pinned by the existing `diagnostics` (hashUnit) battery and the canonical hash vectors. New per-uid assignment scenarios would need SDK-specific seeds and are left to each SDK's unit tests. |
 | `in` operator haystack-first, `eq(null,null)` → null, numeric audience comparison | kotlin#1, php#8, go#10, ruby#39, python#11, dotnet#8 | Operator semantics are exercised by the audience scenarios already in the suite and by each SDK's own unit tests; not re-pinned here. |
 | Regex `/pattern/flags` slashes literal (not flags) | php#8, dotnet#8, ruby#39, python#11 | PHP-specific removal aligning to JS; not separately observable beyond existing match-operator behaviour. |

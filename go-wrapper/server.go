@@ -252,8 +252,8 @@ func capabilitiesHandler(w http.ResponseWriter, r *http.Request) {
 		"getUnits":              true,
 		"getAttributes":         true,
 		// Context.ReadyError (go-sdk 1.5.0) returns the load error. Refresh
-		// re-fetches on a failed context (v1.1.1 behaviour, kept in go-sdk 1.x),
-		// so refreshNoOpOnFailedContext is false.
+		// re-fetches on a failed context (v1.1.1 behaviour, still in go-sdk 1.5.0;
+		// go-sdk 1.5.1, go-sdk#23, makes it a no-op), so refreshNoOpOnFailedContext is false.
 		"readyError":                      true,
 		"numericUnitIds":                  true,
 		"publishThrowsOnFailure":          true,
