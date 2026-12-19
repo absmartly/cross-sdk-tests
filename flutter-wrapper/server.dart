@@ -6,18 +6,20 @@ import 'dart:typed_data';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart' as shelf_router;
-import 'package:absmartly_sdk/absmartly_sdk.dart';
+import 'package:absmartly_sdk/absmartly.dart';
 import 'package:absmartly_dart/src/internal/buffers.dart';
 import 'package:absmartly_dart/src/internal/hashing/hashing.dart';
 
 import 'lib/widget_test_queue.dart';
+import 'lib/holdout_self_test.dart' as holdout_self_test;
+import 'lib/switchback_self_test.dart' as switchback_self_test;
 
 class EventCollector implements ContextEventLogger {
   final List<Map<String, dynamic>> events = [];
 
   @override
   void handleEvent(Context context, EventType type, dynamic data) {
-    String eventType;
+    String eventType = 'finalize';
     switch (type) {
       case EventType.error:
         eventType = 'error';
@@ -251,9 +253,17 @@ Future<void> startServer() async {
     );
   });
 
-  router.get('/capabilities', (shelf.Request request) {
+  router.get('/capabilities', (shelf.Request request) async {
+    final holdouts = await holdout_self_test.runHoldouts();
+    final holdoutArms = await holdout_self_test.runHoldoutArms();
+    final switchback = await switchback_self_test.runSwitchback();
+    final integralFloat = await switchback_self_test.runIntegralFloat();
     return shelf.Response.ok(
       jsonEncode({
+        'holdouts': holdouts,
+        'holdout_arms': holdoutArms,
+        'switchback': switchback,
+        'integralFloatAttributes': integralFloat,
         'diagnostics': true,
         'diagnosticsUtf8': true,
         'attrsSeq': false,
@@ -270,8 +280,10 @@ Future<void> startServer() async {
         'trackRejectsNonObjectProperties': true,
         'refreshNoOpOnFailedContext': true,
         'throwsOnMisuse': true,
+        'rejectsSettersAfterFinalize': true,
         'singleFinalizeEvent': true,
         'semverNumericOperands': true,
+        'sharedVariableKeys': true,
         'assignmentRules': true,
         'semverOperators': true,
         'xAgentHeader': true,
@@ -289,6 +301,56 @@ Future<void> startServer() async {
       }),
       headers: {'Content-Type': 'application/json'},
     );
+  });
+
+  // clusterUnit is the assigner input (the raw R33 cluster key) and is not
+  // hashed; 64-bit values arrive as decimal strings. See WRAPPER_API_SPEC.md,
+  // capability `switchback`.
+  String decimal(Map<String, dynamic> body, String name) {
+    final value = body[name];
+    if (value is! String) {
+      throw ArgumentError('$name must be a decimal string');
+    }
+    return value;
+  }
+
+  Future<shelf.Response> switchbackCall(
+      shelf.Request request, String indexName,
+      Object Function(String clusterUnit, String index, String seed, int armCount) call) async {
+    try {
+      final body = jsonDecode(await request.readAsString());
+      if (body is! Map<String, dynamic>) {
+        throw ArgumentError('request body must be an object');
+      }
+      if (body['clusterUnit'] is! String) {
+        throw ArgumentError('clusterUnit must be a string');
+      }
+      final armCount = body['armCount'];
+      if (armCount is! int || armCount < 2) {
+        throw ArgumentError('armCount must be an integer of at least 2, got $armCount');
+      }
+      final result = call(body['clusterUnit'] as String, decimal(body, indexName), decimal(body, 'seed'), armCount);
+      return shelf.Response.ok(
+        jsonEncode({'result': result, 'events': []}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on ArgumentError catch (e) {
+      return shelf.Response(400,
+          body: jsonEncode({'error': e.message.toString(), 'events': []}),
+          headers: {'Content-Type': 'application/json'});
+    } on FormatException catch (e) {
+      return shelf.Response(400,
+          body: jsonEncode({'error': e.message, 'events': []}),
+          headers: {'Content-Type': 'application/json'});
+    }
+  }
+
+  router.post('/switchback/assign', (shelf.Request request) {
+    return switchbackCall(request, 'periodIndex', switchback_self_test.switchbackAssign);
+  });
+
+  router.post('/switchback/permutation', (shelf.Request request) {
+    return switchbackCall(request, 'cycleIndex', switchback_self_test.switchbackPermutation);
   });
 
   router.post('/diagnostic', (shelf.Request request) async {
@@ -444,7 +506,7 @@ Future<void> startServer() async {
         final unitsMap = Map<String, Object>.from(units);
 
         final contextConfig = ContextConfig();
-        contextConfig.setUnits(unitsMap);
+        contextConfig.setUnitValues(unitsMap);
         // e2e: no auto-publish (negative delay) and no auto-refresh; tests
         // drive publish/refresh explicitly.
         contextConfig.setPublishDelay(-1);
@@ -556,7 +618,7 @@ Future<void> startServer() async {
       final unitsMap = Map<String, Object>.from(units);
 
       final contextConfig = ContextConfig();
-      contextConfig.setUnits(unitsMap);
+      contextConfig.setUnitValues(unitsMap);
 
       contextConfig.setPublishDelay(options['publishDelay'] as int? ?? -1);
       contextConfig.setRefreshInterval(0);
@@ -631,7 +693,7 @@ Future<void> startServer() async {
       final body = jsonDecode(await request.readAsString()) as Map<String, dynamic>;
       final eventsBefore = ctxData.eventCollector.events.length;
 
-      final result = ctxData.context.getUnit(body['unitType'] as String);
+      final result = ctxData.context.getUnitValue(body['unitType'] as String);
 
       final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
       return shelf.Response.ok(
@@ -1315,7 +1377,7 @@ Future<void> startServer() async {
 
     try {
       final eventsBefore = ctxData.eventCollector.events.length;
-      final result = ctxData.context.getUnits();
+      final result = ctxData.context.getUnitValues();
       final newEvents = ctxData.eventCollector.getNewEvents(eventsBefore);
       return shelf.Response.ok(
         jsonEncode({'result': result, 'events': newEvents}),
