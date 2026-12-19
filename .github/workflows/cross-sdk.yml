@@ -201,7 +201,7 @@ jobs:
           COMPOSE_PROJECT_NAME: csdk
           SDK: ${{ matrix.sdk }}
         run: |
-          docker compose run --rm --no-deps -T -e SDK orchestrator python3 - <<'PY'
+          docker compose run --rm --no-deps -T -e "SDK=$SDK" orchestrator python3 - <<'PY'
           import os
           import requests
 
