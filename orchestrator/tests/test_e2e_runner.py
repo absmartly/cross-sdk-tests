@@ -294,7 +294,6 @@ def test_aggregate_zero_is_informational_when_segments_verify(monkeypatch, capsy
     )
     assert results["aggregate"]["pass"] is False
     assert results["overall_pass"] is True
-    # A measured zero prints as 0, not as unavailable.
     assert "participants 0/300, goals 0/150" in re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
 
 
@@ -477,7 +476,6 @@ def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, capsys
     results, _ = verify(monkeypatch, bad, SEGMENTS_OK)
     assert set(results["sdks"]) == set(SDKS)
     assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
-    # Reported as unavailable, not as a measured zero.
     assert results["aggregate"]["actual_participants"] is None
     assert "participants ?/300, goals ?/150" in re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
 
