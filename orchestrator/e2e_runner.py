@@ -1627,9 +1627,9 @@ class E2ERunner:
         # Read aggregates last so a live update during segmented reads does not
         # compare newer segment sums against an older aggregate snapshot.
         agg = self._fetch_metrics()
+        # None when the aggregate is unavailable (unreadable or non-finite), so the report shows "?" rather
+        # than a measured zero; the informational aggregate then fails its own tolerance check.
         agg_participants, agg_goals, _ = self._measured_counts(agg)
-        agg_participants = agg_participants or 0
-        agg_goals = agg_goals or 0
         agg_revenue, agg_revenue_reason = self._fetch_revenue()
 
         # Filter-trust sanity checks. If the backend ignores the filter, every
@@ -1637,7 +1637,7 @@ class E2ERunner:
         # would pass everyone. Either condition below fails every segmented SDK.
         seg_warning: Optional[str] = None
         exp_actuals = [self._measured_counts(m)[0] or 0 for m in segmented.values()]
-        if len(exp_actuals) >= 2 and agg_participants > 0:
+        if len(exp_actuals) >= 2 and agg_participants:
             # Planned volumes are identical across SDKs, so key off the actuals
             # collapsing onto the aggregate, not off expected variance.
             if len(set(exp_actuals)) == 1 and exp_actuals[0] == agg_participants:
@@ -1890,8 +1890,9 @@ class E2ERunner:
             # is informational (unreliable on this backend).
             print(
                 f"  {Colors.YELLOW}Backend aggregate (info): participants "
-                f"{agg['actual_participants']}/{agg['expected_participants']}, goals "
-                f"{agg['actual_goals']}/{agg['expected_goals']}, revenue "
+                f"{'?' if agg.get('actual_participants') is None else agg['actual_participants']}"
+                f"/{agg['expected_participants']}, goals "
+                f"{'?' if agg.get('actual_goals') is None else agg['actual_goals']}/{agg['expected_goals']}, revenue "
                 f"{'?' if agg.get('actual_revenue') is None else agg['actual_revenue']}"
                 f"/{agg.get('expected_revenue')}{Colors.RESET}"
             )

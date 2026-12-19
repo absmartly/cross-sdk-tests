@@ -457,13 +457,16 @@ def test_revenue_sum_exceeds_aggregate_fails(monkeypatch):
 
 
 @pytest.mark.parametrize("count", ["1e999", "-1e999", "NaN"])
-def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, count):
+def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, capsys, count):
     # json.loads reads 1e999 as inf and NaN as nan; int() raises OverflowError or ValueError. The aggregate is
     # unavailable, not a crash.
     bad = (0, json.dumps([metric_result([(143, 76), (157, 74)])]).replace("143", count, 1))
     results, _ = verify(monkeypatch, bad, SEGMENTS_OK)
     assert set(results["sdks"]) == set(SDKS)
     assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
+    # Reported as unavailable, not as a measured zero.
+    assert results["aggregate"]["actual_participants"] is None
+    assert "participants ?/" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("bad", ['{"a": ' * 100000 + "1" + "}" * 100000, '[{"x": ' + "9" * 5000 + "}]"])

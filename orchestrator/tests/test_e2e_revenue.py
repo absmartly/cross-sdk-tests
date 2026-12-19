@@ -935,8 +935,8 @@ def test_run_preserves_report_and_cleanup_on_metric_query_timeout(
             assert results["aggregate"]["actual_revenue"] is None
             assert results["aggregate"]["revenue_note"] == "revenue query timed out after 30s"
         else:
-            assert results["aggregate"]["actual_participants"] == 0
-            assert results["aggregate"]["actual_goals"] == 0
+            assert results["aggregate"]["actual_participants"] is None
+            assert results["aggregate"]["actual_goals"] is None
 
 
 @pytest.mark.parametrize("aggregate", [500, 900])

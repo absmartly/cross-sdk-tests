@@ -481,7 +481,7 @@ report lists them; a run where every SDK is skipped fails. `--dry-run` prints `D
 
 ## Continuous integration
 
-`.github/workflows/cross-sdk.yml` runs the full 347-scenario suite for all 22
+`.github/workflows/cross-sdk.yml` runs the full 347-scenario suite for all 24
 SDK lanes on every pull request (and on demand), one independent matrix job per SDK.
 Each job checks out this repo alongside the SDK source repo(s) its wrapper builds
 from, builds just that wrapper plus the orchestrator, and drives the suite over
