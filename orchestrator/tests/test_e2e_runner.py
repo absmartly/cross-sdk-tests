@@ -219,6 +219,33 @@ def test_over_publish_fails(monkeypatch):
     assert "over-published exposures (110 > 100)" in results["sdks"]["java"]["note"]
 
 
+def test_a_fractional_bound_rounds_down(monkeypatch):
+    # 50 planned goals: 5% headroom is 2.5, so the bound is 52 and 53 goals are over-published.
+    results, _ = verify(
+        monkeypatch, AGG_OK, {"java": ok([(44, 30), (56, 23)]), "php": ok(PHP_OK), "dotnet": ok(DOTNET_OK)},
+    )
+    assert results["sdks"]["java"]["status"] == "fail"
+    assert "over-published goals (53 > 50)" in results["sdks"]["java"]["note"]
+
+
+def test_revenue_just_over_its_bound_is_noted_as_over_published(monkeypatch):
+    # 101 units: expected revenue 510, bound 535 (510 * 1.05 = 535.5 rounds down). 535.3 is over, not short.
+    results, _ = verify(monkeypatch, ok([(151, 77), (152, 76)]),
+                        {"java": ok([(45, 26), (56, 25)]), "php": ok([(51, 25), (50, 26)]),
+                         "dotnet": ok([(48, 26), (53, 25)])},
+                        revenue_per_sdk={"java": rev([300.3, 235])}, units=101)
+    java = results["sdks"]["java"]
+    assert java["status"] == "fail"
+    assert "over-published revenue (535.3 > 510)" in java["note"]
+
+
+def test_segments_summing_exactly_to_the_aggregate_bound_verify(monkeypatch):
+    # 3 x 105 = 315 = the 5% bound on a 300-unit aggregate: still trusted.
+    segment = ok([(50, 25), (55, 25)])
+    results, _ = verify(monkeypatch, ok([(150, 75), (150, 75)]), {s: segment for s in SDKS})
+    assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
+
+
 def test_within_tolerance_retry_passes(monkeypatch):
     results, _ = verify(
         monkeypatch, AGG_OK, {"java": ok([(46, 27), (56, 23)]), "php": ok(PHP_OK), "dotnet": ok(DOTNET_OK)},

@@ -1757,7 +1757,7 @@ class E2ERunner:
                     f"short counts (exposures {actual_exposures}/{expected_exposures}, "
                     f"goals {actual_goals}/{expected_goals})"
                 )
-            elif revenue_actual > expected_revenue * OVER_PUBLISH_TOLERANCE:
+            elif revenue_actual > self._upper_bound(expected_revenue):
                 note = f"over-published revenue ({revenue_actual} > {expected_revenue})"
             elif not revenue_pass:
                 note = f"short revenue ({revenue_actual}/{expected_revenue})"
