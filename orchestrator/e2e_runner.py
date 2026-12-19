@@ -1437,7 +1437,10 @@ class E2ERunner:
     @staticmethod
     def _upper_bound(expected: int) -> int:
         """Largest count that still passes for `expected` (the over-publish bound)."""
-        return int(expected * OVER_PUBLISH_TOLERANCE)
+        try:
+            return int(expected * OVER_PUBLISH_TOLERANCE)
+        except OverflowError:  # a count beyond the float range (a malformed backend response): no headroom
+            return expected
 
     def _within_tolerance(self, expected: int, actual: Optional[int]) -> bool:
         """Pass iff expected <= actual <= expected * OVER_PUBLISH_TOLERANCE.

@@ -505,6 +505,21 @@ def test_a_cross_sdk_revenue_sum_that_overflows_keeps_the_report(monkeypatch, ca
     assert "?/" in out and "partial/unverified" in out
 
 
+def test_an_all_integer_cross_sdk_revenue_sum_that_overflows_keeps_the_report(monkeypatch, capsys):
+    per_sdk = {"java": rev([1e308, 0]), "php": rev([1e308, 0]), "dotnet": rev([250, 250])}
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_per_sdk=per_sdk, revenue_aggregate=rev([750, 750]))
+    assert results["sdks"]["dotnet"]["status"] == "ok" and results["sdks"]["dotnet"]["revenue"]["actual"] == 500
+    assert "?/1500 FAIL (partial/unverified)" in re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("units", ["9" * 401, "1.79e308"])
+def test_an_aggregate_participant_count_beyond_the_float_range_keeps_the_report(monkeypatch, units):
+    agg = (0, json.dumps([metric_result([(1, 76), (157, 74)])]).replace('"unit_count": 1,', f'"unit_count": {units},', 1))
+    results, _ = verify(monkeypatch, agg, SEGMENTS_OK)
+    assert set(results["sdks"]) == set(SDKS)
+    assert results["aggregate"]["pass"] is False
+
+
 def test_huge_integer_aggregate_revenue_is_unavailable(monkeypatch):
     body = ('[{"metric_id": %d, "name": "e2e_purchase_revenue", "type": "custom", "variants": '
             '[{"variant": 0, "count": %s}, {"variant": 1, "count": 1}]}]' % (REVENUE_METRIC_ID, "9" * 401))
