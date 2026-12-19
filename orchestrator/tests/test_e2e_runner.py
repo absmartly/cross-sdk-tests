@@ -480,6 +480,28 @@ def test_non_finite_aggregate_revenue_is_unavailable(monkeypatch, counts):
     assert "not finite" in results["aggregate"]["revenue_note"]
 
 
+@pytest.mark.parametrize("java_revenue", [
+    json.dumps([revenue_result([1.7e308, 1.7e308])]),
+    '[{"metric_id": %d, "name": "e2e_purchase_revenue", "type": "custom", "variants": '
+    '[{"variant": 0, "count": 1.5}, {"variant": 1, "count": %s}]}]' % (REVENUE_METRIC_ID, "9" * 401),
+])
+def test_non_finite_segment_revenue_is_unverified(monkeypatch, java_revenue):
+    # A segment whose revenue overflows is unverified for that SDK alone; the others still verify.
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_per_sdk={"java": (0, java_revenue)})
+    java = results["sdks"]["java"]
+    assert java["status"] == "fail" and java["revenue"]["unverified"] is True and java["revenue"]["actual"] is None
+    assert "not finite" in java["note"]
+    assert results["sdks"]["php"]["status"] == "ok" and results["sdks"]["dotnet"]["status"] == "ok"
+
+
+def test_huge_integer_aggregate_revenue_is_unavailable(monkeypatch):
+    body = ('[{"metric_id": %d, "name": "e2e_purchase_revenue", "type": "custom", "variants": '
+            '[{"variant": 0, "count": %s}, {"variant": 1, "count": 1}]}]' % (REVENUE_METRIC_ID, "9" * 401))
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_aggregate=(0, body))
+    assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
+    assert results["aggregate"]["actual_revenue"] is None
+
+
 @pytest.mark.parametrize("count", ["1e999", "-1e999", "NaN"])
 def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, capsys, count):
     # json.loads reads 1e999 as inf and NaN as nan; int() raises OverflowError or ValueError. The aggregate is

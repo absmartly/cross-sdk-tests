@@ -1325,10 +1325,16 @@ class E2ERunner:
             count = v.get("count") if isinstance(v, dict) else None
             if isinstance(count, bool) or not isinstance(count, (int, float)):
                 return None, f"variant count is not numeric ({count!r})"
-            total += count
-        if isinstance(total, float) and not math.isfinite(total):
-            # Finite counts can still overflow to inf (or inf - inf to NaN): no measurement, not a huge revenue.
-            return None, f"revenue total is not finite ({total!r})"
+            try:
+                total += count
+                finite = math.isfinite(total)
+            except OverflowError:  # an integer too large to mix with a float
+                finite = False
+            if not finite:
+                # Finite counts can still overflow to inf (or inf - inf to NaN): no measurement, not a huge revenue.
+                return None, "revenue total is not finite"
+        if abs(total) > sys.float_info.max:  # an all-integer total too large to compare with a float tolerance
+            return None, "revenue total is not finite"
         if isinstance(total, float) and total.is_integer():
             total = int(total)
         return total, None
