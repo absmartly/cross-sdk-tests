@@ -468,12 +468,12 @@ def test_revenue_sum_exceeds_aggregate_fails(monkeypatch):
         assert "sum of per-SDK revenue (1500) exceeds" in results["sdks"][s]["note"]
 
 
-@pytest.mark.parametrize("counts", [[-1.7e308, -1.7e308], [1.7e308, 1.7e308], ["inf_minus_inf"]])
+@pytest.mark.parametrize("counts", [[-1.7e308, -1.7e308], [1.7e308, 1.7e308], ["NaN"]])
 def test_non_finite_aggregate_revenue_is_unavailable(monkeypatch, counts):
-    # Each count is finite, but their sum overflows: the aggregate revenue is unavailable, not a measurement.
+    # An overflowing sum of finite counts, or a NaN count: the aggregate revenue is unavailable, not a measurement.
     body = ('[{"metric_id": %d, "name": "e2e_purchase_revenue", "type": "custom", "variants": '
-            '[{"variant": 0, "count": 1e308}, {"variant": 1, "count": 1e308}, {"variant": 1, "count": -1e999}]}]'
-            % REVENUE_METRIC_ID) if counts == ["inf_minus_inf"] else json.dumps([revenue_result(counts)])
+            '[{"variant": 0, "count": 1.5}, {"variant": 1, "count": NaN}]}]'
+            % REVENUE_METRIC_ID) if counts == ["NaN"] else json.dumps([revenue_result(counts)])
     results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_aggregate=(0, body))
     assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
     assert results["aggregate"]["actual_revenue"] is None
@@ -486,12 +486,23 @@ def test_non_finite_aggregate_revenue_is_unavailable(monkeypatch, counts):
     '[{"variant": 0, "count": 1.5}, {"variant": 1, "count": %s}]}]' % (REVENUE_METRIC_ID, "9" * 401),
 ])
 def test_non_finite_segment_revenue_is_unverified(monkeypatch, java_revenue):
-    # A segment whose revenue overflows is unverified for that SDK alone; the others still verify.
     results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_per_sdk={"java": (0, java_revenue)})
     java = results["sdks"]["java"]
     assert java["status"] == "fail" and java["revenue"]["unverified"] is True and java["revenue"]["actual"] is None
     assert "not finite" in java["note"]
     assert results["sdks"]["php"]["status"] == "ok" and results["sdks"]["dotnet"]["status"] == "ok"
+
+
+@pytest.mark.parametrize("aggregate", ["healthy", "unavailable"])
+def test_a_cross_sdk_revenue_sum_that_overflows_keeps_the_report(monkeypatch, capsys, aggregate):
+    # Every SDK's revenue is finite, but their sum is not. The per-SDK results stay; the combined total is unusable.
+    per_sdk = {"java": rev([1e308, 0]), "php": rev([1e308, 0]), "dotnet": rev([250.5, 250])}
+    revenue_aggregate = rev([750, 750]) if aggregate == "healthy" else (0, "not json")
+    results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_per_sdk=per_sdk, revenue_aggregate=revenue_aggregate)
+    assert set(results["sdks"]) == set(SDKS)
+    assert results["sdks"]["dotnet"]["revenue"]["actual"] == 500.5
+    out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+    assert "?/" in out and "partial/unverified" in out
 
 
 def test_huge_integer_aggregate_revenue_is_unavailable(monkeypatch):

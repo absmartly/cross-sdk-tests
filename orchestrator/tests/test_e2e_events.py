@@ -279,7 +279,6 @@ def test_case_metrics_read_the_raw_definition(runner):
     ("events", "type", "goal_unique_count", "wrong type/goal"),
     ("amount", "goal_id", 999, "wrong type/goal"),
     ("eur", "outlier_limit_method", "quantile", "must not limit outliers"),
-    # An unfiltered metric reused with a filter would hide events.
     ("events", "property_filter", {"filter": {"and": [{"eq": [{"var": {"path": "currency"}}, {"value": "EUR"}]}]}},
      "must have no property filter"),
     ("amount", "property_filter", json.dumps({"filter": {"and": [{"eq": [{"var": {"path": "gift"}}, {"value": True}]}]}}),

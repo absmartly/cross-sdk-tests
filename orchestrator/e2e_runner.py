@@ -1309,6 +1309,15 @@ class E2ERunner:
         return None
 
     @staticmethod
+    def _finite_sum(values: List[Any]) -> Optional[float]:
+        """The sum of finite revenue totals, or None when it overflows (each value finite, the sum not)."""
+        try:
+            total = sum(values)
+            return total if math.isfinite(total) else None
+        except OverflowError:
+            return None
+
+    @staticmethod
     def _revenue_total(metric: Any) -> Tuple[Optional[float], Optional[str]]:
         """Measured revenue = sum of variants[].count of the revenue metric.
 
@@ -1681,9 +1690,9 @@ class E2ERunner:
                     "every SDK returned the same revenue equal to the aggregate "
                     f"total ({agg_revenue}); the filter appears to be ignored"
                 )
-            elif sum(rev_actuals) > agg_revenue * OVER_PUBLISH_TOLERANCE:
+            elif (rev_sum := self._finite_sum(rev_actuals)) is not None and rev_sum > agg_revenue * OVER_PUBLISH_TOLERANCE:
                 rev_warning = (
-                    f"sum of per-SDK revenue ({sum(rev_actuals)}) exceeds the "
+                    f"sum of per-SDK revenue ({rev_sum}) exceeds the "
                     f"aggregate total ({agg_revenue}) beyond tolerance"
                 )
         if rev_warning:
@@ -1819,7 +1828,7 @@ class E2ERunner:
         total_goal_expected = 0
         total_goal_actual = 0
         total_rev_expected = 0
-        total_rev_actual = 0
+        rev_actuals: List[Any] = []
         partially_unverified = {"exposures": False, "goals": False, "revenue": False}
 
         for sdk_name, sdk_data in sdks.items():
@@ -1857,7 +1866,7 @@ class E2ERunner:
                 elif name == "goals":
                     total_goal_actual += metric["actual"]
                 else:
-                    total_rev_actual += metric["actual"]
+                    rev_actuals.append(metric["actual"])
 
             exp_str = self._format_metric(exp)
             goal_str = self._format_metric(goal)
@@ -1885,6 +1894,9 @@ class E2ERunner:
 
         total_exp = self._format_total(total_exp_expected, total_exp_actual, partially_unverified["exposures"])
         total_goal = self._format_total(total_goal_expected, total_goal_actual, partially_unverified["goals"])
+        total_rev_actual = self._finite_sum(rev_actuals)
+        if total_rev_actual is None:  # each SDK's revenue is finite but their sum is not: no usable total
+            partially_unverified["revenue"] = True
         total_rev = self._format_total(total_rev_expected, total_rev_actual, partially_unverified["revenue"])
 
         print(f"  {Colors.BOLD}{'TOTAL':<{col_sdk}}{Colors.RESET}{total_exp:<{col_data}}{total_goal:<{col_data}}{total_rev:<{col_data}}")
@@ -1994,9 +2006,10 @@ class E2ERunner:
         label = "PASS" if passed else "FAIL"
         return f"{color}{actual}/{expected} {label}{Colors.RESET}"
 
-    def _format_total(self, expected: int, actual: int, partial: bool) -> str:
+    def _format_total(self, expected: int, actual: Optional[float], partial: bool) -> str:
         if partial:
-            return f"{Colors.YELLOW}{actual}/{expected} FAIL (partial/unverified){Colors.RESET}"
+            shown = "?" if actual is None else actual
+            return f"{Colors.YELLOW}{shown}/{expected} FAIL (partial/unverified){Colors.RESET}"
         passed = self._within_tolerance(expected, actual)
         color = Colors.GREEN if passed else Colors.RED
         label = "PASS" if passed else "FAIL"
