@@ -1116,6 +1116,24 @@ class AbsentExposureUnitTests(unittest.TestCase):
                         if not explicit:
                             self.assertIn("explicit switchback serving unit", str(failures))
 
+    def test_named_holdout_with_colliding_switchback_id_uses_holdout_units(self):
+        identity = {"id": 11, "name": "holdout"}
+        context = {
+            "holdouts": [identity],
+            "experiments": [
+                {"id": 11, "name": "switchback", "randomizationType": "switchback", "unitType": "user_id"},
+                {"id": 1, "name": "covered", "unitType": "session_id", "holdoutIds": [11]},
+            ],
+        }
+        for publish in (False, True):
+            expected = self.response(identity, publish)
+            for unit in ("session_id", "user_id", "", None):
+                with self.subTest(publish=publish, unit=unit):
+                    actual = self.response({**identity, "unit": unit}, publish)
+                    failures = make_orchestrator().validate_step(
+                        0, "publish" if publish else "treatment", actual, expected, context_data=context)
+                    self.assertEqual(not failures, unit == "session_id", failures)
+
     def test_only_null_and_empty_absent_exposure_types_are_equivalent(self):
         orch = make_orchestrator()
         absent = {"experiments": []}

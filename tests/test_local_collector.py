@@ -1485,7 +1485,7 @@ class EmptySelectionTest(unittest.TestCase):
 
 class LauncherCleanupTest(unittest.TestCase):
     def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust",
-                     existing=None, seeded_report=None, extra=(), effective=None):
+                     existing=None, seeded_report=None, extra=(), effective=None, compatibility=None):
         # The launcher runs from a temporary checkout copy, so the real release report is never touched.
         import shutil
         import subprocess
@@ -1553,8 +1553,9 @@ if args[0] == 'compose':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
 elif args[:2] == ['image', 'inspect']:
-    separator = '_' if os.environ['PROVIDER'] == 'podman' else '-'
-    assert args[2].startswith(os.environ['COMPOSE_PROJECT_NAME'] + separator), args
+    separator = os.environ['IMAGE_SEPARATOR']
+    assert args[2] in [os.environ['COMPOSE_PROJECT_NAME'] + separator + service
+                       for service in ('local-collector', 'orchestrator', 'swift-sdk', 'rust-sdk')], args
     if failure == 'missing-image' and args[2].endswith(separator + 'swift-sdk'):
         sys.exit(1)
 elif args[0] == 'ps':
@@ -1590,8 +1591,21 @@ with open(os.environ['STATE'], 'w') as out:
             if skip_build:
                 args.append("--skip-build")
             args.extend(extra)
+            compose_env = {key: "" for key in ("COMPOSE_COMPATIBILITY", "PODMAN_COMPOSE_DOCKER_COMPOSE_COMPAT")}
+            compose_env["PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT"] = "false"
+            if compatibility == "podman-docker":
+                compose_env.pop("PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT")
+                compose_env["PODMAN_COMPOSE_DOCKER_COMPOSE_COMPAT"] = "true"
+            elif compatibility == "podman-separator":
+                compose_env["PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT"] = "true"
+            elif compatibility == "docker":
+                compose_env["COMPOSE_COMPATIBILITY"] = "1"
+            separator = "_" if (provider == "podman") != bool(compatibility) else "-"
+            env = dict(os.environ, **compose_env)
+            if compatibility == "podman-docker":
+                env.pop("PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT", None)
             done = subprocess.run(args, capture_output=True, text=True, timeout=30,
-                                  env=dict(os.environ, PATH=f"{checkout}:{os.environ['PATH']}",
+                                  env=dict(env, IMAGE_SEPARATOR=separator, PATH=f"{checkout}:{os.environ['PATH']}",
                                            COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
                                            CALLS=calls_path, STATE=state_path))
             calls = []
@@ -1642,6 +1656,16 @@ with open(os.environ['STATE'], 'w') as out:
                     removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
                     self.assertCountEqual(removed, ["run-local-collector"] +
                                           [f"run-{sdk}-sdk" for sdk in selection.split(",")])
+
+    def test_skip_build_respects_compose_naming_compatibility(self):
+        for provider, setting in (("docker-v2.18", "docker"), ("podman", "podman-docker"),
+                                  ("podman", "podman-separator")):
+            with self.subTest(provider=provider, setting=setting):
+                done, calls, state, unrelated = self.run_launcher(provider, compatibility=setting)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                up = next(args for _, args in calls if args[0] == "compose" and args[5] == "up")
+                self.assertIn("--no-build", up)
+                self.assertEqual(state, unrelated)
 
     def test_skip_build_missing_image_fails_before_startup(self):
         for provider in ("docker-v2.18", "podman"):

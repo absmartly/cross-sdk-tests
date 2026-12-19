@@ -29,10 +29,16 @@ COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
 if [ "$SKIP_BUILD" = true ]; then
-  # Podman Compose uses underscores for implicit image names; Docker Compose uses hyphens.
   compose_version=$("${COMPOSE[@]}" version 2>&1)
   separator=-
-  if [[ "$compose_version" == *podman-compose* ]]; then separator=_; fi
+  if [[ "$compose_version" == *podman-compose* ]]; then
+    separator=_
+    compatibility=${PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT-${PODMAN_COMPOSE_DOCKER_COMPOSE_COMPAT:-}}
+    case "${compatibility,,}" in true|1) separator=- ;; esac
+  else
+    compatibility=${COMPOSE_COMPATIBILITY:-}
+    case "${compatibility,,}" in true|1|t) separator=_ ;; esac
+  fi
   for service in local-collector $SERVICES orchestrator; do
     image="${COMPOSE_PROJECT_NAME}${separator}${service}"
     if ! docker image inspect "$image" >/dev/null 2>&1; then

@@ -458,6 +458,7 @@ def _expected_exposure(data: Dict[str, Any], exposures: Any) -> Dict[str, Any]:
 
 
 QueuedExposure = Tuple[Dict[str, Any], Optional[Dict[str, Any]]]
+PublishContexts = Dict[int, List[Optional[Dict[str, Any]]]]
 
 
 def _take_queued_context(exposure: Dict[str, Any], queued: List[QueuedExposure],
@@ -471,7 +472,7 @@ def _take_queued_context(exposure: Dict[str, Any], queued: List[QueuedExposure],
 
 
 def _publish_contexts(events: Any, queued: List[QueuedExposure],
-                      context_data: Optional[Dict[str, Any]]) -> Dict[int, List[Optional[Dict[str, Any]]]]:
+                      context_data: Optional[Dict[str, Any]]) -> PublishContexts:
     """Resolve publish snapshots in wire order before matching unordered expectations."""
     snapshots = {}
     for event in events if isinstance(events, list) else ():
@@ -517,8 +518,9 @@ def _matching_experiments(data, expected, context_data):
 
 
 def _is_switchback_exposure(data, expected, context_data):
-    return any(e.get("randomizationType") == "switchback"
-               for e in _matching_experiments(data, expected, context_data) or ())
+    return (_holdout_unit_types(data, expected, context_data) is None
+            and any(e.get("randomizationType") == "switchback"
+                    for e in _matching_experiments(data, expected, context_data) or ()))
 
 
 def _exposure_unit_type(
@@ -650,6 +652,7 @@ def observation_for_step(
     action: str, actual: Any, expected: Dict[str, Any], ordered: bool = False, *,
     context_data: Optional[Dict[str, Any]] = None,
     queued_exposures: Sequence[QueuedExposure] = (),
+    publish_contexts: Optional[PublishContexts] = None,
 ) -> str:
     """Normalized, comparable view of what an SDK returned for one step.
 
@@ -680,7 +683,8 @@ def observation_for_step(
     events = actual.get("events", MISSING)
     if isinstance(events, list):
         events_obs = []
-        publish_contexts = _publish_contexts(events, list(queued_exposures), context_data)
+        if publish_contexts is None:
+            publish_contexts = _publish_contexts(events, list(queued_exposures), context_data)
         expected_events = expected.get("events") if isinstance(expected, dict) else None
         expected_events = [e for e in expected_events if isinstance(e, dict)] if isinstance(expected_events, list) else []
         exposures = [e.get("data") for e in expected_events if e.get("type") == "exposure" and isinstance(e.get("data"), dict)]
@@ -1724,6 +1728,9 @@ class TestOrchestrator:
                 elif action == "refresh" and not context_failed and "newData" in params:
                     context_data = params["newData"]
 
+                publish_contexts = _publish_contexts(
+                    data.get("events") if isinstance(data, dict) else None, queued_exposures, context_data)
+
                 # Negotiation first: when the context server served this step an
                 # encoding the negotiation would not choose, the response (e.g.
                 # 200 with failed: true) is not judged as the SDK's. A recorder
@@ -1736,7 +1743,7 @@ class TestOrchestrator:
                     if not harness_exc.served_fault:
                         failures.extend(self.validate_step(
                             step_index, action, data, expected, responses, context_data=context_data,
-                            queued_exposures=queued_exposures
+                            publish_contexts=publish_contexts
                         ))
                     raise
                 # Unordered steps record their events in expected order, so references
@@ -1747,7 +1754,7 @@ class TestOrchestrator:
                 step_failures = self.validate_step(
                     step_index, action, data, expected, responses,
                     reference_events=reference_events, context_data=context_data,
-                    queued_exposures=queued_exposures,
+                    publish_contexts=publish_contexts,
                 )
                 if step_failures:
                     failures.extend(step_failures)
@@ -1760,9 +1767,8 @@ class TestOrchestrator:
                 observations[step_index] = (
                     action,
                     observation_for_step(action, data, expected, ordered=expected.get("orderedResult", False),
-                                         context_data=context_data, queued_exposures=queued_exposures),
+                                         context_data=context_data, publish_contexts=publish_contexts),
                 )
-                _publish_contexts(data.get("events") if isinstance(data, dict) else None, queued_exposures, context_data)
 
             except HarnessError as exc:
                 # The context server's control API failed: the harness, not the
@@ -1807,11 +1813,12 @@ class TestOrchestrator:
                     error_msg = str(exc)
 
                 if isinstance(error_body, dict):
+                    publish_contexts = _publish_contexts(error_body.get("events"), queued_exposures, context_data)
                     observations[step_index] = (
                         action,
                         observation_for_step(
                             action, {"result": "<error>", "events": error_body.get("events", MISSING)}, expected,
-                            context_data=context_data, queued_exposures=queued_exposures
+                            context_data=context_data, publish_contexts=publish_contexts
                         ),
                     )
                     failures.extend(
@@ -1821,10 +1828,9 @@ class TestOrchestrator:
                             error_body.get("events", MISSING),
                             expected,
                             context="events on error response: ",
-                            context_data=context_data, queued_exposures=queued_exposures,
+                            context_data=context_data, publish_contexts=publish_contexts,
                         )
                     )
-                    _publish_contexts(error_body.get("events"), queued_exposures, context_data)
                 else:
                     failures.append(
                         {
@@ -1948,6 +1954,7 @@ class TestOrchestrator:
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
         queued_exposures: Sequence[QueuedExposure] = (),
+        publish_contexts: Optional[PublishContexts] = None,
     ) -> List[Dict[str, Any]]:
         failures: List[Dict[str, Any]] = []
 
@@ -2014,6 +2021,7 @@ class TestOrchestrator:
             self.validate_events(
                 step_index, action, actual_events, expected, prior_responses=prior_responses,
                 reference_events=reference_events, context_data=context_data, queued_exposures=queued_exposures,
+                publish_contexts=publish_contexts,
             )
         )
         return failures
@@ -2030,6 +2038,7 @@ class TestOrchestrator:
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
         queued_exposures: Sequence[QueuedExposure] = (),
+        publish_contexts: Optional[PublishContexts] = None,
     ) -> List[Dict[str, Any]]:
         """Check a response's events window against the step's `events`."""
         failures: List[Dict[str, Any]] = []
@@ -2084,7 +2093,8 @@ class TestOrchestrator:
             )
             return failures
 
-        publish_contexts = _publish_contexts(actual_events, list(queued_exposures), context_data)
+        if publish_contexts is None:
+            publish_contexts = _publish_contexts(actual_events, list(queued_exposures), context_data)
 
         def check_event(i: int, actual_event: Any, expected_event: Any, fail: Callable[[str, Any, Any], None]) -> None:
             if not isinstance(expected_event, dict):
