@@ -1401,7 +1401,7 @@ class E2ERunner:
                 return None
             try:
                 out.append({"variant": v.get("variant"), "unit_count": int(units), "count": int(count)})
-            except (OverflowError, ValueError):  # inf or NaN from a count beyond the float range
+            except (OverflowError, ValueError):  # inf (a count beyond the float range) or NaN
                 return None
         return out
 

@@ -1202,14 +1202,14 @@ class WrapperResponseTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("invalid /context response", errors[0])
 
-
     def test_a_too_deep_context_response_is_a_reported_wrapper_failure(self):
-        # json() on a body nested past the parser's recursion limit raises RecursionError (Python 3.11).
+        # json() on a body nested past the parser's recursion limit raises RecursionError.
         created = mock.Mock(status_code=200, text="[[[", json=mock.Mock(side_effect=RecursionError("too deep")))
         with mock.patch.object(gate.requests, "post", return_value=created), mock.patch.object(gate.requests, "delete"):
             errors = gate.drive("javascript", "http://w", gate.plan("r", "javascript")[:2])
         self.assertEqual(len(errors), 2)  # the next case still runs
         self.assertIn("invalid /context response", errors[0])
+
 
 class CollectorEndToEndTest(unittest.TestCase):
     """The plan through the real collector server: what it stores is what the gate judges."""

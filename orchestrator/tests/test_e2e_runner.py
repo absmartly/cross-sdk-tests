@@ -456,9 +456,10 @@ def test_revenue_sum_exceeds_aggregate_fails(monkeypatch):
         assert "sum of per-SDK revenue (1500) exceeds" in results["sdks"][s]["note"]
 
 
-@pytest.mark.parametrize("count", ["1e999", "-1e999"])
+@pytest.mark.parametrize("count", ["1e999", "-1e999", "NaN"])
 def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, count):
-    # json.loads reads 1e999 as inf; int(inf) raises OverflowError. The aggregate is unavailable, not a crash.
+    # json.loads reads 1e999 as inf and NaN as nan; int() raises OverflowError or ValueError. The aggregate is
+    # unavailable, not a crash.
     bad = (0, json.dumps([metric_result([(143, 76), (157, 74)])]).replace("143", count, 1))
     results, _ = verify(monkeypatch, bad, SEGMENTS_OK)
     assert set(results["sdks"]) == set(SDKS)
