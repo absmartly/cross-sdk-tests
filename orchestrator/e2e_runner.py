@@ -1637,7 +1637,7 @@ class E2ERunner:
         # would pass everyone. Either condition below fails every segmented SDK.
         seg_warning: Optional[str] = None
         exp_actuals = [self._measured_counts(m)[0] or 0 for m in segmented.values()]
-        if len(exp_actuals) >= 2 and agg_participants:
+        if len(exp_actuals) >= 2 and (agg_participants or 0) > 0:
             # Planned volumes are identical across SDKs, so key off the actuals
             # collapsing onto the aggregate, not off expected variance.
             if len(set(exp_actuals)) == 1 and exp_actuals[0] == agg_participants:

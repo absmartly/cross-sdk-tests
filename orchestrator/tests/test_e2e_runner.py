@@ -9,6 +9,7 @@ revenue metric). Source: absmartly/cli src/api-client/metric-results.ts
 """
 
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -286,12 +287,24 @@ def test_wrapper_errors_fail_even_with_matching_counts(monkeypatch):
     assert "track=2" in results["sdks"]["php"]["note"]
 
 
-def test_aggregate_zero_is_informational_when_segments_verify(monkeypatch):
+def test_aggregate_zero_is_informational_when_segments_verify(monkeypatch, capsys):
     results, _ = verify(
         monkeypatch, ok([(0, 0), (0, 0)]),
         {"java": ok(JAVA_6143), "php": ok(PHP_OK), "dotnet": ok(DOTNET_OK)},
     )
     assert results["aggregate"]["pass"] is False
+    assert results["overall_pass"] is True
+    # A measured zero prints as 0, not as unavailable.
+    assert "participants 0/300, goals 0/150" in re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+
+
+def test_a_non_positive_aggregate_skips_the_filter_trust_checks(monkeypatch):
+    # Only a positive aggregate can expose an ignored filter; a nonsensical negative one must not fail every SDK.
+    results, _ = verify(
+        monkeypatch, ok([(-5, 0), (0, 0)]),
+        {"java": ok(JAVA_6143), "php": ok(PHP_OK), "dotnet": ok(DOTNET_OK)},
+    )
+    assert all(results["sdks"][s]["status"] == "ok" for s in ("java", "php", "dotnet"))
     assert results["overall_pass"] is True
 
 
@@ -466,7 +479,7 @@ def test_aggregate_count_beyond_float_range_keeps_the_report(monkeypatch, capsys
     assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
     # Reported as unavailable, not as a measured zero.
     assert results["aggregate"]["actual_participants"] is None
-    assert "participants ?/" in capsys.readouterr().out
+    assert "participants ?/300, goals ?/150" in re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
 
 
 @pytest.mark.parametrize("bad", ['{"a": ' * 100000 + "1" + "}" * 100000, '[{"x": ' + "9" * 5000 + "}]"])
