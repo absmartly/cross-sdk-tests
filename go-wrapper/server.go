@@ -242,6 +242,7 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func capabilitiesHandler(w http.ResponseWriter, r *http.Request) {
+	switchback := switchbackSupported()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]bool{"diagnostics": true,
 		"diagnosticsUtf8":       true,
@@ -271,10 +272,10 @@ func capabilitiesHandler(w http.ResponseWriter, r *http.Request) {
 		"xAgentHeader":                    true,
 		"holdouts":                        holdoutsSupported(),
 		"holdout_arms":                    holdoutArmsSupported(),
-		"switchback":                      switchbackSupported(),
+		"switchback":                      switchback,
 		"sharedVariableKeys":              sharedVariableKeysSupported(),
 		// The switchback battery checks that a float attribute keys no cluster (switchback.go).
-		"integralFloatAttributes": switchbackSupported(),
+		"integralFloatAttributes": switchback,
 	})
 }
 

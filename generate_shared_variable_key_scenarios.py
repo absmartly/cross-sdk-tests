@@ -539,14 +539,18 @@ def project_event(event, include_rule_override=False):
     raise SystemExit(f"unexpected {kind} event from the reference")
 
 
+def scenario_context(s):
+    data = {"experiments": s["experiments"]}
+    if s["holdouts"]:
+        data["holdouts"] = s["holdouts"]
+    return data
+
+
 def record(s, base_url):
     import requests
 
     payload = f"{base_url}/context_payload/svk-{uuid.uuid4()}"
-    data = {"experiments": s["experiments"]}
-    if s["holdouts"]:
-        data["holdouts"] = s["holdouts"]
-    requests.put(payload, json={"data": data}, timeout=5).raise_for_status()
+    requests.put(payload, json={"data": scenario_context(s)}, timeout=5).raise_for_status()
     create_params = {"units": s["units"], "options": {"publishDelay": -1, "refreshPeriod": 0}}
     response = requests.post(f"{base_url}/context", json={"endpoint": payload, **create_params}, timeout=10)
     response.raise_for_status()
@@ -580,15 +584,12 @@ def build_group(base_url):
     ensure_reference_wrapper(base_url)
     group = []
     for i, s in enumerate(specs()):
-        context_data = {"experiments": s["experiments"]}
-        if s["holdouts"]:
-            context_data["holdouts"] = s["holdouts"]
         scenario = {
             "name": f"{FIRST_NUMBER + i}{GROUP_MARKER}{s['title']}",
             "description": f"{s['description']} Expected results recorded from java-sdk {JAVA_SDK_COMMIT[:8]} "
                            "(core-api Context.getVariableAssignment).",
             "requires": [CAPABILITY] + (s["requires"] or []),
-            "contextData": context_data,
+            "contextData": scenario_context(s),
             "steps": record(s, base_url),
         }
         group.append(scenario)

@@ -509,6 +509,18 @@ def _holdout_unit_types(data: Dict[str, Any], expected: Dict[str, Any],
             and isinstance(e.get("holdoutIds"), list) and ids & set(e["holdoutIds"])}
 
 
+def _matching_experiments(data, expected, context_data):
+    experiments = context_data.get("experiments") if isinstance(context_data, dict) else None
+    if not isinstance(experiments, list) or not all(isinstance(e, dict) for e in experiments):
+        return None
+    return [e for e in experiments if _same_exposure(data, e) or _same_exposure(expected, e)]
+
+
+def _is_switchback_exposure(data, expected, context_data):
+    return any(e.get("randomizationType") == "switchback"
+               for e in _matching_experiments(data, expected, context_data) or ())
+
+
 def _exposure_unit_type(
     data: Dict[str, Any], expected: Dict[str, Any], context_data: Optional[Dict[str, Any]]
 ) -> Any:
@@ -518,13 +530,13 @@ def _exposure_unit_type(
     context does not define, or one defined without a unitType. Neither the SDK's
     unit nor the expectation (omitted or explicitly null/empty) proves it.
     """
-    experiments = context_data.get("experiments") if isinstance(context_data, dict) else None
-    usable = isinstance(experiments, list) and all(isinstance(e, dict) for e in experiments)
-    known = [e for e in experiments if _same_exposure(data, e) or _same_exposure(expected, e)] if usable else []
+    known = _matching_experiments(data, expected, context_data)
+    if known is None or any(e.get("randomizationType") == "switchback" for e in known):
+        return MISSING
     real_types = [e["unitType"] for e in known if e.get("unitType") not in (None, "")]
     if real_types:
         return real_types[0]
-    if usable and (known or any(data.get(key) not in (None, "") for key in ("id", "name"))):
+    if known or any(data.get(key) not in (None, "") for key in ("id", "name")):
         return None
     return MISSING
 
@@ -2102,6 +2114,8 @@ class TestOrchestrator:
             actual_data = actual_event.get("data", MISSING)
             expected_data = expected_event.get("data", {})
             if actual_type == "exposure" and isinstance(actual_data, dict) and isinstance(expected_data, dict):
+                if expected_data.get("unit") in (None, "") and _is_switchback_exposure(actual_data, expected_data, context_data):
+                    fail(f"events[{i}].data.unit", "an explicit switchback serving unit in the scenario", MISSING)
                 actual_data, expected_data = _exposure_comparison(actual_data, expected_data, context_data)
             if actual_type == "publish" and isinstance(actual_data, dict) and isinstance(expected_data, dict):
                 # Even a partial publish expectation must not hide a real type
@@ -2136,6 +2150,9 @@ class TestOrchestrator:
                             for j, (a, e) in enumerate(zip(actual_value, expected_value)):
                                 if isinstance(a, dict) and isinstance(e, dict):
                                     snapshot = snapshots[j] if snapshots is not None else context_data
+                                    if e.get("unit") in (None, "") and _is_switchback_exposure(a, e, snapshot):
+                                        fail(f"events[{i}].data.exposures[{j}].unit",
+                                             "an explicit switchback serving unit in the scenario", MISSING)
                                     a, e = _exposure_comparison(a, e, snapshot)
                                 if not values_match(a, e):
                                     fail(f"events[{i}].data.exposures[{j}]", e, actual_value[j])

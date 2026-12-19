@@ -28,7 +28,21 @@ rm -f test-results/local-collector.json
 COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
-[ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
+if [ "$SKIP_BUILD" = true ]; then
+  # Podman Compose uses underscores for implicit image names; Docker Compose uses hyphens.
+  compose_version=$("${COMPOSE[@]}" version 2>&1)
+  separator=-
+  if [[ "$compose_version" == *podman-compose* ]]; then separator=_; fi
+  for service in local-collector $SERVICES orchestrator; do
+    image="${COMPOSE_PROJECT_NAME}${separator}${service}"
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+      echo "Missing local image $image for --skip-build; run without --skip-build first" >&2
+      exit 1
+    fi
+  done
+else
+  "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
+fi
 # Keep the shared csdk images and unrelated services. Both Compose providers label containers
 # this way; engine-level removal avoids version-specific scoped down / rm support.
 run_ids() {
@@ -66,7 +80,17 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-"${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
+up_flags=()
+if [ "$SKIP_BUILD" = true ]; then up_flags+=(--no-build); fi
+if "${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES; then
+  :
+else
+  status=$?
+  if [ "$SKIP_BUILD" = true ]; then
+    echo "Cannot start existing images in --skip-build mode; check the images or run without --skip-build" >&2
+  fi
+  exit "$status"
+fi
 PREEXISTING=" "
 for service in $SERVICES; do
   ready=false

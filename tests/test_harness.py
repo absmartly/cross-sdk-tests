@@ -1100,6 +1100,22 @@ class HoldoutExposureContextTests(unittest.TestCase):
 
 
 class AbsentExposureUnitTests(unittest.TestCase):
+    def test_switchback_exposure_requires_explicit_serving_unit(self):
+        identity = {"id": 1, "name": "switchback"}
+        context = {"experiments": [{**identity, "randomizationType": "switchback",
+                                    "unitType": "user_id", "switchbackClusters": {"store_id": "city"}}]}
+        for publish in (False, True):
+            for explicit in (False, True):
+                for unit in ("store_id", "user_id", "", None):
+                    with self.subTest(publish=publish, explicit=explicit, unit=unit):
+                        expected = self.response({**identity, **({"unit": "store_id"} if explicit else {})}, publish)
+                        actual = self.response({**identity, "unit": unit}, publish)
+                        failures = make_orchestrator().validate_step(
+                            0, "publish" if publish else "treatment", actual, expected, context_data=context)
+                        self.assertEqual(not failures, explicit and unit == "store_id", failures)
+                        if not explicit:
+                            self.assertIn("explicit switchback serving unit", str(failures))
+
     def test_only_null_and_empty_absent_exposure_types_are_equivalent(self):
         orch = make_orchestrator()
         absent = {"experiments": []}
@@ -1969,7 +1985,7 @@ class StaticRepoChecks(unittest.TestCase):
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
         "python-wrapper/server.py": "'integralFloatAttributes': switchback\n",
         "php-wrapper/server.php": "'integralFloatAttributes' => SwitchbackSelfTest::run()",
-        "go-wrapper/server.go": '"integralFloatAttributes": switchbackSupported()',
+        "go-wrapper/server.go": ('"integralFloatAttributes": switchback,', "switchback := switchbackSupported()"),
         "rust-wrapper/src/main.rs": '"integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)',
         "cpp-wrapper/server.cpp": '{"integralFloatAttributes", switchback_self_test::switchback()}',
         "elixir-wrapper/lib/elixir_wrapper/router.ex": "integralFloatAttributes: ElixirWrapper.SwitchbackSelfTest.switchback?()",

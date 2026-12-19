@@ -1525,6 +1525,8 @@ if args[0] == 'compose':
         sys.exit('down accepts no service arguments')
     if command == 'rm' and os.environ['PROVIDER'] == 'podman':
         sys.exit('podman-compose has no rm subcommand')
+    if command == 'version':
+        print('podman-compose version 1.5.0' if os.environ['PROVIDER'] == 'podman' else 'Docker Compose version v2.18.0')
     if command == 'up':
         # Rejected before creating anything, e.g. a selected service missing from the Compose file.
         if failure == 'up-before-create':
@@ -1533,7 +1535,7 @@ if args[0] == 'compose':
         # Succeeds but keeps existing containers; successful up makes them this run's.
         if failure == 'up-keeps-existing':
             sys.exit(0)
-        for service in params[2:]:
+        for service in (param for param in params if not param.startswith("-")):
             # --force-recreate replaces any existing container for the service with a new one.
             state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
             state['run-' + service] = [project, service]
@@ -1550,6 +1552,11 @@ if args[0] == 'compose':
         if failure == 'probe+logs':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
+elif args[:2] == ['image', 'inspect']:
+    separator = '_' if os.environ['PROVIDER'] == 'podman' else '-'
+    assert args[2].startswith(os.environ['COMPOSE_PROJECT_NAME'] + separator), args
+    if failure == 'missing-image' and args[2].endswith(separator + 'swift-sdk'):
+        sys.exit(1)
 elif args[0] == 'ps':
     assert args[1:3] == ['--all', '--quiet'], args
     assert args[3] == args[5] == '--filter' and len(args) == 7, args
@@ -1628,11 +1635,22 @@ with open(os.environ['STATE'], 'w') as out:
                     self.assertTrue(all(call_project == project for call_project, _ in calls))
                     compose_commands = [args[5] for _, args in calls if args[0] == "compose"]
                     self.assertEqual("build" in compose_commands, not skip_build)
+                    up = next(args for _, args in calls if args[:1] == ["compose"] and args[5] == "up")
+                    self.assertEqual("--no-build" in up, skip_build)
                     self.assertNotIn("down", compose_commands)
                     self.assertNotIn("rm", compose_commands)
                     removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
                     self.assertCountEqual(removed, ["run-local-collector"] +
                                           [f"run-{sdk}-sdk" for sdk in selection.split(",")])
+
+    def test_skip_build_missing_image_fails_before_startup(self):
+        for provider in ("docker-v2.18", "podman"):
+            with self.subTest(provider=provider):
+                done, calls, state, unrelated = self.run_launcher(provider, failure="missing-image")
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("Missing local image", done.stderr)
+                self.assertNotIn("up", [args[5] for _, args in calls if args[0] == "compose"])
+                self.assertEqual(state, unrelated)
 
     def test_a_wrapper_that_never_becomes_ready_reports_why_before_cleanup(self):
         done, calls, state, unrelated = self.run_launcher("podman", failure="probe", selection="swift")

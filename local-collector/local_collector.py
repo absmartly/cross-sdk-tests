@@ -97,9 +97,9 @@ class Store:
         with self.lock:
             self.requests.append(record)
 
-    def snapshot(self):
+    def snapshot(self, log):
         with self.lock:
-            return list(self.publishes), list(self.requests)
+            return list(self.publishes if log == "publishes" else self.requests)
 
     def clear(self):
         with self.lock:
@@ -298,9 +298,9 @@ def make_handler(store):
             if path == "/health":
                 return self._send(200, {"ok": True})
             if path == "/publishes":
-                return self._send(200, {"publishes": store.snapshot()[0]})
+                return self._send(200, {"publishes": store.snapshot("publishes")})
             if path == "/requests":
-                return self._send(200, {"requests": store.snapshot()[1]})
+                return self._send(200, {"requests": store.snapshot("requests")})
             if _strip_prefix(path) == "/context":
                 store.add_request({"method": "GET", "path": self.path, "headers": self._headers(),
                                    "receivedAt": int(time.time() * 1000)})
