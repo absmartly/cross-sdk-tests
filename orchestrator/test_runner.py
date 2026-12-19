@@ -465,6 +465,10 @@ def _take_queued_context(exposure: Dict[str, Any], queued: List[QueuedExposure],
                          current: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Use the oldest matching exposure's definitions, not its reported unit."""
     for index, (recorded, snapshot) in enumerate(queued):
+        # Experiment and holdout IDs are in separate namespaces.
+        names = exposure.get("name"), recorded.get("name")
+        if all(names) and names[0] != names[1]:
+            continue
         if _same_exposure(exposure, recorded):
             del queued[index]
             return snapshot

@@ -28,27 +28,7 @@ rm -f test-results/local-collector.json
 COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
-if [ "$SKIP_BUILD" = true ]; then
-  compose_version=$("${COMPOSE[@]}" version 2>&1)
-  separator=-
-  if [[ "$compose_version" == *podman-compose* ]]; then
-    separator=_
-    compatibility=${PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT-${PODMAN_COMPOSE_DOCKER_COMPOSE_COMPAT:-}}
-    case "${compatibility,,}" in true|1) separator=- ;; esac
-  else
-    compatibility=${COMPOSE_COMPATIBILITY:-}
-    case "${compatibility,,}" in true|1|t) separator=_ ;; esac
-  fi
-  for service in local-collector $SERVICES orchestrator; do
-    image="${COMPOSE_PROJECT_NAME}${separator}${service}"
-    if ! docker image inspect "$image" >/dev/null 2>&1; then
-      echo "Missing local image $image for --skip-build; run without --skip-build first" >&2
-      exit 1
-    fi
-  done
-else
-  "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
-fi
+[ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
 # Keep the shared csdk images and unrelated services. Both Compose providers label containers
 # this way; engine-level removal avoids version-specific scoped down / rm support.
 run_ids() {
@@ -58,15 +38,19 @@ run_ids() {
 }
 # Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
 # up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
+managed_services="$SERVICES"
+reuse_config=
+if [ "$SKIP_BUILD" = true ]; then managed_services+=" orchestrator"; fi
+managed_services+=" local-collector"
 PREEXISTING=" "
-for service in $SERVICES local-collector; do
+for service in $managed_services; do
   ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
   for id in $ids; do PREEXISTING="$PREEXISTING$id "; done
 done
 cleanup() {
   local status=$? cleanup_status=0 service ids id remove
   # Wrappers depend on the collector; Podman requires dependents to be removed first.
-  for service in $SERVICES local-collector; do
+  for service in $managed_services; do
     if ids=$(run_ids "$service"); then
       remove=""
       for id in $ids; do
@@ -83,19 +67,34 @@ cleanup() {
     echo "Local collector cleanup failed; selected run containers may remain (the run fails regardless of the event report)" >&2
     [ "$status" -ne 0 ] || status=1
   fi
+  if [ -n "$reuse_config" ]; then rm -f "$reuse_config"; fi
   exit "$status"
 }
 trap cleanup EXIT
-up_flags=()
-if [ "$SKIP_BUILD" = true ]; then up_flags+=(--no-build); fi
-if "${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES; then
-  :
-else
-  status=$?
-  if [ "$SKIP_BUILD" = true ]; then
-    echo "Cannot start existing images in --skip-build mode; check the images or run without --skip-build" >&2
+if [ "$SKIP_BUILD" = true ]; then
+  # Let Compose resolve the image names. Creation without starting also catches
+  # missing images before Podman Compose can wait on an uncreated dependency.
+  reuse_config=$(mktemp --suffix=.yml)
+  {
+    echo 'services:'
+    for service in $managed_services; do
+      printf '  %s:\n    pull_policy: never\n' "$service"
+    done
+  } > "$reuse_config"
+  COMPOSE+=(-f "$reuse_config")
+  if "${COMPOSE[@]}" up --no-start --no-deps --force-recreate --no-build $managed_services; then
+    for service in local-collector $SERVICES; do
+      ids=$(run_ids "$service")
+      [ -n "$ids" ] || { echo "No container created for $service in --skip-build mode" >&2; exit 1; }
+      docker start $ids >/dev/null
+    done
+  else
+    status=$?
+    echo 'Cannot create containers from local images in --skip-build mode; check the Compose output or run without --skip-build' >&2
+    exit "$status"
   fi
-  exit "$status"
+else
+  "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
 fi
 PREEXISTING=" "
 for service in $SERVICES; do

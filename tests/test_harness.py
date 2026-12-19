@@ -1407,6 +1407,25 @@ class AbsentExposureUnitTests(unittest.TestCase):
                     observation = json.loads(orch.step_observations[scenario["name"]]["alpha"][len(replies) - 1][1])
                     self.assertEqual(observation["events"][0]["data"]["exposures"][0]["unit"], "")
 
+    def test_published_holdout_and_experiment_with_same_id_keep_distinct_snapshots(self):
+        holdout = {"id": 11, "name": "holdout"}
+        experiment = {"id": 11, "name": "experiment"}
+        old = {"holdouts": [holdout], "experiments": [
+            {"id": 1, "name": "covered", "unitType": "session_id", "holdoutIds": [11]},
+        ]}
+        new = {"experiments": [{**experiment, "unitType": "user_id"}]}
+        queued = [(holdout, old), (experiment, new)]
+        exposures = [{**experiment, "unit": "user_id"}, {**holdout, "unit": "session_id"}]
+        actual = self.response(exposures[0], publish=True)
+        actual["events"][0]["data"]["exposures"] = exposures
+        expected = {"events": [{"type": "publish", "data": {"exposures": [experiment, holdout]}}]}
+        orch = make_orchestrator()
+        self.assertFalse(orch.validate_step(0, "publish", actual, expected,
+                                           context_data=new, queued_exposures=queued))
+        exposures[1]["unit"] = "user_id"
+        self.assertTrue(orch.validate_step(0, "publish", actual, expected,
+                                          context_data=new, queued_exposures=queued))
+
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {
             "units": [{"type": "session_id", "uid": "hashed-id"}],

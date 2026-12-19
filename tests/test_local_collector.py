@@ -1520,6 +1520,15 @@ with open(os.environ['STATE']) as src:
 failure = os.environ.get('FAILURE')
 if args[0] == 'compose':
     command, *params = args[5:]
+    reuse = command == '-f'
+    if reuse:
+        overlay, command, *params = params
+        with open(overlay) as src:
+            assert 'pull_policy: never' in src.read(), args
+        if command == 'up':
+            assert {'--no-start', '--no-deps', '--no-build'} <= set(params), args
+            if failure == 'missing-image':
+                sys.exit(1)
     # Model both reported incompatibilities; neither provider should need these commands.
     if command == 'down' and os.environ['PROVIDER'] == 'docker-v2.18':
         sys.exit('down accepts no service arguments')
@@ -1552,6 +1561,8 @@ if args[0] == 'compose':
         if failure == 'probe+logs':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
+elif args[0] == 'start':
+    assert all(cid in state for cid in args[1:]), args
 elif args[:2] == ['image', 'inspect']:
     separator = os.environ['IMAGE_SEPARATOR']
     assert args[2] in [os.environ['COMPOSE_PROJECT_NAME'] + separator + service
@@ -1647,14 +1658,14 @@ with open(os.environ['STATE'], 'w') as out:
                     self.assertEqual(done.returncode, 0, done.stderr)
                     self.assertEqual(state, unrelated)
                     self.assertTrue(all(call_project == project for call_project, _ in calls))
-                    compose_commands = [args[5] for _, args in calls if args[0] == "compose"]
+                    compose_commands = [(args[7] if args[5] == "-f" else args[5]) for _, args in calls if args[0] == "compose"]
                     self.assertEqual("build" in compose_commands, not skip_build)
-                    up = next(args for _, args in calls if args[:1] == ["compose"] and args[5] == "up")
+                    up = next(args for _, args in calls if args[:1] == ["compose"] and ("up" in args[5:]))
                     self.assertEqual("--no-build" in up, skip_build)
                     self.assertNotIn("down", compose_commands)
                     self.assertNotIn("rm", compose_commands)
                     removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
-                    self.assertCountEqual(removed, ["run-local-collector"] +
+                    self.assertCountEqual(removed, (["run-orchestrator"] if skip_build else []) + ["run-local-collector"] +
                                           [f"run-{sdk}-sdk" for sdk in selection.split(",")])
 
     def test_skip_build_respects_compose_naming_compatibility(self):
@@ -1663,7 +1674,7 @@ with open(os.environ['STATE'], 'w') as out:
             with self.subTest(provider=provider, setting=setting):
                 done, calls, state, unrelated = self.run_launcher(provider, compatibility=setting)
                 self.assertEqual(done.returncode, 0, done.stderr)
-                up = next(args for _, args in calls if args[0] == "compose" and args[5] == "up")
+                up = next(args for _, args in calls if args[0] == "compose" and ("up" in args[5:]))
                 self.assertIn("--no-build", up)
                 self.assertEqual(state, unrelated)
 
@@ -1672,8 +1683,8 @@ with open(os.environ['STATE'], 'w') as out:
             with self.subTest(provider=provider):
                 done, calls, state, unrelated = self.run_launcher(provider, failure="missing-image")
                 self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn("Missing local image", done.stderr)
-                self.assertNotIn("up", [args[5] for _, args in calls if args[0] == "compose"])
+                self.assertIn("Cannot create containers from local images", done.stderr)
+                self.assertFalse(any(args[0] == "start" for _, args in calls))
                 self.assertEqual(state, unrelated)
 
     def test_a_wrapper_that_never_becomes_ready_reports_why_before_cleanup(self):
@@ -1684,7 +1695,7 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertIn("early probe line 29", done.stderr)
         self.assertNotIn("early probe line 10", done.stderr)
         self.assertIn("wrapper log for swift-sdk: LoadError", done.stderr)
-        engine = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
+        engine = [(args[7] if args[5] == "-f" else args[5]) if args[0] == "compose" else args[0] for _, args in calls]
         self.assertLess(engine.index("logs"), engine.index("rm"), "logs are read before teardown")
         self.assertNotIn("local_collector_gate.py", json.dumps(calls))
         self.assertEqual(state, unrelated)
@@ -1727,7 +1738,7 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertEqual(done.returncode, 37, done.stderr)
         self.assertEqual(state, {**unrelated, "existing-go": ["csdk", "go-sdk"]})
         removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
-        self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk"])
+        self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk", "run-orchestrator"])
 
     def test_a_successful_run_removes_the_selected_containers_it_recreated(self):
         existing = {"existing-rust": ["csdk", "rust-sdk"]}
@@ -1789,7 +1800,7 @@ with open(os.environ['STATE'], 'w') as out:
         done, calls, state, unrelated = self.run_launcher("podman", failure="ps-before-up")
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn("Cannot list existing", done.stderr)
-        commands = [args[5] if args[0] == "compose" else args[0] for _, args in calls]
+        commands = [(args[7] if args[5] == "-f" else args[5]) if args[0] == "compose" else args[0] for _, args in calls]
         self.assertNotIn("up", commands)
         self.assertNotIn("rm", commands)
         self.assertEqual(state, unrelated)
