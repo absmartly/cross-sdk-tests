@@ -495,14 +495,15 @@ def test_non_finite_segment_revenue_is_unverified(monkeypatch, java_revenue):
 
 @pytest.mark.parametrize("aggregate", ["healthy", "unavailable"])
 def test_a_cross_sdk_revenue_sum_that_overflows_keeps_the_report(monkeypatch, capsys, aggregate):
-    # Every SDK's revenue is finite, but their sum is not. The per-SDK results stay; the combined total is unusable.
     per_sdk = {"java": rev([1e308, 0]), "php": rev([1e308, 0]), "dotnet": rev([250.5, 250])}
     revenue_aggregate = rev([750, 750]) if aggregate == "healthy" else (0, "not json")
     results, _ = verify(monkeypatch, AGG_OK, SEGMENTS_OK, revenue_per_sdk=per_sdk, revenue_aggregate=revenue_aggregate)
     assert set(results["sdks"]) == set(SDKS)
     assert results["sdks"]["dotnet"]["revenue"]["actual"] == 500.5
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
-    assert "?/" in out and "partial/unverified" in out
+    total_row = next(line for line in out.splitlines() if line.strip().startswith("TOTAL"))
+    assert "?/1500 FAIL (partial/unverified)" in total_row
+    assert "? means the total is unavailable" in out
 
 
 def test_an_all_integer_cross_sdk_revenue_sum_that_overflows_keeps_the_report(monkeypatch, capsys):
@@ -517,7 +518,19 @@ def test_an_aggregate_participant_count_beyond_the_float_range_keeps_the_report(
     agg = (0, json.dumps([metric_result([(1, 76), (157, 74)])]).replace('"unit_count": 1,', f'"unit_count": {units},', 1))
     results, _ = verify(monkeypatch, agg, SEGMENTS_OK)
     assert set(results["sdks"]) == set(SDKS)
+    assert all(results["sdks"][s]["status"] == "ok" for s in SDKS)
     assert results["aggregate"]["pass"] is False
+
+
+def test_the_over_publish_tolerance_holds_for_huge_counts(monkeypatch):
+    # A huge aggregate keeps its 5% headroom: healthy SDKs still verify and only the oversized one fails.
+    huge = 175 * 10 ** 306
+    agg = (0, json.dumps([metric_result([(huge, 76), (157, 74)])]))
+    segments = dict(SEGMENTS_OK, java=ok([(178 * 10 ** 306, 27), (56, 23)]))
+    results, _ = verify(monkeypatch, agg, segments)
+    assert results["sdks"]["php"]["status"] == "ok" and results["sdks"]["dotnet"]["status"] == "ok"
+    assert results["sdks"]["java"]["status"] == "fail"
+    assert E2ERunner._upper_bound(huge) == huge * 105 // 100
 
 
 def test_huge_integer_aggregate_revenue_is_unavailable(monkeypatch):

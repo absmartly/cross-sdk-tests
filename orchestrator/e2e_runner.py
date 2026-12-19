@@ -22,6 +22,7 @@ from e2e_cases import AGENT_LANGUAGE, agent_ok, case_specs, eq_filter, exact_jso
 # allowance absorbs publish retries; anything above it is treated as an
 # over-publish (duplicate exposures/goals) and fails.
 OVER_PUBLISH_TOLERANCE = 1.05
+OVER_PUBLISH_PERCENT = 105  # OVER_PUBLISH_TOLERANCE as an integer percentage
 
 # Revenue metric on the `purchase` goal: goal_property summing the `amount`
 # property each tracked purchase carries. Its per-variant `count` is the summed
@@ -1436,11 +1437,11 @@ class E2ERunner:
 
     @staticmethod
     def _upper_bound(expected: int) -> int:
-        """Largest count that still passes for `expected` (the over-publish bound)."""
-        try:
-            return int(expected * OVER_PUBLISH_TOLERANCE)
-        except OverflowError:  # a count beyond the float range (a malformed backend response): no headroom
-            return expected
+        """Largest count that still passes for `expected` (the over-publish bound).
+
+        Integer arithmetic: the same as int(expected * OVER_PUBLISH_TOLERANCE) for real counts, and it cannot
+        overflow on a count beyond the float range."""
+        return expected * OVER_PUBLISH_PERCENT // 100
 
     def _within_tolerance(self, expected: int, actual: Optional[int]) -> bool:
         """Pass iff expected <= actual <= expected * OVER_PUBLISH_TOLERANCE.
@@ -1898,13 +1899,14 @@ class E2ERunner:
         total_exp = self._format_total(total_exp_expected, total_exp_actual, partially_unverified["exposures"])
         total_goal = self._format_total(total_goal_expected, total_goal_actual, partially_unverified["goals"])
         total_rev_actual = self._finite_sum(rev_actuals)
-        if total_rev_actual is None:  # each SDK's revenue is finite but their sum is not: no usable total
+        if total_rev_actual is None:
             partially_unverified["revenue"] = True
         total_rev = self._format_total(total_rev_expected, total_rev_actual, partially_unverified["revenue"])
 
         print(f"  {Colors.BOLD}{'TOTAL':<{col_sdk}}{Colors.RESET}{total_exp:<{col_data}}{total_goal:<{col_data}}{total_rev:<{col_data}}")
         if any(partially_unverified.values()):
-            print(f"  {Colors.YELLOW}(Partial TOTAL actuals exclude unverified measurements — lower bounds){Colors.RESET}")
+            print(f"  {Colors.YELLOW}(Partial TOTAL actuals exclude unverified measurements — lower bounds; "
+                  f"? means the total is unavailable){Colors.RESET}")
         print()
 
         skipped = sorted(name for name, row in sdks.items() if row.get("status") == "skipped")
