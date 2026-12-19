@@ -1812,6 +1812,7 @@ class TestOrchestrator:
                             context_data=context_data, queued_exposures=queued_exposures,
                         )
                     )
+                    _publish_contexts(error_body.get("events"), queued_exposures, context_data)
                 else:
                     failures.append(
                         {

@@ -1258,9 +1258,9 @@ class AbsentExposureUnitTests(unittest.TestCase):
         import requests
         orch = make_orchestrator(sdks={"alpha": "http://alpha"})
         replies = []
-        for body in bodies:
+        for index, body in enumerate(bodies):
             response = requests.Response()
-            response.status_code = status
+            response.status_code = status[index] if isinstance(status, tuple) else status
             response._content = json.dumps(body).encode()
             replies.append(response)
         with mock.patch.object(test_runner.requests, "post", side_effect=replies), \
@@ -1332,6 +1332,33 @@ class AbsentExposureUnitTests(unittest.TestCase):
                     self.assertCountEqual([event["data"]["exposures"][0]["unit"] for event in observed["events"]],
                                           ["session_id", "session_id" if unit == "session_id" else None])
                     self.assertEqual(len(queued), 2)
+
+    def test_error_events_update_queued_exposures_before_later_publish(self):
+        identity = {"id": 1, "name": "e"}
+        real = {"experiments": [{**identity, "unitType": "session_id"}]}
+        exposure = self.response({**identity, "unit": "session_id"})["events"][0]
+        publish = {"type": "publish", "data": {"exposures": [identity]}}
+        for prior_publish in (False, True):
+            with self.subTest(prior_publish=prior_publish):
+                scenario = {"name": "queued error", "contextData": real, "steps": []}
+                replies, statuses = [], []
+
+                def step(action, response, events, params=None, error=False):
+                    expect = {"events": events, **({"error": "failed"} if error else {})}
+                    scenario["steps"].append({"action": action, "params": params or {}, "expect": expect})
+                    replies.append(response)
+                    statuses.append(500 if error else 200)
+
+                step("createContextWith", {"result": {"contextId": "c"}, "events": []}, [], {"units": {}})
+                step("treatment", {"error": "failed", "events": [exposure]}, [exposure], error=True)
+                if prior_publish:
+                    step("treatment", {"error": "failed", "events": self.response(
+                        {**identity, "unit": "session_id"}, publish=True)["events"]}, [publish], error=True)
+                step("refresh", {"events": []}, [], {"newData": {"experiments": []}})
+                step("publish", self.response({**identity, "unit": None if prior_publish else "session_id"},
+                                              publish=True), [publish])
+                _, outcome = self.run_scenario(scenario, replies, status=tuple(statuses))
+                self.assertTrue(outcome["passed"], outcome)
 
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {
