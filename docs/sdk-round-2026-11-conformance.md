@@ -100,8 +100,8 @@ So the SDKs gated below are not reviewed differences but SDK bugs: each must cha
 rule, and its exception is removed (making `sharedVariableKeys` required) in the change that pins
 its fixed SDK. The javascript-sdk fix is javascript-sdk#69, merged as 95fe105 (the JS family now builds the javascript-sdk#74
 merge commit afa248b, 1.14.2): the javascript lane passed 342/342 at 95fe105 with the capability required,
-and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) pass all 315 scenarios
-they run, including every 340-368 scenario except 359-360, which their `switchback` exception skips.
+and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) pass all 317 scenarios
+they run at afa248b, including every 340-368 scenario except 359-360, which their `switchback` exception skips.
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
 evidence-based if the pin moves. PHP also requires it, using a behavioral probe against the
 shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, since the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1). Scenario 343
@@ -134,8 +134,9 @@ kotlin#4, php#10, python3#14, ruby#41, rust#9, scala#4, swift#10); java-sdk `mai
 also carries switchback (java-sdk#15). `PINNED_COMMIT` in
 `generate_sdk_round_2026_11_scenarios.py` is javascript-sdk `main` at the #68
 merge (311cfca), whose tree is identical to the #68 head (9403b83) the
-expectations were recorded from. angular and liquid are pinned to `main` too
-(their pinned branches merged); react, vue2 and vue3 stay on their open PR
+expectations were recorded from. liquid is pinned to `main` too (its pinned branch
+merged); angular is pinned to its 1.0.1 release (tag v1.0.1, 451699b, with the angular-sdk#21
+getUnit fix); react, vue2 and vue3 stay on their open PR
 branches (react-sdk#31, vue2-sdk#17, vue3-sdk#13), which are not part of this
 round.
 
