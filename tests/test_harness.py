@@ -1360,6 +1360,19 @@ class AbsentExposureUnitTests(unittest.TestCase):
                 _, outcome = self.run_scenario(scenario, replies, status=tuple(statuses))
                 self.assertTrue(outcome["passed"], outcome)
 
+                if not prior_publish:
+                    # Even a failed publish must preserve the lost unit as a disagreement in the report.
+                    scenario["steps"][-1]["expect"]["error"] = "failed"
+                    replies[-1] = {"error": "failed", "events": self.response(
+                        {**identity, "unit": ""}, publish=True)["events"]}
+                    statuses[-1] = 500
+                    orch, outcome = self.run_scenario(scenario, replies, status=tuple(statuses))
+                    self.assertFalse(outcome["passed"], outcome)
+                    self.assertTrue(any(failure.get("field") == "events[0].data.exposures[0]"
+                                        for failure in outcome["failures"]), outcome)
+                    observation = json.loads(orch.step_observations[scenario["name"]]["alpha"][len(replies) - 1][1])
+                    self.assertEqual(observation["events"][0]["data"]["exposures"][0]["unit"], "")
+
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {
             "units": [{"type": "session_id", "uid": "hashed-id"}],
