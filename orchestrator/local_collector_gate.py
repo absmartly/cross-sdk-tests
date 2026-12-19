@@ -40,8 +40,6 @@ for _dir in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "loc
 from local_collector import EXPERIMENT_ID, EXPERIMENT_NAME, SESSION_EXPERIMENT_ID, SESSION_EXPERIMENT_NAME  # noqa: E402
 from e2e_cases import AGENT_LANGUAGE, agent_ok as _agent_ok, exact_json as _canonical, unit_hash  # noqa: E402
 
-# The planned cases: (case, goals). Properties cover nested objects, booleans,
-# integer/decimal/negative/zero/large numbers, Unicode, null and no properties.
 GOAL_CASES: List[Tuple[str, List[Optional[Dict[str, Any]]]]] = [
     ("purchase_amounts", [{"amount": 10}, {"amount": 10.5}, {"amount": 0.1},
                           {"amount": -4}, {"amount": 0}, {"amount": 1000000}]),
@@ -305,7 +303,7 @@ def drive(sdk: str, base_url: str, cases: List[Dict[str, Any]], timeout: float =
             created.raise_for_status()
             try:
                 result = created.json().get("result")
-            except (ValueError, AttributeError):
+            except (ValueError, AttributeError, RecursionError):  # RecursionError: nested past the parser's limit
                 result = None
             if not isinstance(result, dict):
                 errors.append(f"{case['name']}: wrapper returned an invalid /context response: {created.text[:200]}")
@@ -402,12 +400,10 @@ def run(sdks: Dict[str, str], collector_url: str, application: str, environment:
                                                            for case in applicable[sdk]])
     if log_error:
         results.setdefault("transport_errors", []).append(log_error)
-    arrived = []
     for record in publishes:
         units, unit_errors = _publish_units(record)
         record["_units"] = units
         record["_unit_errors"] = list(unit_errors)
-        arrived.append(units)
         if isinstance(record.get("json"), dict) and not units & planned_units:
             unit_errors.append(f"publish #{record.get('seq')} carries no planned unit: {sorted(units, key=str)}")
         if unit_errors:
@@ -434,7 +430,7 @@ def run(sdks: Dict[str, str], collector_url: str, application: str, environment:
         excepted = [case for case in plans[sdk] if case not in sdk_cases]
         outcome = verify(sdk, sdk_cases, publishes, application, environment, versioned, excepted)
         missing = [case["name"] for case in sdk_cases
-                   if not any(_covers(units, case_units[sdk][case["name"]]) for units in arrived)]
+                   if not any(_covers(record["_units"], case_units[sdk][case["name"]]) for record in publishes)]
         outcome["errors"] = driver_errors[sdk] + outcome["errors"] + [
             f"case {name}: no publish carrying only this case's units" for name in missing]
         outcome["pass"] = not outcome["errors"]

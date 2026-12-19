@@ -51,18 +51,12 @@ class WidgetTestQueue {
     }
   }
 
-  WidgetTestRequest? dequeue() {
-    if (_queue.isEmpty) return null;
-    return _queue.removeAt(0);
-  }
-
   /// Returns the next request, waiting (without polling) if the queue is empty.
   /// Race-free: if an item is already queued it returns immediately; otherwise
   /// it parks a single waiter that [enqueue] completes. Returns null on shutdown.
   Future<WidgetTestRequest?> nextRequest() async {
     while (!_isShutdown) {
-      final request = dequeue();
-      if (request != null) return request;
+      if (_queue.isNotEmpty) return _queue.removeAt(0);
       final waiter = _waiter ??= Completer<void>();
       await waiter.future;
     }

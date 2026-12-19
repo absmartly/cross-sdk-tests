@@ -1399,7 +1399,10 @@ class E2ERunner:
             units, count = v.get("unit_count"), v.get("count")
             if not isinstance(units, (int, float)) or not isinstance(count, (int, float)):
                 return None
-            out.append({"variant": v.get("variant"), "unit_count": int(units), "count": int(count)})
+            try:
+                out.append({"variant": v.get("variant"), "unit_count": int(units), "count": int(count)})
+            except (OverflowError, ValueError):  # inf or NaN from a count beyond the float range
+                return None
         return out
 
     def _measured_counts(self, metric: Any) -> Tuple[Optional[int], Optional[int], Optional[List[Dict[str, int]]]]:
