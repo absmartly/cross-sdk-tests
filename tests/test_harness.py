@@ -1309,6 +1309,30 @@ class AbsentExposureUnitTests(unittest.TestCase):
                 observed = json.loads(orch.step_observations[scenario["name"]]["alpha"][3][1])
                 self.assertEqual(observed["events"][0]["data"]["exposures"][0]["unit"], unit)
 
+    def test_two_publishes_consume_same_experiment_snapshots_in_wire_order(self):
+        identity = {"id": 1, "name": "e"}
+        real = {"experiments": [{**identity, "unitType": "session_id"}]}
+        absent = {"experiments": []}
+        queued = [(identity, real), (identity, absent)]
+        for unordered in (False, True):
+            expectations = [
+                {"type": "publish", "data": {"exposures": [identity]}},
+                {"type": "publish", "data": {"exposures": [identity]}},
+            ]
+            expected = {"events": expectations, "unorderedEvents": unordered}
+            for unit in (None, "", "session_id"):
+                with self.subTest(unordered=unordered, unit=unit):
+                    events = [self.response({**identity, "unit": value}, publish=True)["events"][0]
+                              for value in ("session_id", unit)]
+                    failures = make_orchestrator().validate_events(
+                        0, "publish", events, expected, context_data=absent, queued_exposures=queued)
+                    self.assertEqual(not failures, unit != "session_id", failures)
+                    observed = json.loads(test_runner.observation_for_step(
+                        "publish", {"events": events}, expected, context_data=absent, queued_exposures=queued))
+                    self.assertCountEqual([event["data"]["exposures"][0]["unit"] for event in observed["events"]],
+                                          ["session_id", "session_id" if unit == "session_id" else None])
+                    self.assertEqual(len(queued), 2)
+
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {
             "units": [{"type": "session_id", "uid": "hashed-id"}],

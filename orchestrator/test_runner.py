@@ -470,9 +470,10 @@ def _take_queued_context(exposure: Dict[str, Any], queued: List[QueuedExposure],
     return current
 
 
-def _update_queued_exposures(response: Any, queued: List[QueuedExposure],
-                             context_data: Optional[Dict[str, Any]]) -> None:
-    events = response.get("events") if isinstance(response, dict) else None
+def _publish_contexts(events: Any, queued: List[QueuedExposure],
+                      context_data: Optional[Dict[str, Any]]) -> Dict[int, List[Optional[Dict[str, Any]]]]:
+    """Resolve publish snapshots in wire order before matching unordered expectations."""
+    snapshots = {}
     for event in events if isinstance(events, list) else ():
         data = event.get("data") if isinstance(event, dict) else None
         if not isinstance(data, dict):
@@ -480,9 +481,11 @@ def _update_queued_exposures(response: Any, queued: List[QueuedExposure],
         if event.get("type") == "exposure":
             queued.append((data, context_data))
         elif event.get("type") == "publish" and isinstance(data.get("exposures"), list):
-            for exposure in data["exposures"]:
-                if isinstance(exposure, dict):
-                    _take_queued_context(exposure, queued, context_data)
+            snapshots[id(event)] = [
+                _take_queued_context(exposure, queued, context_data) if isinstance(exposure, dict) else context_data
+                for exposure in data["exposures"]
+            ]
+    return snapshots
 
 
 def _holdout_unit_types(data: Dict[str, Any], expected: Dict[str, Any],
@@ -580,7 +583,7 @@ def _context_data_observation(data: Dict[str, Any]) -> Any:
 def _publish_observation(
     data: Dict[str, Any], expected: Optional[Dict[str, Any]] = None,
     context_data: Optional[Dict[str, Any]] = None,
-    queued_exposures: Sequence[QueuedExposure] = (),
+    exposure_contexts: Optional[List[Optional[Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
     """publish payload minus what is volatile or SDK-identifying.
 
@@ -598,7 +601,6 @@ def _publish_observation(
             return []
         return value if isinstance(value, list) else [{"invalid": _canonical(value)}]
 
-    queued = list(queued_exposures)
     units = [
         {"type": _canonical(u.get("type", MISSING)), "uid": _canonical(u.get("uid", MISSING))}
         if isinstance(u, dict)
@@ -611,8 +613,8 @@ def _publish_observation(
         "exposures": [
             _exposure_observation(x, _expected_exposure(
                 x, expected.get("exposures") if isinstance(expected, dict) else None),
-                _take_queued_context(x, queued, context_data))
-            if isinstance(x, dict) else {"invalid": _canonical(x)} for x in items("exposures")
+                exposure_contexts[i] if exposure_contexts is not None else context_data)
+            if isinstance(x, dict) else {"invalid": _canonical(x)} for i, x in enumerate(items("exposures"))
         ],
         "goals": [
             {"name": _canonical(g.get("name", MISSING)), "properties": _canonical(g.get("properties"))}
@@ -666,6 +668,7 @@ def observation_for_step(
     events = actual.get("events", MISSING)
     if isinstance(events, list):
         events_obs = []
+        publish_contexts = _publish_contexts(events, list(queued_exposures), context_data)
         expected_events = expected.get("events") if isinstance(expected, dict) else None
         expected_events = [e for e in expected_events if isinstance(e, dict)] if isinstance(expected_events, list) else []
         exposures = [e.get("data") for e in expected_events if e.get("type") == "exposure" and isinstance(e.get("data"), dict)]
@@ -684,7 +687,7 @@ def observation_for_step(
                 entry["data"] = _context_data_observation(data)
             elif entry["type"] == "publish" and isinstance(data, dict):
                 publish_expected = publishes[0] if len(publishes) == 1 else {}
-                entry["data"] = _publish_observation(data, publish_expected, context_data, queued_exposures)
+                entry["data"] = _publish_observation(data, publish_expected, context_data, publish_contexts.get(id(event)))
             events_obs.append(entry)
         if expected.get("unorderedEvents") is True:
             events_obs.sort(key=lambda e: json.dumps(e, sort_keys=True))
@@ -1747,7 +1750,7 @@ class TestOrchestrator:
                     observation_for_step(action, data, expected, ordered=expected.get("orderedResult", False),
                                          context_data=context_data, queued_exposures=queued_exposures),
                 )
-                _update_queued_exposures(data, queued_exposures, context_data)
+                _publish_contexts(data.get("events") if isinstance(data, dict) else None, queued_exposures, context_data)
 
             except HarnessError as exc:
                 # The context server's control API failed: the harness, not the
@@ -2068,6 +2071,8 @@ class TestOrchestrator:
             )
             return failures
 
+        publish_contexts = _publish_contexts(actual_events, list(queued_exposures), context_data)
+
         def check_event(i: int, actual_event: Any, expected_event: Any, fail: Callable[[str, Any, Any], None]) -> None:
             if not isinstance(expected_event, dict):
                 fail(f"events[{i}]", "a scenario event object", expected_event)
@@ -2126,10 +2131,10 @@ class TestOrchestrator:
                                 and isinstance(actual_value, list) and isinstance(expected_value, list)):
                             if len(actual_value) != len(expected_value):
                                 fail(f"events[{i}].data.exposures.length", len(expected_value), len(actual_value))
-                            queued = list(queued_exposures)
+                            snapshots = publish_contexts.get(id(actual_event))
                             for j, (a, e) in enumerate(zip(actual_value, expected_value)):
                                 if isinstance(a, dict) and isinstance(e, dict):
-                                    snapshot = _take_queued_context(a, queued, context_data)
+                                    snapshot = snapshots[j] if snapshots is not None else context_data
                                     a, e = _exposure_comparison(a, e, snapshot)
                                 if not values_match(a, e):
                                     fail(f"events[{i}].data.exposures[{j}]", e, actual_value[j])
