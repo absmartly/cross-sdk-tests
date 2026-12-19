@@ -335,10 +335,8 @@ def create_context():
         context_config.refresh_interval = 0
 
         context = sdk.create_context(context_config)
-        pre_ready_tracked = False
         if gated_provider is not None:
-            pre_ready_tracked = context.is_ready() is False
-            if not pre_ready_tracked:
+            if context.is_ready() is not False:
                 return jsonify({'error': 'Expected a not-ready context before tracking', 'events': []}), 500
             for goal in req_data['preReadyGoals']:
                 # Measure the real SDK immediately before each call, while the gate is closed.
@@ -363,7 +361,7 @@ def create_context():
                 'ready': context.is_ready(),
                 'failed': context.is_failed(),
                 'finalized': context.is_closed(),
-                **({'preReadyTracked': True} if pre_ready_tracked else {})
+                **({'preReadyTracked': True} if gated_provider is not None else {})
             },
             'events': event_collector.since(0)
         })

@@ -279,6 +279,26 @@ def test_unverified_sdk_fails(monkeypatch, response, reason):
     assert results["sdks"]["php"]["status"] == "ok"
 
 
+@pytest.mark.parametrize("field, token", [
+    ("unit_count", "52.75"), ("count", "25.75"),
+    ("unit_count", "50.000000000000001"), ("count", "true"),
+])
+def test_malformed_segment_counts_are_unverified(monkeypatch, field, token):
+    body = json.dumps([metric_result([(50, 25), (50, 25)])])
+    count = 50 if field == "unit_count" else 25
+    response = (0, body.replace(f'"{field}": {count},', f'"{field}": {token},'))
+    results, _ = verify(monkeypatch, AGG_OK, {**SEGMENTS_OK, "java": response})
+    assert results["sdks"]["java"]["exposures"]["unverified"] is True
+    assert results["sdks"]["php"]["status"] == "ok"
+    assert results["sdks"]["dotnet"]["status"] == "ok"
+    assert not results["overall_pass"]
+
+
+def test_counts_written_as_integral_decimals_verify(monkeypatch):
+    results, _ = verify(monkeypatch, AGG_OK, {**SEGMENTS_OK, "java": ok([(50.0, 25.0), (50.0, 25.0)])})
+    assert results["overall_pass"]
+
+
 def test_filter_ignored_all_equal_aggregate_fails(monkeypatch):
     agg = ok([(150, 75), (150, 75)])
     results, _ = verify(

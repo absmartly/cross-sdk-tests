@@ -457,6 +457,34 @@ def _expected_exposure(data: Dict[str, Any], exposures: Any) -> Dict[str, Any]:
     return {}
 
 
+QueuedExposure = Tuple[Dict[str, Any], Optional[Dict[str, Any]]]
+
+
+def _take_queued_context(exposure: Dict[str, Any], queued: List[QueuedExposure],
+                         current: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Use the oldest matching exposure's definitions, not its reported unit."""
+    for index, (recorded, snapshot) in enumerate(queued):
+        if _same_exposure(exposure, recorded):
+            del queued[index]
+            return snapshot
+    return current
+
+
+def _update_queued_exposures(response: Any, queued: List[QueuedExposure],
+                             context_data: Optional[Dict[str, Any]]) -> None:
+    events = response.get("events") if isinstance(response, dict) else None
+    for event in events if isinstance(events, list) else ():
+        data = event.get("data") if isinstance(event, dict) else None
+        if not isinstance(data, dict):
+            continue
+        if event.get("type") == "exposure":
+            queued.append((data, context_data))
+        elif event.get("type") == "publish" and isinstance(data.get("exposures"), list):
+            for exposure in data["exposures"]:
+                if isinstance(exposure, dict):
+                    _take_queued_context(exposure, queued, context_data)
+
+
 def _holdout_unit_types(data: Dict[str, Any], expected: Dict[str, Any],
                         context_data: Optional[Dict[str, Any]]) -> Optional[set]:
     """The real unit types a named holdout's exposure may carry, or None if not a holdout.
@@ -552,6 +580,7 @@ def _context_data_observation(data: Dict[str, Any]) -> Any:
 def _publish_observation(
     data: Dict[str, Any], expected: Optional[Dict[str, Any]] = None,
     context_data: Optional[Dict[str, Any]] = None,
+    queued_exposures: Sequence[QueuedExposure] = (),
 ) -> Dict[str, Any]:
     """publish payload minus what is volatile or SDK-identifying.
 
@@ -569,6 +598,7 @@ def _publish_observation(
             return []
         return value if isinstance(value, list) else [{"invalid": _canonical(value)}]
 
+    queued = list(queued_exposures)
     units = [
         {"type": _canonical(u.get("type", MISSING)), "uid": _canonical(u.get("uid", MISSING))}
         if isinstance(u, dict)
@@ -580,7 +610,8 @@ def _publish_observation(
         "units": _sorted_list(units),
         "exposures": [
             _exposure_observation(x, _expected_exposure(
-                x, expected.get("exposures") if isinstance(expected, dict) else None), context_data)
+                x, expected.get("exposures") if isinstance(expected, dict) else None),
+                _take_queued_context(x, queued, context_data))
             if isinstance(x, dict) else {"invalid": _canonical(x)} for x in items("exposures")
         ],
         "goals": [
@@ -604,6 +635,7 @@ def _publish_observation(
 def observation_for_step(
     action: str, actual: Any, expected: Dict[str, Any], ordered: bool = False, *,
     context_data: Optional[Dict[str, Any]] = None,
+    queued_exposures: Sequence[QueuedExposure] = (),
 ) -> str:
     """Normalized, comparable view of what an SDK returned for one step.
 
@@ -652,7 +684,7 @@ def observation_for_step(
                 entry["data"] = _context_data_observation(data)
             elif entry["type"] == "publish" and isinstance(data, dict):
                 publish_expected = publishes[0] if len(publishes) == 1 else {}
-                entry["data"] = _publish_observation(data, publish_expected, context_data)
+                entry["data"] = _publish_observation(data, publish_expected, context_data, queued_exposures)
             events_obs.append(entry)
         if expected.get("unorderedEvents") is True:
             events_obs.sort(key=lambda e: json.dumps(e, sort_keys=True))
@@ -1443,6 +1475,7 @@ class TestOrchestrator:
         context_id = None
         context_data = scenario.get("contextData")
         context_failed = False
+        queued_exposures: List[QueuedExposure] = []
         payload_id = None
         failures: List[Dict[str, Any]] = []
         responses: List[Any] = [None] * len(steps)
@@ -1664,6 +1697,8 @@ class TestOrchestrator:
                 # Track scenario definitions, not the SDK's deserialized models.
                 # HTTP failures leave the prior context in place. A refresh on
                 # a failed context cannot load new definitions.
+                if action in ("createContext", "createContextWith", "createContextFailed"):
+                    queued_exposures.clear()
                 if action in ("createContext", "createContextWith"):
                     context_data, context_failed = scenario.get("contextData"), False
                 elif action == "createContextFailed":
@@ -1685,7 +1720,8 @@ class TestOrchestrator:
                 except HarnessError as harness_exc:
                     if not harness_exc.served_fault:
                         failures.extend(self.validate_step(
-                            step_index, action, data, expected, responses, context_data=context_data
+                            step_index, action, data, expected, responses, context_data=context_data,
+                            queued_exposures=queued_exposures
                         ))
                     raise
                 # Unordered steps record their events in expected order, so references
@@ -1695,7 +1731,8 @@ class TestOrchestrator:
                 )
                 step_failures = self.validate_step(
                     step_index, action, data, expected, responses,
-                    reference_events=reference_events, context_data=context_data
+                    reference_events=reference_events, context_data=context_data,
+                    queued_exposures=queued_exposures,
                 )
                 if step_failures:
                     failures.extend(step_failures)
@@ -1708,8 +1745,9 @@ class TestOrchestrator:
                 observations[step_index] = (
                     action,
                     observation_for_step(action, data, expected, ordered=expected.get("orderedResult", False),
-                                         context_data=context_data),
+                                         context_data=context_data, queued_exposures=queued_exposures),
                 )
+                _update_queued_exposures(data, queued_exposures, context_data)
 
             except HarnessError as exc:
                 # The context server's control API failed: the harness, not the
@@ -1758,7 +1796,7 @@ class TestOrchestrator:
                         action,
                         observation_for_step(
                             action, {"result": "<error>", "events": error_body.get("events", MISSING)}, expected,
-                            context_data=context_data
+                            context_data=context_data, queued_exposures=queued_exposures
                         ),
                     )
                     failures.extend(
@@ -1768,7 +1806,7 @@ class TestOrchestrator:
                             error_body.get("events", MISSING),
                             expected,
                             context="events on error response: ",
-                            context_data=context_data,
+                            context_data=context_data, queued_exposures=queued_exposures,
                         )
                     )
                 else:
@@ -1893,6 +1931,7 @@ class TestOrchestrator:
         *,
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
+        queued_exposures: Sequence[QueuedExposure] = (),
     ) -> List[Dict[str, Any]]:
         failures: List[Dict[str, Any]] = []
 
@@ -1958,7 +1997,7 @@ class TestOrchestrator:
         failures.extend(
             self.validate_events(
                 step_index, action, actual_events, expected, prior_responses=prior_responses,
-                reference_events=reference_events, context_data=context_data,
+                reference_events=reference_events, context_data=context_data, queued_exposures=queued_exposures,
             )
         )
         return failures
@@ -1974,6 +2013,7 @@ class TestOrchestrator:
         *,
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
+        queued_exposures: Sequence[QueuedExposure] = (),
     ) -> List[Dict[str, Any]]:
         """Check a response's events window against the step's `events`."""
         failures: List[Dict[str, Any]] = []
@@ -2086,9 +2126,11 @@ class TestOrchestrator:
                                 and isinstance(actual_value, list) and isinstance(expected_value, list)):
                             if len(actual_value) != len(expected_value):
                                 fail(f"events[{i}].data.exposures.length", len(expected_value), len(actual_value))
+                            queued = list(queued_exposures)
                             for j, (a, e) in enumerate(zip(actual_value, expected_value)):
                                 if isinstance(a, dict) and isinstance(e, dict):
-                                    a, e = _exposure_comparison(a, e, context_data)
+                                    snapshot = _take_queued_context(a, queued, context_data)
+                                    a, e = _exposure_comparison(a, e, snapshot)
                                 if not values_match(a, e):
                                     fail(f"events[{i}].data.exposures[{j}]", e, actual_value[j])
                             continue

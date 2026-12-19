@@ -292,6 +292,16 @@ void captureRequest(shelf.Request request, String payloadId) {
 void main() async {
   final router = Router();
 
+  shelf.Response unsupportedSwitchback(shelf.Request request) {
+    return shelf.Response(501,
+      body: jsonEncode({'error': 'This SDK does not support switchbacks', 'events': []}),
+      headers: {'Content-Type': 'application/json'},
+    );
+  }
+
+  router.post('/switchback/assign', unsupportedSwitchback);
+  router.post('/switchback/permutation', unsupportedSwitchback);
+
   router.get('/health', (shelf.Request request) {
     return shelf.Response.ok(
       jsonEncode({

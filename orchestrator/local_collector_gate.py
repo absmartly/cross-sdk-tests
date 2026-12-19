@@ -38,11 +38,10 @@ import requests
 for _dir in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "local-collector"), "/local-collector"):
     sys.path.insert(0, _dir)
 from local_collector import EXPERIMENT_ID, EXPERIMENT_NAME, SESSION_EXPERIMENT_ID, SESSION_EXPERIMENT_NAME  # noqa: E402
-from e2e_cases import AGENT_LANGUAGE, agent_ok as _agent_ok, exact_json as _canonical, unit_hash  # noqa: E402
+from e2e_cases import AGENT_LANGUAGE, NUMERIC_VALUES, agent_ok as _agent_ok, exact_json as _canonical, unit_hash  # noqa: E402
 
 GOAL_CASES: List[Tuple[str, List[Optional[Dict[str, Any]]]]] = [
-    ("purchase_amounts", [{"amount": 10}, {"amount": 10.5}, {"amount": 0.1},
-                          {"amount": -4}, {"amount": 0}, {"amount": 1000000}]),
+    ("purchase_amounts", [{"amount": value} for value in NUMERIC_VALUES]),
     ("strings", [{"currency": "EUR"}, {"currency": "USD"}, {"label": "Größe 🧪 用戶"}]),
     ("nested", [{"order": {"total": 10.5, "items": [1, 2, {"sku": "a"}]}}]),
     ("booleans", [{"gift": True}, {"gift": False}]),
@@ -210,10 +209,12 @@ def verify(sdk: str, cases: List[Dict[str, Any]], publishes: List[Dict[str, Any]
         prefix = f"absmartly-{language}-sdk"
         if not _agent_ok(agent, language, xagent_versioned):
             errors.append(f"publish #{record['seq']} agent {agent!r} is not {prefix}{'/<version>' if xagent_versioned else ''}")
-        if _header(record, "X-Application") != application:
-            errors.append(f"publish #{record['seq']} application header {_header(record, 'X-Application')!r}")
-        if _header(record, "X-Environment") != environment:
-            errors.append(f"publish #{record['seq']} environment header {_header(record, 'X-Environment')!r}")
+        actual_application = _header(record, "X-Application")
+        if actual_application != application:
+            errors.append(f"publish #{record['seq']} application header {actual_application!r}")
+        actual_environment = _header(record, "X-Environment")
+        if actual_environment != environment:
+            errors.append(f"publish #{record['seq']} environment header {actual_environment!r}")
         if body.get("hashed") is not True:
             errors.append(f"publish #{record['seq']} hashed={body.get('hashed')!r}")
         if not mine:
@@ -418,11 +419,13 @@ def run(sdks: Dict[str, str], collector_url: str, application: str, environment:
         results.setdefault("transport_errors", []).append(f"collector request log unavailable: {exc}")
         request_rows = []
     for request in request_rows:
-        if _header(request, "X-Application") != application:
-            results_error = f"context request application header {_header(request, 'X-Application')!r}"
+        actual_application = _header(request, "X-Application")
+        if actual_application != application:
+            results_error = f"context request application header {actual_application!r}"
             results.setdefault("transport_errors", []).append(results_error)
-        if _header(request, "X-Environment") != environment:
-            results.setdefault("transport_errors", []).append(f"context request environment header {_header(request, 'X-Environment')!r}")
+        actual_environment = _header(request, "X-Environment")
+        if actual_environment != environment:
+            results.setdefault("transport_errors", []).append(f"context request environment header {actual_environment!r}")
 
     for sdk in sdks:
         sdk_cases = applicable[sdk]

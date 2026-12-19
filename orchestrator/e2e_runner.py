@@ -22,7 +22,7 @@ from e2e_cases import AGENT_LANGUAGE, agent_ok, case_specs, eq_filter, exact_jso
 # allowance absorbs publish retries; anything above it is treated as an
 # over-publish (duplicate exposures/goals) and fails.
 OVER_PUBLISH_TOLERANCE = 1.05
-OVER_PUBLISH_PERCENT = 105  # OVER_PUBLISH_TOLERANCE as an integer percentage
+OVER_PUBLISH_PERCENT = 105
 
 # Revenue metric on the `purchase` goal: goal_property summing the `amount`
 # property each tracked purchase carries. Its per-variant `count` is the summed
@@ -1254,7 +1254,7 @@ class E2ERunner:
                 return False
         return True
 
-    def _fetch_metrics(self, deadline: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    def _fetch_metrics(self) -> Optional[Dict[str, Any]]:
         """Unsegmented metric result for the e2e metric (aggregate across SDKs)."""
         if not self.experiment_id:
             return None
@@ -1262,7 +1262,7 @@ class E2ERunner:
         try:
             rc, output = run_abs([
                 "experiments", "metrics", "results", str(self.experiment_id),
-            ], self.profile, **({"deadline": deadline} if deadline is not None else {}))
+            ], self.profile)
         except subprocess.TimeoutExpired as exc:
             self.log(f"Metrics query timed out after {exc.timeout}s")
             return None
@@ -1271,7 +1271,7 @@ class E2ERunner:
             self.log(f"Metrics fetch failed: {output}")
             return None
 
-        return self._select_metric(parse_json_output(output))
+        return self._select_metric(parse_json_output(output, parse_float=Decimal))
 
     def _select_metric(self, data: Any) -> Optional[Dict[str, Any]]:
         """Pick the e2e metric out of `abs ... metrics results -o json` output.
@@ -1408,7 +1408,7 @@ class E2ERunner:
         not be read as total exposures.
 
         Returns None when there are no variants or any variant lacks a numeric
-        unit_count/count, so the caller treats the SDK as unverified.
+        integral unit_count/count, so the caller treats the SDK as unverified.
         """
         if not isinstance(metric, dict):
             return None
@@ -1420,12 +1420,17 @@ class E2ERunner:
             if not isinstance(v, dict):
                 return None
             units, count = v.get("unit_count"), v.get("count")
-            if not isinstance(units, (int, float)) or not isinstance(count, (int, float)):
+            if any(type(n) not in (int, float, Decimal) for n in (units, count)):
+                return None
+            if any(isinstance(n, Decimal) and (not n.is_finite() or n.adjusted() > 308) for n in (units, count)):
                 return None
             try:
-                out.append({"variant": v.get("variant"), "unit_count": int(units), "count": int(count)})
-            except (OverflowError, ValueError):  # inf (a count beyond the float range) or NaN
+                integral_units, integral_count = int(units), int(count)
+            except (OverflowError, ValueError):
                 return None
+            if units != integral_units or count != integral_count:
+                return None
+            out.append({"variant": v.get("variant"), "unit_count": integral_units, "count": integral_count})
         return out
 
     def _measured_counts(self, metric: Any) -> Tuple[Optional[int], Optional[int], Optional[List[Dict[str, int]]]]:
@@ -1471,13 +1476,7 @@ class E2ERunner:
         is rejected. Built with json.dumps so the SDK name is never
         string-interpolated into JSON.
         """
-        return json.dumps({
-            "filter": {
-                "and": [
-                    {"eq": [{"var": {"path": "sdk_name"}}, {"value": sdk_name}]},
-                ],
-            },
-        })
+        return json.dumps(eq_filter(sdk_name=sdk_name))
 
     def _fetch_metrics_for_sdk(self, sdk_name: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         """Fetch the e2e metric segmented to one SDK via the sdk_name attribute.
@@ -1509,7 +1508,7 @@ class E2ERunner:
             first_line = (output.strip().splitlines() or [""])[0][:200]
             reason = f"segmentation query failed (abs rc={rc})"
             return None, f"{reason}: {first_line}" if first_line else reason
-        data = parse_json_output(output)
+        data = parse_json_output(output, parse_float=Decimal)
         if data is None:
             self._print_once(
                 f"  {Colors.RED}Segmentation output for {sdk_name} could not be "

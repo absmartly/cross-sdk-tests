@@ -1288,6 +1288,27 @@ class AbsentExposureUnitTests(unittest.TestCase):
                         observations.append(orch.step_observations[scenario["name"]]["alpha"][1])
                     self.assertEqual(observations[0] == observations[1], alias)
 
+    def test_publish_keeps_the_queued_exposure_definition_after_refresh(self):
+        identity = {"id": 1, "name": "e"}
+        scenario = {"name": "queued exposure", "contextData": {
+            "experiments": [{**identity, "unitType": "session_id"}]}, "steps": [
+                {"action": "createContextWith", "params": {"units": {"session_id": "u"}}, "expect": {"events": []}},
+                {"action": "treatment", "expect": {"events": [{"type": "exposure", "data": identity}]}},
+                {"action": "refresh", "params": {"newData": {"experiments": []}}, "expect": {"events": []}},
+                {"action": "publish", "expect": {"events": [{"type": "publish", "data": {"exposures": [identity]}}]}},
+            ]}
+        for unit in ("session_id", "", None):
+            with self.subTest(unit=unit):
+                orch, outcome = self.run_scenario(scenario, [
+                    {"result": {"contextId": "c"}, "events": []},
+                    self.response({**identity, "unit": "session_id"}),
+                    {"result": None, "events": []},
+                    self.response({**identity, "unit": unit}, publish=True),
+                ])
+                self.assertEqual(outcome["passed"], unit == "session_id", outcome)
+                observed = json.loads(orch.step_observations[scenario["name"]]["alpha"][3][1])
+                self.assertEqual(observed["events"][0]["data"]["exposures"][0]["unit"], unit)
+
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {
             "units": [{"type": "session_id", "uid": "hashed-id"}],

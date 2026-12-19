@@ -194,6 +194,24 @@ jobs:
           port="$(docker compose port cpp-sdk 3000 | sed 's/.*://')"
           CPP_WRAPPER_URL="http://127.0.0.1:${port}" python3 cpp-wrapper/test_payload_http.py -v
 
+      - name: Check unsupported switchback routes
+        if: matrix.sdk == 'dart-v2' || matrix.sdk == 'flutter-v2'
+        working-directory: cross-sdk-tests
+        env:
+          COMPOSE_PROJECT_NAME: csdk
+          SDK: ${{ matrix.sdk }}
+        run: |
+          docker compose run --rm --no-deps -T -e SDK orchestrator python3 - <<'PY'
+          import os
+          import requests
+
+          base = f"http://{os.environ['SDK']}-sdk:3000"
+          for route in ("assign", "permutation"):
+              response = requests.post(f"{base}/switchback/{route}", json={}, timeout=5)
+              assert response.status_code == 501, (route, response.status_code, response.text)
+              assert response.json() == {"error": "This SDK does not support switchbacks", "events": []}, response.text
+          PY
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4

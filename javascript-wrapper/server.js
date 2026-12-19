@@ -317,8 +317,8 @@ app.post('/context', async (req, res) => {
       const contextConfig = { units: req.body.units || {} };
       const e2eOptions = { ...(req.body.options || {}), publishDelay: -1, refreshPeriod: 0 };
       let context;
-      let preReadyTracked = false;
-      if (Object.prototype.hasOwnProperty.call(req.body, 'preReadyGoals')) {
+      const preReadyTracked = Object.prototype.hasOwnProperty.call(req.body, 'preReadyGoals');
+      if (preReadyTracked) {
         // Use the SDK's normal createContext/provider/client path, but hold the
         // provider's real client request until all tracks have been made.
         let releaseFetch;
@@ -336,8 +336,7 @@ app.post('/context', async (req, res) => {
         };
         e2eSdk.setContextDataProvider(gatedProvider);
         context = e2eSdk.createContext(contextConfig, e2eOptions);
-        preReadyTracked = context.isReady() === false;
-        if (!preReadyTracked) throw new Error('Expected a not-ready context before tracking');
+        if (context.isReady() !== false) throw new Error('Expected a not-ready context before tracking');
         for (const goal of req.body.preReadyGoals) {
           // Measure the SDK itself immediately before every track; never spoof readiness.
           if (context.isReady() !== false) throw new Error('Context became ready before tracking');
