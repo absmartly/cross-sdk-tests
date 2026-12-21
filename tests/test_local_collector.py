@@ -1517,6 +1517,8 @@ class LauncherCleanupTest(unittest.TestCase):
             }
             with open(state_path, "w") as out:
                 json.dump({**unrelated, **(existing or {})}, out)
+            with open(state_path + ".running", "w") as out:
+                json.dump(list(existing or {}), out)
             with open(stub, "w") as out:
                 out.write("#!" + sys.executable + "\n" + r"""
 import json, os, sys
@@ -1526,6 +1528,11 @@ with open(os.environ['CALLS'], 'a') as out:
 with open(os.environ['STATE']) as src:
     state = json.load(src)
 failure = os.environ.get('FAILURE')
+running_path = os.environ['STATE'] + '.running'
+running = set()
+if os.path.exists(running_path):
+    with open(running_path) as src:
+        running = set(json.load(src))
 if args[0] == 'compose':
     command, *params = args[5:]
     project = os.environ['COMPOSE_PROJECT_NAME']
@@ -1574,7 +1581,7 @@ if args[0] == 'compose':
     if command == 'up':
         # Rejected before creating anything, e.g. a selected service missing from the Compose file.
         if failure == 'collector-create':
-            assert {'--no-start', '--no-build'} <= set(params), args
+            assert '--no-start' in params, args
             sys.exit(125)
         if failure == 'up-before-create':
             sys.exit(37)
@@ -1591,13 +1598,19 @@ if args[0] == 'compose':
                 json.dump(state, out)
             sys.exit(125)
         for service in services:
+            if failure == 'no-collector' and service == 'local-collector':
+                continue
             # --force-recreate replaces any existing container for the service with a new one.
             state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
             state['run-' + service] = [project, service]
+            if '--no-start' not in params:
+                running.add('run-' + service)
         if failure == 'up':
             with open(os.environ['STATE'], 'w') as out:
                 json.dump(state, out)
             sys.exit(37)
+    elif command == 'run' and not all(any(state.get(cid) == [project, s] for cid in running) for s in os.environ['SELECTED'].split(',')):
+        sys.exit('selected services are not running')
     elif command == 'run' and image('orchestrator') not in os.environ['IMAGES'].split(','):
         sys.exit('Error: ' + image('orchestrator') + ': image not known')
     elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
@@ -1610,7 +1623,11 @@ if args[0] == 'compose':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
 elif args[0] == 'start':
-    assert all(cid in state for cid in args[1:]), args
+    for cid in args[1:]:
+        assert cid in state, args
+        if state[cid][1] != 'local-collector':
+            assert any(state.get(c) == [state[cid][0], 'local-collector'] for c in running), args
+        running.add(cid)
 elif args[:2] == ['image', 'inspect']:
     if failure == 'inspect':
         sys.exit('engine connection refused')
@@ -1638,9 +1655,11 @@ else:
     sys.exit('unexpected engine command: ' + str(args))
 with open(os.environ['STATE'], 'w') as out:
     json.dump(state, out)
+with open(running_path, 'w') as out:
+    json.dump(sorted(running), out)
 """)
             os.chmod(stub, 0o755)
-            if failure.startswith("probe") or missing:
+            if failure.startswith("probe") or missing or failure == "up-keeps-existing":
                 # 60 readiness attempts, each followed by `sleep 1`: skip the waiting.
                 with open(os.path.join(checkout, "sleep"), "w") as out:
                     out.write("#!/bin/sh\n")
@@ -1667,6 +1686,7 @@ with open(os.environ['STATE'], 'w') as out:
                               [f"{sdk}-sdk" for sdk in selection.split(",")] if service not in missing)
             done = subprocess.run(args, capture_output=True, text=True, timeout=30,
                                   env=dict(env, IMAGE_SEPARATOR=separator, IMAGES=images,
+                                           SELECTED=",".join(["local-collector"] + [f"{sdk}-sdk" for sdk in selection.split(",")]),
                                            LAUNCH_ARGS=" ".join(args), PATH=f"{checkout}:{os.environ['PATH']}",
                                            COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
                                            CALLS=calls_path, STATE=state_path))
@@ -1755,11 +1775,14 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertFalse(any("up" in args for _, args in calls))
         self.assertEqual(state, unrelated)
 
-    def test_podman_reuse_does_not_start_after_collector_creation_fails(self):
-        done, calls, state, unrelated = self.run_launcher("podman", failure="collector-create")
-        self.assertEqual(done.returncode, 125, done.stderr)
-        self.assertFalse(any(args[0] == "start" or "run" in args for _, args in calls))
-        self.assertEqual(state, unrelated)
+    def test_podman_does_not_start_if_collector_creation_fails(self):
+        for skip_build in (True, False):
+            for failure, status in (("collector-create", 125), ("no-collector", 1)):
+                with self.subTest(skip_build=skip_build, failure=failure):
+                    done, calls, state, unrelated = self.run_launcher("podman", failure=failure, skip_build=skip_build)
+                    self.assertEqual(done.returncode, status, done.stderr)
+                    self.assertFalse(any(args[0] == "start" or "run" in args for _, args in calls))
+                    self.assertEqual(state, unrelated)
 
     def test_an_unresolvable_image_fails_before_any_compose_up_or_down(self):
         existing = {"running-swift": ["csdk", "swift-sdk"]}

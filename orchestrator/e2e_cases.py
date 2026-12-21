@@ -147,7 +147,10 @@ def measured_total(metric, field, *, integral=False):
             return None
         if (integral or field == "unit_count") and (number < 0 or number != number.to_integral_value()):
             return None
-        total += number
+        try:
+            total += number
+        except ArithmeticError:
+            return None
     return total
 
 

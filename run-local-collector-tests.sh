@@ -29,12 +29,14 @@ COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
 podman_compose=false
+if [[ "$("${COMPOSE[@]}" version 2>&1)" == *podman-compose* ]]; then
+  podman_compose=true
+fi
 if [ "$SKIP_BUILD" = true ]; then
   # Reuse never pulls or builds. The active Compose provider names each image (its naming mode
   # decides the separator); every one must exist locally before anything is created or removed.
   required="local-collector $SERVICES orchestrator"
-  if [[ "$("${COMPOSE[@]}" version 2>&1)" == *podman-compose* ]]; then
-    podman_compose=true
+  if [ "$podman_compose" = true ]; then
     # Podman Compose 1.5 has no `config --images`; a dry-run pull only logs the names it would use.
     resolve=("${COMPOSE[@]}" --verbose --dry-run pull --force-local)
     pick='s/^INFO:podman_compose:podman pull \([^ ]*\)$/\1/p'

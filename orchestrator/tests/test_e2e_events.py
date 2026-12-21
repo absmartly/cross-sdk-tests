@@ -1374,20 +1374,20 @@ def test_pre_ready_payload_contains_every_planned_goal(runner):
     assert goals == [{"goalName": "purchase", "properties": g} for g in case["goals"]]
 
 
-@pytest.mark.parametrize("flushed_by_finalize", [True, False])
-def test_close_case_must_arrive_before_cleanup(runner, flushed_by_finalize):
+@pytest.mark.parametrize("delay", [0, 5, None])
+def test_close_case_must_arrive_before_cleanup(runner, delay):
     # The wrapper's DELETE can flush too, so arrival must be seen before cleanup is allowed.
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "close")
     clock, flushed, order = [0.0], [False], []
     runner.timeout = 20
     def post(url, *a, **kw):
         order.append(url.rsplit("/", 1)[-1])
-        if url.endswith("/finalize") and flushed_by_finalize:
-            flushed[0] = True
         return {"result": {"contextId": "c", "ready": True, "failed": False}}
-    def arrival(*a):
+    def arrival(sdk, case, deadline):
+        assert deadline == 20 and clock[0] < deadline
         order.append("arrival")
-        return {"pass": flushed[0], "errors": [] if flushed[0] else ["not yet"]}
+        arrived = flushed[0] or (delay is not None and clock[0] >= delay)
+        return {"pass": arrived, "errors": [] if arrived else ["not yet"]}
     def delete(url, **kw):
         order.append("delete")
         flushed[0] = True
@@ -1398,11 +1398,13 @@ def test_close_case_must_arrive_before_cleanup(runner, flushed_by_finalize):
          patch.object(runner, "_verify_arrival", side_effect=arrival), \
          patch("e2e_runner.requests.delete", side_effect=delete), \
          patch("e2e_runner.time.time", side_effect=lambda: clock[0]), patch("e2e_runner.time.sleep", side_effect=sleep):
-        if flushed_by_finalize:
+        if delay is not None:
             runner._send_event_case("javascript", "http://wrapper", case)
         else:
             with pytest.raises(RuntimeError, match="Finalize flush not verified before cleanup"):
                 runner._send_event_case("javascript", "http://wrapper", case)
+    assert clock[0] == (20 if delay is None else delay)
+    assert order.count("arrival") == (4 if delay is None else 1 + delay // 5)
     assert order[-1] == "delete" and order.count("delete") == 1
     assert order.index("finalize") < order.index("arrival") < order.index("delete")
 
@@ -1432,3 +1434,37 @@ def test_valid_integral_goal_counts_and_signed_property_sums_still_verify():
                                         {"variant": 1, "count": 3}]}, "count", integral=True) == 5
     assert measured_total({"variants": [{"variant": 0, "count": Decimal("-4.5")},
                                         {"variant": 1, "count": Decimal("0.1")}]}, "count") == Decimal("-4.4")
+
+
+@pytest.mark.parametrize("value", ["1.000000000000000001", "1e1000000"])
+def test_cli_preserves_invalid_count_as_unmeasurable(runner, value):
+    payload = '[{"metric_id": 3, "variants": [{"variant": 0, "count": ' + value + '}]}]'
+    with patch("e2e_runner.run_abs", return_value=(0, payload)):
+        metric = runner._query_metric("3", "javascript", "batch")
+    assert metric is not None
+    assert measured_total(metric, "count", integral=True) is None
+
+
+@pytest.mark.parametrize("key", ["eur", "true", "false"])
+def test_filtered_goal_counts_reject_cancelling_rows(runner, key):
+    def query(mid, sdk, name, *rest, **kw):
+        data = backend(runner, sdk, name, mid)
+        if mid == runner.case_metric_ids[key]:
+            data["variants"][0]["count"] += 1
+            data["variants"].append({"variant": 1, "count": -1})
+        return data
+    with patch.object(runner, "_query_metric", side_effect=query), \
+         patch.object(runner, "_verify_arrival", return_value={"pass": True}):
+        result = verify(runner)
+    assert not result["overall_pass"]
+    affected = [row["metrics"][key] for row in result["event_cases"]["javascript"].values() if key in row["metrics"]]
+    assert affected and all(m["actual"] is None and not m["pass"] for m in affected)
+
+
+def test_readiness_sentinel_rejects_cancelling_goal_counts(runner):
+    batch = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "batch")
+    total = batch["expected"]["events"]
+    with patch.object(runner, "_query_metric", return_value={"variants": [
+        {"variant": 0, "count": total + 1}, {"variant": 1, "count": -1},
+    ]}):
+        assert not runner._sentinels_landed(float("inf"))
