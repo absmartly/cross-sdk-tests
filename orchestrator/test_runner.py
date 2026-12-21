@@ -655,7 +655,6 @@ def _publish_observation(
 def observation_for_step(
     action: str, actual: Any, expected: Dict[str, Any], ordered: bool = False, *,
     context_data: Optional[Dict[str, Any]] = None,
-    queued_exposures: Sequence[QueuedExposure] = (),
     publish_contexts: Optional[PublishContexts] = None,
 ) -> str:
     """Normalized, comparable view of what an SDK returned for one step.
@@ -687,8 +686,7 @@ def observation_for_step(
     events = actual.get("events", MISSING)
     if isinstance(events, list):
         events_obs = []
-        if publish_contexts is None:
-            publish_contexts = _publish_contexts(events, list(queued_exposures), context_data)
+        publish_contexts = publish_contexts or {}
         expected_events = expected.get("events") if isinstance(expected, dict) else None
         expected_events = [e for e in expected_events if isinstance(e, dict)] if isinstance(expected_events, list) else []
         exposures = [e.get("data") for e in expected_events if e.get("type") == "exposure" and isinstance(e.get("data"), dict)]
@@ -1957,7 +1955,6 @@ class TestOrchestrator:
         *,
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
-        queued_exposures: Sequence[QueuedExposure] = (),
         publish_contexts: Optional[PublishContexts] = None,
     ) -> List[Dict[str, Any]]:
         failures: List[Dict[str, Any]] = []
@@ -2024,8 +2021,7 @@ class TestOrchestrator:
         failures.extend(
             self.validate_events(
                 step_index, action, actual_events, expected, prior_responses=prior_responses,
-                reference_events=reference_events, context_data=context_data, queued_exposures=queued_exposures,
-                publish_contexts=publish_contexts,
+                reference_events=reference_events, context_data=context_data, publish_contexts=publish_contexts,
             )
         )
         return failures
@@ -2041,7 +2037,6 @@ class TestOrchestrator:
         *,
         reference_events: Optional[List[Any]] = None,
         context_data: Optional[Dict[str, Any]] = None,
-        queued_exposures: Sequence[QueuedExposure] = (),
         publish_contexts: Optional[PublishContexts] = None,
     ) -> List[Dict[str, Any]]:
         """Check a response's events window against the step's `events`."""
@@ -2097,8 +2092,7 @@ class TestOrchestrator:
             )
             return failures
 
-        if publish_contexts is None:
-            publish_contexts = _publish_contexts(actual_events, list(queued_exposures), context_data)
+        publish_contexts = publish_contexts or {}
 
         def check_event(i: int, actual_event: Any, expected_event: Any, fail: Callable[[str, Any, Any], None]) -> None:
             if not isinstance(expected_event, dict):

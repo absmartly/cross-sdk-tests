@@ -1485,7 +1485,8 @@ class EmptySelectionTest(unittest.TestCase):
 
 class LauncherCleanupTest(unittest.TestCase):
     def run_launcher(self, provider, *, skip_build=True, failure="", project="csdk", selection="swift,rust",
-                     existing=None, seeded_report=None, extra=(), effective=None, compatibility=None):
+                     existing=None, seeded_report=None, extra=(), effective=None, compatibility=None,
+                     missing=(), without_preflight=False):
         # The launcher runs from a temporary checkout copy, so the real release report is never touched.
         import shutil
         import subprocess
@@ -1494,6 +1495,13 @@ class LauncherCleanupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as checkout:
             launcher = os.path.join(checkout, "run-local-collector-tests.sh")
             shutil.copy2(os.path.join(ROOT, "run-local-collector-tests.sh"), launcher)
+            if without_preflight:
+                with open(launcher) as src:
+                    text = src.read()
+                check = '[ "$missing" = false ] || exit 1\n'
+                assert text.count(check) == 1
+                with open(launcher, "w") as out:
+                    out.write(text.replace(check, ""))
             report = os.path.join(checkout, "test-results", "local-collector.json")
             if seeded_report is not None:
                 os.makedirs(os.path.dirname(report))
@@ -1520,15 +1528,25 @@ with open(os.environ['STATE']) as src:
 failure = os.environ.get('FAILURE')
 if args[0] == 'compose':
     command, *params = args[5:]
-    reuse = command == '-f'
-    if reuse:
+    project = os.environ['COMPOSE_PROJECT_NAME']
+    if command == '-f':
         overlay, command, *params = params
         with open(overlay) as src:
             assert 'pull_policy: never' in src.read(), args
-        if command == 'up':
-            assert {'--no-start', '--no-deps', '--no-build'} <= set(params), args
-            if failure == 'missing-image':
-                sys.exit(1)
+        assert command != 'up' or '--no-build' in params, args
+    image = lambda service: project + os.environ['IMAGE_SEPARATOR'] + service
+    services = [param for param in params if not param.startswith('-') and param not in ('pull',)]
+    if command == '--verbose':
+        # Podman Compose's dry-run pull: logs the tag it would pull for each service, touches nothing.
+        assert os.environ['PROVIDER'] == 'podman' and params[:3] == ['--dry-run', 'pull', '--force-local'], args
+        print('\n'.join(['{', '  "services": {'] + [f'INFO:podman_compose:podman pull {image(s)}' for s in services]),
+              file=sys.stderr)
+        sys.exit(0)
+    if command == 'config':
+        assert os.environ['PROVIDER'] != 'podman' and params[0] == '--images', args
+        print('\n'.join(image(s) for s in services))
+        sys.exit(0)
+    assert command not in ('build', 'pull') or '--skip-build' not in os.environ['LAUNCH_ARGS'], args
     # Model both reported incompatibilities; neither provider should need these commands.
     if command == 'down' and os.environ['PROVIDER'] == 'docker-v2.18':
         sys.exit('down accepts no service arguments')
@@ -1540,11 +1558,19 @@ if args[0] == 'compose':
         # Rejected before creating anything, e.g. a selected service missing from the Compose file.
         if failure == 'up-before-create':
             sys.exit(37)
-        project = os.environ['COMPOSE_PROJECT_NAME']
         # Succeeds but keeps existing containers; successful up makes them this run's.
         if failure == 'up-keeps-existing':
             sys.exit(0)
-        for service in (param for param in params if not param.startswith("-")):
+        # Podman Compose's --force-recreate runs `down` on the project's existing containers before
+        # it creates anything, so a missing image is found only after a working wrapper is gone.
+        if os.environ['PROVIDER'] == 'podman':
+            state = {cid: labels for cid, labels in state.items()
+                     if labels[0] != project or labels[1] not in services}
+        if any(image(s) not in os.environ['IMAGES'].split(',') for s in services):
+            with open(os.environ['STATE'], 'w') as out:
+                json.dump(state, out)
+            sys.exit(125)
+        for service in services:
             # --force-recreate replaces any existing container for the service with a new one.
             state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
             state['run-' + service] = [project, service]
@@ -1552,6 +1578,8 @@ if args[0] == 'compose':
             with open(os.environ['STATE'], 'w') as out:
                 json.dump(state, out)
             sys.exit(37)
+    elif command == 'run' and image('orchestrator') not in os.environ['IMAGES'].split(','):
+        sys.exit('Error: ' + image('orchestrator') + ': image not known')
     elif command == 'run' and 'local_collector_gate.py' in params and failure in ('gate', 'gate+rm'):
         sys.exit(38)
     elif command == 'run' and '-c' in params and failure.startswith('probe'):
@@ -1561,13 +1589,8 @@ if args[0] == 'compose':
         if failure == 'probe+logs':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
-elif args[0] == 'start':
-    assert all(cid in state for cid in args[1:]), args
 elif args[:2] == ['image', 'inspect']:
-    separator = os.environ['IMAGE_SEPARATOR']
-    assert args[2] in [os.environ['COMPOSE_PROJECT_NAME'] + separator + service
-                       for service in ('local-collector', 'orchestrator', 'swift-sdk', 'rust-sdk')], args
-    if failure == 'missing-image' and args[2].endswith(separator + 'swift-sdk'):
+    if args[2] not in os.environ['IMAGES'].split(','):
         sys.exit(1)
 elif args[0] == 'ps':
     assert args[1:3] == ['--all', '--quiet'], args
@@ -1593,7 +1616,7 @@ with open(os.environ['STATE'], 'w') as out:
     json.dump(state, out)
 """)
             os.chmod(stub, 0o755)
-            if failure.startswith("probe"):
+            if failure.startswith("probe") or missing:
                 # 60 readiness attempts, each followed by `sleep 1`: skip the waiting.
                 with open(os.path.join(checkout, "sleep"), "w") as out:
                     out.write("#!/bin/sh\n")
@@ -1615,8 +1638,12 @@ with open(os.environ['STATE'], 'w') as out:
             env = dict(os.environ, **compose_env)
             if compatibility == "podman-docker":
                 env.pop("PODMAN_COMPOSE_NAME_SEPARATOR_COMPAT", None)
+            images = ",".join(f"{effective}{separator}{service}"
+                              for service in ["local-collector", "orchestrator"] +
+                              [f"{sdk}-sdk" for sdk in selection.split(",")] if service not in missing)
             done = subprocess.run(args, capture_output=True, text=True, timeout=30,
-                                  env=dict(env, IMAGE_SEPARATOR=separator, PATH=f"{checkout}:{os.environ['PATH']}",
+                                  env=dict(env, IMAGE_SEPARATOR=separator, IMAGES=images,
+                                           LAUNCH_ARGS=" ".join(args), PATH=f"{checkout}:{os.environ['PATH']}",
                                            COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
                                            CALLS=calls_path, STATE=state_path))
             calls = []
@@ -1665,7 +1692,7 @@ with open(os.environ['STATE'], 'w') as out:
                     self.assertNotIn("down", compose_commands)
                     self.assertNotIn("rm", compose_commands)
                     removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
-                    self.assertCountEqual(removed, (["run-orchestrator"] if skip_build else []) + ["run-local-collector"] +
+                    self.assertCountEqual(removed, ["run-local-collector"] +
                                           [f"run-{sdk}-sdk" for sdk in selection.split(",")])
 
     def test_skip_build_respects_compose_naming_compatibility(self):
@@ -1678,14 +1705,34 @@ with open(os.environ['STATE'], 'w') as out:
                 self.assertIn("--no-build", up)
                 self.assertEqual(state, unrelated)
 
-    def test_skip_build_missing_image_fails_before_startup(self):
+    def test_skip_build_with_a_missing_image_keeps_running_wrappers(self):
+        # Owner decision 2026-12-21: a failed reuse attempt leaves working wrappers running and
+        # never pulls or builds; every required image is checked before any compose up or down.
+        existing = {"running-swift": ["csdk", "swift-sdk"], "running-collector": ["csdk", "local-collector"]}
         for provider in ("docker-v2.18", "podman"):
-            with self.subTest(provider=provider):
-                done, calls, state, unrelated = self.run_launcher(provider, failure="missing-image")
-                self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn("Cannot create containers from local images", done.stderr)
-                self.assertFalse(any(args[0] == "start" for _, args in calls))
-                self.assertEqual(state, unrelated)
+            for setting in (None, "podman-separator" if provider == "podman" else "docker"):
+                for missing in ("orchestrator", "swift-sdk", "local-collector"):
+                    with self.subTest(provider=provider, setting=setting, missing=missing):
+                        done, calls, state, unrelated = self.run_launcher(
+                            provider, compatibility=setting, existing=existing, missing=(missing,))
+                        self.assertEqual(done.returncode, 1, done.stderr)
+                        self.assertIn("Missing local image csdk", done.stderr)
+                        self.assertIn(missing, done.stderr)
+                        self.assertEqual(state, {**unrelated, **existing})
+                        compose = [args[5:] for _, args in calls if args[0] == "compose"]
+                        self.assertFalse([c for c in compose if {"up", "down", "build", "pull"} & set(c)
+                                          and "--dry-run" not in c], compose)
+                        self.assertFalse([args for _, args in calls if args[0] in ("rm", "start")])
+
+    def test_the_teardown_model_fails_a_launcher_that_checks_images_too_late(self):
+        # Without the up-front check, Podman Compose's teardown removes the running wrapper before
+        # the missing image is found; the stub models that, so the guarantee test would fail.
+        existing = {"running-swift": ["csdk", "swift-sdk"]}
+        done, _, state, unrelated = self.run_launcher("podman", existing=existing, missing=("orchestrator",),
+                                                      without_preflight=True)
+        self.assertNotEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("running-swift", state)
+        self.assertNotEqual(state, {**unrelated, **existing})
 
     def test_a_wrapper_that_never_becomes_ready_reports_why_before_cleanup(self):
         done, calls, state, unrelated = self.run_launcher("podman", failure="probe", selection="swift")
@@ -1738,7 +1785,7 @@ with open(os.environ['STATE'], 'w') as out:
         self.assertEqual(done.returncode, 37, done.stderr)
         self.assertEqual(state, {**unrelated, "existing-go": ["csdk", "go-sdk"]})
         removed = [cid for _, args in calls if args[0] == "rm" for cid in args[3:]]
-        self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk", "run-orchestrator"])
+        self.assertCountEqual(removed, ["run-local-collector", "run-swift-sdk", "run-rust-sdk"])
 
     def test_a_successful_run_removes_the_selected_containers_it_recreated(self):
         existing = {"existing-rust": ["csdk", "rust-sdk"]}

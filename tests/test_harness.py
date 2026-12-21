@@ -1358,11 +1358,12 @@ class AbsentExposureUnitTests(unittest.TestCase):
                 with self.subTest(unordered=unordered, unit=unit):
                     events = [self.response({**identity, "unit": value}, publish=True)["events"][0]
                               for value in ("session_id", unit)]
+                    contexts = test_runner._publish_contexts(events, list(queued), absent)
                     failures = make_orchestrator().validate_events(
-                        0, "publish", events, expected, context_data=absent, queued_exposures=queued)
+                        0, "publish", events, expected, context_data=absent, publish_contexts=contexts)
                     self.assertEqual(not failures, unit != "session_id", failures)
                     observed = json.loads(test_runner.observation_for_step(
-                        "publish", {"events": events}, expected, context_data=absent, queued_exposures=queued))
+                        "publish", {"events": events}, expected, context_data=absent, publish_contexts=contexts))
                     self.assertCountEqual([event["data"]["exposures"][0]["unit"] for event in observed["events"]],
                                           ["session_id", "session_id" if unit == "session_id" else None])
                     self.assertEqual(len(queued), 2)
@@ -1420,11 +1421,14 @@ class AbsentExposureUnitTests(unittest.TestCase):
         actual["events"][0]["data"]["exposures"] = exposures
         expected = {"events": [{"type": "publish", "data": {"exposures": [experiment, holdout]}}]}
         orch = make_orchestrator()
-        self.assertFalse(orch.validate_step(0, "publish", actual, expected,
-                                           context_data=new, queued_exposures=queued))
+
+        def failures():
+            contexts = test_runner._publish_contexts(actual["events"], list(queued), new)
+            return orch.validate_step(0, "publish", actual, expected, context_data=new, publish_contexts=contexts)
+
+        self.assertFalse(failures())
         exposures[1]["unit"] = "user_id"
-        self.assertTrue(orch.validate_step(0, "publish", actual, expected,
-                                          context_data=new, queued_exposures=queued))
+        self.assertTrue(failures())
 
     def test_explicit_absent_nested_publish_is_scoped_and_units_stay_strict(self):
         expected = {"events": [{"type": "publish", "unorderedUnits": True, "data": {

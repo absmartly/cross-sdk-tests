@@ -28,7 +28,40 @@ rm -f test-results/local-collector.json
 COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
-[ "$SKIP_BUILD" = true ] || "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
+if [ "$SKIP_BUILD" = true ]; then
+  # Reuse never pulls or builds. The active Compose provider names each image (its naming mode
+  # decides the separator); every one must exist locally before anything is created or removed.
+  required="local-collector $SERVICES orchestrator"
+  if [[ "$("${COMPOSE[@]}" version 2>&1)" == *podman-compose* ]]; then
+    # Podman Compose 1.5 has no `config --images`; a dry-run pull only logs the names it would use.
+    resolve=("${COMPOSE[@]}" --verbose --dry-run pull --force-local)
+    pick='s/^INFO:podman_compose:podman pull \([^ ]*\)$/\1/p'
+  else
+    resolve=("${COMPOSE[@]}" config --images)
+    pick='/^[^ ]\{1,\}$/p'
+  fi
+  if ! resolved=$("${resolve[@]}" $required 2>&1); then
+    printf '%s\n' "$resolved" >&2
+    echo "Cannot resolve the images for --skip-build" >&2
+    exit 1
+  fi
+  images=$(printf '%s\n' "$resolved" | sed -n "$pick")
+  if [ "$(wc -w <<<"$images")" -ne "$(wc -w <<<"$required")" ]; then
+    printf '%s\n' "$resolved" >&2
+    echo "Cannot resolve one image per service for --skip-build ($required)" >&2
+    exit 1
+  fi
+  missing=false
+  for image in $images; do
+    if ! docker image inspect "$image" >/dev/null 2>&1; then
+      echo "Missing local image $image for --skip-build; run without --skip-build first" >&2
+      missing=true
+    fi
+  done
+  [ "$missing" = false ] || exit 1
+else
+  "${COMPOSE[@]}" build local-collector $SERVICES orchestrator
+fi
 # Keep the shared csdk images and unrelated services. Both Compose providers label containers
 # this way; engine-level removal avoids version-specific scoped down / rm support.
 run_ids() {
@@ -38,10 +71,8 @@ run_ids() {
 }
 # Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
 # up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
-managed_services="$SERVICES"
+managed_services="$SERVICES local-collector"
 reuse_config=
-if [ "$SKIP_BUILD" = true ]; then managed_services+=" orchestrator"; fi
-managed_services+=" local-collector"
 PREEXISTING=" "
 for service in $managed_services; do
   ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
@@ -71,9 +102,9 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+up_flags=()
 if [ "$SKIP_BUILD" = true ]; then
-  # Let Compose resolve the image names. Creation without starting also catches
-  # missing images before Podman Compose can wait on an uncreated dependency.
+  # The images were checked above; this stops a Compose provider from pulling or building anyway.
   reuse_config=$(mktemp --suffix=.yml)
   {
     echo 'services:'
@@ -82,20 +113,9 @@ if [ "$SKIP_BUILD" = true ]; then
     done
   } > "$reuse_config"
   COMPOSE+=(-f "$reuse_config")
-  if "${COMPOSE[@]}" up --no-start --no-deps --force-recreate --no-build $managed_services; then
-    for service in local-collector $SERVICES; do
-      ids=$(run_ids "$service")
-      [ -n "$ids" ] || { echo "No container created for $service in --skip-build mode" >&2; exit 1; }
-      docker start $ids >/dev/null
-    done
-  else
-    status=$?
-    echo 'Cannot create containers from local images in --skip-build mode; check the Compose output or run without --skip-build' >&2
-    exit "$status"
-  fi
-else
-  "${COMPOSE[@]}" up -d --force-recreate local-collector $SERVICES
+  up_flags+=(--no-build)
 fi
+"${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES
 PREEXISTING=" "
 for service in $SERVICES; do
   ready=false
