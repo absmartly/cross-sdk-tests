@@ -1554,7 +1554,11 @@ if args[0] == 'compose':
         # Docker Compose also lists the images of dependencies (orchestrator depends on every wrapper).
         assert os.environ['PROVIDER'] != 'podman' and params[0] == '--images', args
         dependencies = ['context-server', 'javascript-sdk', 'go-sdk'] if 'orchestrator' in resolved else []
-        print('\n'.join(image(s) for s in sorted(set(resolved + dependencies))))
+        # A name that only starts with a required one must not match it.
+        decoys = [project + '-swift-sdk-extra']
+        if failure == 'ambiguous':
+            decoys.append(project + '_swift-sdk')
+        print('\n'.join([image(s) for s in sorted(set(resolved + dependencies))] + decoys))
         sys.exit(0)
     assert command not in ('build', 'pull') or '--skip-build' not in os.environ['LAUNCH_ARGS'], args
     # Model both reported incompatibilities; neither provider should need these commands.
@@ -1738,7 +1742,10 @@ with open(os.environ['STATE'], 'w') as out:
         existing = {"running-swift": ["csdk", "swift-sdk"]}
         for provider in ("docker-v2.18", "podman"):
             for failure, message in (("resolve", "Cannot resolve the images"),
-                                     ("unresolved", "Cannot resolve the image for swift-sdk")):
+                                     ("unresolved", "Cannot resolve the image for swift-sdk"),
+                                     ("ambiguous", "Cannot resolve the image for swift-sdk")):
+                if failure == "ambiguous" and provider == "podman":
+                    continue
                 with self.subTest(provider=provider, failure=failure):
                     done, calls, state, unrelated = self.run_launcher(provider, failure=failure, existing=existing)
                     self.assertEqual(done.returncode, 1, done.stderr)
