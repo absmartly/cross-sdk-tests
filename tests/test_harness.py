@@ -1094,7 +1094,7 @@ class HoldoutExposureContextTests(unittest.TestCase):
 
     def test_holdout_ids_do_not_inherit_experiment_types(self):
         # Experiment 11 shares the holdout's id; the holdout is found by name.
-        _, expected = test_runner._exposure_comparison(
+        _, expected, _ = test_runner._exposure_comparison(
             {"id": 11, "name": "holdout", "unit": "device_id"}, {"id": 11, "name": "holdout"}, self.CONTEXT)
         self.assertNotEqual(expected.get("unit"), "device_id")
 

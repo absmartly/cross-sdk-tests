@@ -28,11 +28,13 @@ rm -f test-results/local-collector.json
 COMPOSE_PROJECT_NAME=$(printf '%s' "${COMPOSE_PROJECT_NAME:-csdk}" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-' | sed 's/^[-_]*//')
 [ -n "$COMPOSE_PROJECT_NAME" ] || { echo "COMPOSE_PROJECT_NAME has no valid characters" >&2; exit 1; }
 export COMPOSE_PROJECT_NAME
+podman_compose=false
 if [ "$SKIP_BUILD" = true ]; then
   # Reuse never pulls or builds. The active Compose provider names each image (its naming mode
   # decides the separator); every one must exist locally before anything is created or removed.
   required="local-collector $SERVICES orchestrator"
   if [[ "$("${COMPOSE[@]}" version 2>&1)" == *podman-compose* ]]; then
+    podman_compose=true
     # Podman Compose 1.5 has no `config --images`; a dry-run pull only logs the names it would use.
     resolve=("${COMPOSE[@]}" --verbose --dry-run pull --force-local)
     pick='s/^INFO:podman_compose:podman pull \([^ ]*\)$/\1/p'
@@ -59,8 +61,9 @@ if [ "$SKIP_BUILD" = true ]; then
   done
   missing=false
   for image in $images; do
-    if ! docker image inspect "$image" >/dev/null 2>&1; then
-      echo "Missing local image $image for --skip-build; run without --skip-build first" >&2
+    if ! diagnosis=$(docker image inspect "$image" 2>&1 >/dev/null); then
+      echo "Cannot verify local image $image for --skip-build" >&2
+      printf '%s\n' "$diagnosis" >&2
       missing=true
     fi
   done
@@ -110,18 +113,28 @@ cleanup() {
 trap cleanup EXIT
 up_flags=()
 if [ "$SKIP_BUILD" = true ]; then
-  # The images were checked above; this stops a Compose provider from pulling or building anyway.
   reuse_config=$(mktemp --suffix=.yml)
   {
     echo 'services:'
     for service in $managed_services; do
       printf '  %s:\n    pull_policy: never\n' "$service"
     done
+    printf '  orchestrator:\n    pull_policy: never\n'
   } > "$reuse_config"
   COMPOSE+=(-f "$reuse_config")
   up_flags+=(--no-build)
 fi
-"${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES
+if [ "$podman_compose" = true ]; then
+  # Detached up waits for dependencies even when their creation failed.
+  "${COMPOSE[@]}" up --no-start --force-recreate "${up_flags[@]}" local-collector $SERVICES
+  for service in local-collector $SERVICES; do
+    ids=$(run_ids "$service")
+    [ -n "$ids" ] || { echo "No container created for $service" >&2; exit 1; }
+    docker start $ids >/dev/null
+  done
+else
+  "${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES
+fi
 PREEXISTING=" "
 for service in $SERVICES; do
   ready=false

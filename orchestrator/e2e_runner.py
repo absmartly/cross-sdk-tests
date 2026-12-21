@@ -182,7 +182,6 @@ class E2ERunner:
         self.session_experiment_name: Optional[str] = None
         self.case_experiment_id: Optional[int] = None
         self.case_experiment_name: Optional[str] = None
-        self.prime_experiment_id: Optional[int] = None
         self.prime_experiment_name: Optional[str] = None
         self.experiment_suffix: Optional[str] = None
         # Every side experiment created, so cleanup archives it even after a later failure.
@@ -455,7 +454,7 @@ class E2ERunner:
             if not session_type:
                 raise RuntimeError(f"Cannot provision session_id: {output}")
         self.case_experiment_id, self.case_experiment_name = self._create_side_experiment("cases", self.unit_type)
-        self.prime_experiment_id, self.prime_experiment_name = self._create_side_experiment("prime", self.unit_type)
+        _, self.prime_experiment_name = self._create_side_experiment("prime", self.unit_type)
         self.session_experiment_id, self.session_experiment_name = self._create_side_experiment("session", session_type)
 
     def _create_side_experiment(self, suffix, unit_type):
@@ -610,9 +609,24 @@ class E2ERunner:
                     self._wrapper_post(url + "/track", body, deadline=deadline)
             # Exactly one publish for the batch; close case must never publish explicitly.
             self._wrapper_post(url + ("/finalize" if case.get("close") else "/publish"), deadline=deadline)
+            if case.get("close"):
+                self._wait_for_finalize_arrival(sdk, case, deadline)
             sent_ok = True
         finally:
             self._delete_context(url, failing=not sent_ok)
+
+    def _wait_for_finalize_arrival(self, sdk, case, deadline):
+        # DELETE can flush the same batch. Observe it before allowing cleanup.
+        errors = ["case budget exhausted"]
+        while time.time() < deadline:
+            arrival = self._verify_arrival(sdk, case, deadline)
+            if arrival["pass"]:
+                return
+            errors = arrival["errors"]
+            remaining = deadline - time.time()
+            if remaining > 0:
+                time.sleep(min(5, remaining))
+        raise RuntimeError("Finalize flush not verified before cleanup: " + "; ".join(errors))
 
     @staticmethod
     def _delete_context(url, failing=False):
@@ -631,7 +645,7 @@ class E2ERunner:
         if rc:
             self.log(f"Unmeasurable {sdk}/{case}/{metric_id}: {output}")
             return None
-        data = parse_json_output(output)
+        data = parse_json_output(output, parse_float=Decimal)
         if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
             if str(data[0].get("metric_id")) == str(metric_id):
                 return data[0]
@@ -656,10 +670,12 @@ class E2ERunner:
                 metrics = rows[name]["metrics"] = {}
                 # exposures and events are read from one response (the events metric's unit_count and count).
                 events = self._query_metric(self.case_metric_ids["events"], sdk, name, deadline=deadline)
+                specs = metric_specs()
                 for key, expected in case["expected"].items():
                     metric = events if key in ("exposures", "events") else self._query_metric(
                         self.case_metric_ids[key], sdk, name, deadline=deadline)
-                    actual = measured_total(metric, "unit_count" if key == "exposures" else "count")
+                    actual = measured_total(metric, "unit_count" if key == "exposures" else "count",
+                                            integral=key != "exposures" and specs[key]["type"] == "goal_count")
                     metrics[key] = {"expected": str(expected), "actual": str(actual) if actual is not None else None,
                                     "pass": matches(expected, actual)}
                 if "session" in case:
@@ -1250,7 +1266,7 @@ class E2ERunner:
                 continue
             batch = next(c for c in case_specs(self.run_id, sdk) if c["name"] == "batch")
             metric = self._query_metric(self.case_metric_ids["events"], sdk, "batch", deadline=deadline)
-            if not matches(batch["expected"]["events"], measured_total(metric, "count")):
+            if not matches(batch["expected"]["events"], measured_total(metric, "count", integral=True)):
                 return False
         return True
 

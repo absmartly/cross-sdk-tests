@@ -1532,7 +1532,10 @@ if args[0] == 'compose':
     if command == '-f':
         overlay, command, *params = params
         with open(overlay) as src:
-            assert 'pull_policy: never' in src.read(), args
+            policy = src.read()
+        assert 'pull_policy: never' in policy, args
+        if command == 'run':
+            assert '  orchestrator:\n    pull_policy: never' in policy, args
         assert command != 'up' or '--no-build' in params, args
     image = lambda service: project + os.environ['IMAGE_SEPARATOR'] + service
     services = [param for param in params if not param.startswith('-') and param not in ('pull',)]
@@ -1570,6 +1573,9 @@ if args[0] == 'compose':
         print('podman-compose version 1.5.0' if os.environ['PROVIDER'] == 'podman' else 'Docker Compose version v2.18.0')
     if command == 'up':
         # Rejected before creating anything, e.g. a selected service missing from the Compose file.
+        if failure == 'collector-create':
+            assert {'--no-start', '--no-build'} <= set(params), args
+            sys.exit(125)
         if failure == 'up-before-create':
             sys.exit(37)
         # Succeeds but keeps existing containers; successful up makes them this run's.
@@ -1603,9 +1609,13 @@ if args[0] == 'compose':
         if failure == 'probe+logs':
             sys.exit(9)
         print('wrapper log for ' + params[-1] + ': LoadError: cannot load such file')
+elif args[0] == 'start':
+    assert all(cid in state for cid in args[1:]), args
 elif args[:2] == ['image', 'inspect']:
+    if failure == 'inspect':
+        sys.exit('engine connection refused')
     if args[2] not in os.environ['IMAGES'].split(','):
-        sys.exit(1)
+        sys.exit('No such image: ' + args[2])
 elif args[0] == 'ps':
     assert args[1:3] == ['--all', '--quiet'], args
     assert args[3] == args[5] == '--filter' and len(args) == 7, args
@@ -1730,13 +1740,26 @@ with open(os.environ['STATE'], 'w') as out:
                         done, calls, state, unrelated = self.run_launcher(
                             provider, compatibility=setting, existing=existing, missing=(missing,))
                         self.assertEqual(done.returncode, 1, done.stderr)
-                        self.assertIn("Missing local image csdk", done.stderr)
+                        self.assertIn("No such image: csdk", done.stderr)
                         self.assertIn(missing, done.stderr)
                         self.assertEqual(state, {**unrelated, **existing})
                         compose = [args[5:] for _, args in calls if args[0] == "compose"]
                         self.assertFalse([c for c in compose if {"up", "down", "build", "pull"} & set(c)
                                           and "--dry-run" not in c], compose)
                         self.assertFalse([args for _, args in calls if args[0] in ("rm", "start")])
+
+    def test_reuse_preserves_engine_diagnostics(self):
+        done, calls, state, unrelated = self.run_launcher("podman", failure="inspect")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("engine connection refused", done.stderr)
+        self.assertFalse(any("up" in args for _, args in calls))
+        self.assertEqual(state, unrelated)
+
+    def test_podman_reuse_does_not_start_after_collector_creation_fails(self):
+        done, calls, state, unrelated = self.run_launcher("podman", failure="collector-create")
+        self.assertEqual(done.returncode, 125, done.stderr)
+        self.assertFalse(any(args[0] == "start" or "run" in args for _, args in calls))
+        self.assertEqual(state, unrelated)
 
     def test_an_unresolvable_image_fails_before_any_compose_up_or_down(self):
         existing = {"running-swift": ["csdk", "swift-sdk"]}

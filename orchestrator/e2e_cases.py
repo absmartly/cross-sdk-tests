@@ -123,7 +123,7 @@ def case_specs(run_id, sdk):
     return cases
 
 
-def measured_total(metric, field):
+def measured_total(metric, field, *, integral=False):
     """A missing, malformed or non-finite backend number is unmeasurable."""
     if not isinstance(metric, dict):
         return None
@@ -140,12 +140,12 @@ def measured_total(metric, field):
             return None
         seen.add(index)
         value = variant.get(field)
-        if type(value) not in (int, float):
+        if type(value) not in (int, float, Decimal):
             return None
         number = Decimal(str(value))
         if not number.is_finite():
             return None
-        if field == "unit_count" and (number < 0 or number != number.to_integral_value()):
+        if (integral or field == "unit_count") and (number < 0 or number != number.to_integral_value()):
             return None
         total += number
     return total

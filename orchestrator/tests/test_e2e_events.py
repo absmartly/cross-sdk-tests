@@ -30,7 +30,6 @@ def runner():
     r.case_experiment_id = 102
     r.event_cases_expected = True
     r.case_experiment_name = "e2e-abcd1234-cases"
-    r.prime_experiment_id = 103
     r.prime_experiment_name = "e2e-abcd1234-prime"
     return r
 
@@ -110,6 +109,7 @@ def test_wrapper_call_sequence(runner, case_name, tracks, publishes, finalizes):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == case_name)
     created = {"result": {"contextId": "ctx", "ready": True, "failed": False, "preReadyTracked": True}}
     with patch.object(runner, "_wrapper_post", return_value=created) as post, \
+         patch.object(runner, "_verify_arrival", return_value={"pass": True, "errors": []}), \
          patch("e2e_runner.requests.delete"):
         runner._send_event_case("javascript", "http://wrapper", case)
     calls = post.call_args_list
@@ -672,7 +672,7 @@ def test_case_experiments_are_created_started_and_awaited(runner, monkeypatch):
                         lambda: calls.append(("wait", runner.experiment_id)) or True)
     with patch("e2e_runner.run_abs", side_effect=lambda args, *a, **k: calls.append(tuple(args)) or (0, "")):
         runner.create_case_experiments()
-    assert (runner.case_experiment_id, runner.prime_experiment_id, runner.session_experiment_id) == (501, 502, 503)
+    assert (runner.case_experiment_id, runner.session_experiment_id) == (501, 503)
     assert runner.experiment_id == 100 and runner.side_experiment_ids == [501, 502, 503]
     assert calls == [("experiments", "start", "501"), ("wait", 501), ("experiments", "start", "502"), ("wait", 502), ("experiments", "start", "503"), ("wait", 503)]
 
@@ -736,9 +736,11 @@ def test_every_wrapper_call_carries_the_case_deadline(runner, name):
     created = {"result": {"contextId": "ctx", "ready": True, "failed": False, "preReadyTracked": True}}
     runner.timeout = 40
     with patch.object(runner, "_wrapper_post", return_value=created) as post, \
+         patch.object(runner, "_verify_arrival", return_value={"pass": True, "errors": []}) as arrival, \
          patch("e2e_runner.requests.delete"), patch("e2e_runner.time.time", return_value=10.0):
         runner._send_event_case("javascript", "http://wrapper", case)
     assert {c.kwargs.get("deadline") for c in post.call_args_list} == {50.0}
+    assert all(c.args[2] == 50.0 for c in arrival.call_args_list)
     assert all(c.kwargs.get("timeout") is None for c in post.call_args_list)
     treated = [c.args[1]["experimentName"] for c in post.call_args_list if c.args[0].endswith("/treatment")]
     assert treated and runner.experiment_name not in treated
@@ -1001,6 +1003,7 @@ def test_slow_sdk_does_not_starve_the_next(runner, monkeypatch):
     runner.timeout = 60
     runner.sdks = {"slow": "http://slow", "fast": "http://fast"}
     monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
+    monkeypatch.setattr(runner, "_verify_arrival", lambda *a: {"pass": True, "errors": []})
     def post(url, **kw):
         clock[0] += 25 if url.startswith("http://slow") else 0
         return Mock(status_code=200, json=lambda: {"result": {"contextId": "c", "ready": True, "failed": False, "preReadyTracked": True}})
@@ -1369,3 +1372,63 @@ def test_pre_ready_payload_contains_every_planned_goal(runner):
     assert len(payloads) == 2
     goals = payloads[-1]["preReadyGoals"]
     assert goals == [{"goalName": "purchase", "properties": g} for g in case["goals"]]
+
+
+@pytest.mark.parametrize("flushed_by_finalize", [True, False])
+def test_close_case_must_arrive_before_cleanup(runner, flushed_by_finalize):
+    # The wrapper's DELETE can flush too, so arrival must be seen before cleanup is allowed.
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "close")
+    clock, flushed, order = [0.0], [False], []
+    runner.timeout = 20
+    def post(url, *a, **kw):
+        order.append(url.rsplit("/", 1)[-1])
+        if url.endswith("/finalize") and flushed_by_finalize:
+            flushed[0] = True
+        return {"result": {"contextId": "c", "ready": True, "failed": False}}
+    def arrival(*a):
+        order.append("arrival")
+        return {"pass": flushed[0], "errors": [] if flushed[0] else ["not yet"]}
+    def delete(url, **kw):
+        order.append("delete")
+        flushed[0] = True
+        return Mock()
+    def sleep(seconds):
+        clock[0] += seconds
+    with patch.object(runner, "_wrapper_post", side_effect=post), \
+         patch.object(runner, "_verify_arrival", side_effect=arrival), \
+         patch("e2e_runner.requests.delete", side_effect=delete), \
+         patch("e2e_runner.time.time", side_effect=lambda: clock[0]), patch("e2e_runner.time.sleep", side_effect=sleep):
+        if flushed_by_finalize:
+            runner._send_event_case("javascript", "http://wrapper", case)
+        else:
+            with pytest.raises(RuntimeError, match="Finalize flush not verified before cleanup"):
+                runner._send_event_case("javascript", "http://wrapper", case)
+    assert order[-1] == "delete" and order.count("delete") == 1
+    assert order.index("finalize") < order.index("arrival") < order.index("delete")
+
+
+@pytest.mark.parametrize("counts", [(1, -1), (0.5, 0.5), (Decimal("0.5"), Decimal("0.5"))])
+def test_invalid_goal_count_rows_are_unmeasurable_before_summing(runner, counts):
+    metric = {"variants": [{"variant": i, "count": count} for i, count in enumerate(counts)]}
+    assert measured_total(metric, "count", integral=True) is None
+    assert measured_total(metric, "count") is not None  # A property sum may be signed or fractional.
+
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "unicode")
+    def query(mid, sdk, name, *rest, **kw):
+        data = backend(runner, sdk, name, mid)
+        if name == "unicode" and mid == runner.case_metric_ids["events"]:
+            data["variants"] = [{"variant": i, "unit_count": 1 - i, "count": count} for i, count in enumerate(counts)]
+        return data
+    with patch.object(runner, "_query_metric", side_effect=query), \
+         patch.object(runner, "_verify_arrival", return_value={"pass": True}):
+        result = verify(runner)
+    assert result["event_cases"]["javascript"]["unicode"]["metrics"]["events"]["actual"] is None
+    assert result["event_cases"]["javascript"]["unicode"]["status"] == "fail"
+    assert not result["overall_pass"]
+
+
+def test_valid_integral_goal_counts_and_signed_property_sums_still_verify():
+    assert measured_total({"variants": [{"variant": 0, "count": Decimal("2.0")},
+                                        {"variant": 1, "count": 3}]}, "count", integral=True) == 5
+    assert measured_total({"variants": [{"variant": 0, "count": Decimal("-4.5")},
+                                        {"variant": 1, "count": Decimal("0.1")}]}, "count") == Decimal("-4.4")

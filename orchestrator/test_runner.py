@@ -521,60 +521,51 @@ def _matching_experiments(data, expected, context_data):
     return [e for e in experiments if _same_exposure(data, e) or _same_exposure(expected, e)]
 
 
-def _is_switchback_exposure(data, expected, context_data):
-    return (_holdout_unit_types(data, expected, context_data) is None
-            and any(e.get("randomizationType") == "switchback"
-                    for e in _matching_experiments(data, expected, context_data) or ()))
-
-
-def _exposure_unit_type(
-    data: Dict[str, Any], expected: Dict[str, Any], context_data: Optional[Dict[str, Any]]
-) -> Any:
-    """Real context types win; None is proven absence, MISSING is no evidence.
-
-    Only the scenario's definitions prove absence: an identified experiment the
-    context does not define, or one defined without a unitType. Neither the SDK's
-    unit nor the expectation (omitted or explicitly null/empty) proves it.
-    """
+def _exposure_unit(data, expected, context_data):
+    """Return (kind, unit): None proves absence; MISSING means no inference."""
+    holdout_types = _holdout_unit_types(data, expected, context_data)
+    if holdout_types is not None:
+        return "holdout", holdout_types
     known = _matching_experiments(data, expected, context_data)
-    if known is None or any(e.get("randomizationType") == "switchback" for e in known):
-        return MISSING
+    if known is None:
+        return "ordinary", MISSING
+    if any(e.get("randomizationType") == "switchback" for e in known):
+        return "switchback", MISSING
     real_types = [e["unitType"] for e in known if e.get("unitType") not in (None, "")]
     if real_types:
-        return real_types[0]
+        return "ordinary", real_types[0]
     if known or any(data.get(key) not in (None, "") for key in ("id", "name")):
-        return None
-    return MISSING
+        return "ordinary", None
+    return "ordinary", MISSING
 
 
 def _exposure_comparison(
     data: Dict[str, Any], expected: Dict[str, Any], context_data: Optional[Dict[str, Any]]
-) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+) -> Tuple[Dict[str, Any], Dict[str, Any], bool]:
     """Validation-only copies; wire records and sameShapeAs baselines stay raw."""
     expected = dict(expected)
-    holdout_types = _holdout_unit_types(data, expected, context_data)
-    if holdout_types is not None:
+    kind, unit_type = _exposure_unit(data, expected, context_data)
+    if kind == "holdout":
+        holdout_types = unit_type
         # Never an absent alias. An explicit real unit is checked as written; otherwise
         # the unit must be the type of an experiment the holdout covers.
         if expected.get("unit", MISSING) in (None, "", MISSING) and holdout_types:
             actual_unit = data.get("unit", MISSING)
             expected["unit"] = actual_unit if actual_unit in holdout_types else sorted(holdout_types)[0]
-        return data, expected
-    unit_type = _exposure_unit_type(data, expected, context_data)
+        return data, expected, False
     if unit_type is not MISSING and ("unit" not in expected or expected["unit"] in (None, "")):
         expected["unit"] = unit_type
     if unit_type is None:
         if data.get("unit", MISSING) in (None, ""):
             data = {**data, "unit": None}
-    return data, expected
+    return data, expected, kind == "switchback" and expected.get("unit") in (None, "")
 
 
 def _exposure_observation(
     data: Dict[str, Any], expected: Dict[str, Any], context_data: Optional[Dict[str, Any]]
 ) -> Dict[str, Any]:
     # Owner compatibility decision applies ONLY to genuinely absent types.
-    absent = (_holdout_unit_types(data, expected, context_data) is None
-              and _exposure_unit_type(data, expected, context_data) is None)
+    absent = _exposure_unit(data, expected, context_data) == ("ordinary", None)
     return {k: _canonical(None if k == "unit" and absent and data.get(k, MISSING) == ""
                           else data.get(k, MISSING)) for k in EXPOSURE_CONSISTENCY_KEYS}
 
@@ -2122,9 +2113,9 @@ class TestOrchestrator:
             actual_data = actual_event.get("data", MISSING)
             expected_data = expected_event.get("data", {})
             if actual_type == "exposure" and isinstance(actual_data, dict) and isinstance(expected_data, dict):
-                if expected_data.get("unit") in (None, "") and _is_switchback_exposure(actual_data, expected_data, context_data):
+                actual_data, expected_data, needs_unit = _exposure_comparison(actual_data, expected_data, context_data)
+                if needs_unit:
                     fail(f"events[{i}].data.unit", "an explicit switchback serving unit in the scenario", MISSING)
-                actual_data, expected_data = _exposure_comparison(actual_data, expected_data, context_data)
             if actual_type == "publish" and isinstance(actual_data, dict) and isinstance(expected_data, dict):
                 # Even a partial publish expectation must not hide a real type
                 # lost by the SDK. Keep the nested array and all UID checks raw.
@@ -2158,10 +2149,10 @@ class TestOrchestrator:
                             for j, (a, e) in enumerate(zip(actual_value, expected_value)):
                                 if isinstance(a, dict) and isinstance(e, dict):
                                     snapshot = snapshots[j] if snapshots is not None else context_data
-                                    if e.get("unit") in (None, "") and _is_switchback_exposure(a, e, snapshot):
+                                    a, e, needs_unit = _exposure_comparison(a, e, snapshot)
+                                    if needs_unit:
                                         fail(f"events[{i}].data.exposures[{j}].unit",
                                              "an explicit switchback serving unit in the scenario", MISSING)
-                                    a, e = _exposure_comparison(a, e, snapshot)
                                 if not values_match(a, e):
                                     fail(f"events[{i}].data.exposures[{j}]", e, actual_value[j])
                             continue
