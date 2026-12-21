@@ -1536,15 +1536,25 @@ if args[0] == 'compose':
         assert command != 'up' or '--no-build' in params, args
     image = lambda service: project + os.environ['IMAGE_SEPARATOR'] + service
     services = [param for param in params if not param.startswith('-') and param not in ('pull',)]
+    if command in ('--verbose', 'config'):
+        if failure == 'resolve':
+            # A failing lookup can still print names that look complete; its exit status decides.
+            print('\n'.join(image(s) for s in services))
+            print('\n'.join(f'INFO:podman_compose:podman pull {image(s)}' for s in services), file=sys.stderr)
+            sys.exit('cannot read the Compose files')
+        # Podman Compose silently drops a service it cannot resolve.
+        resolved = [s for s in services if not (failure == 'unresolved' and s == 'swift-sdk')]
     if command == '--verbose':
         # Podman Compose's dry-run pull: logs the tag it would pull for each service, touches nothing.
         assert os.environ['PROVIDER'] == 'podman' and params[:3] == ['--dry-run', 'pull', '--force-local'], args
-        print('\n'.join(['{', '  "services": {'] + [f'INFO:podman_compose:podman pull {image(s)}' for s in services]),
+        print('\n'.join(['{', '  "services": {'] + [f'INFO:podman_compose:podman pull {image(s)}' for s in resolved]),
               file=sys.stderr)
         sys.exit(0)
     if command == 'config':
+        # Docker Compose also lists the images of dependencies (orchestrator depends on every wrapper).
         assert os.environ['PROVIDER'] != 'podman' and params[0] == '--images', args
-        print('\n'.join(image(s) for s in services))
+        dependencies = ['context-server', 'javascript-sdk', 'go-sdk'] if 'orchestrator' in resolved else []
+        print('\n'.join(image(s) for s in sorted(set(resolved + dependencies))))
         sys.exit(0)
     assert command not in ('build', 'pull') or '--skip-build' not in os.environ['LAUNCH_ARGS'], args
     # Model both reported incompatibilities; neither provider should need these commands.
@@ -1723,6 +1733,20 @@ with open(os.environ['STATE'], 'w') as out:
                         self.assertFalse([c for c in compose if {"up", "down", "build", "pull"} & set(c)
                                           and "--dry-run" not in c], compose)
                         self.assertFalse([args for _, args in calls if args[0] in ("rm", "start")])
+
+    def test_an_unresolvable_image_fails_before_any_compose_up_or_down(self):
+        existing = {"running-swift": ["csdk", "swift-sdk"]}
+        for provider in ("docker-v2.18", "podman"):
+            for failure, message in (("resolve", "Cannot resolve the images"),
+                                     ("unresolved", "Cannot resolve the image for swift-sdk")):
+                with self.subTest(provider=provider, failure=failure):
+                    done, calls, state, unrelated = self.run_launcher(provider, failure=failure, existing=existing)
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertIn(message, done.stderr)
+                    self.assertEqual(state, {**unrelated, **existing})
+                    compose = [args[5:] for _, args in calls if args[0] == "compose"]
+                    self.assertFalse([c for c in compose if {"up", "down", "build"} & set(c)], compose)
+                    self.assertFalse([args for _, args in calls if args[0] in ("rm", "start")])
 
     def test_the_teardown_model_fails_a_launcher_that_checks_images_too_late(self):
         # Without the up-front check, Podman Compose's teardown removes the running wrapper before

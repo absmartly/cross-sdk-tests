@@ -45,12 +45,18 @@ if [ "$SKIP_BUILD" = true ]; then
     echo "Cannot resolve the images for --skip-build" >&2
     exit 1
   fi
-  images=$(printf '%s\n' "$resolved" | sed -n "$pick")
-  if [ "$(wc -w <<<"$images")" -ne "$(wc -w <<<"$required")" ]; then
-    printf '%s\n' "$resolved" >&2
-    echo "Cannot resolve one image per service for --skip-build ($required)" >&2
-    exit 1
-  fi
+  # Docker Compose also lists the images of dependencies; take exactly one name per required service.
+  resolved=$(printf '%s\n' "$resolved" | sed -n "$pick")
+  images=""
+  for service in $required; do
+    image=$(grep -x -e "${COMPOSE_PROJECT_NAME}-${service}" -e "${COMPOSE_PROJECT_NAME}_${service}" <<<"$resolved" || true)
+    if [ "$(wc -w <<<"$image")" -ne 1 ]; then
+      printf '%s\n' "$resolved" >&2
+      echo "Cannot resolve the image for $service for --skip-build" >&2
+      exit 1
+    fi
+    images="$images $image"
+  done
   missing=false
   for image in $images; do
     if ! docker image inspect "$image" >/dev/null 2>&1; then
