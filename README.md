@@ -120,7 +120,7 @@ across languages.
   scenarios. Run `python3 generate_switchback_scenarios.py --rules` to print
   this map and the mutant results.
 
-  The java lane pins `java-sdk` to `next/major` (java-sdk 2.0) in
+  The java lane pins `java-sdk` to the `v2.0.0` tag on main (`0000000`) in
   `sdk-branches.sh`, which carries switchback (java-sdk#15), the
   feature-parity round (java-sdk#22) and, merged from main, 1.10.2's gzip/br
   context fetch. The java-v1 lane pins the 1.x line to the `v1.10.2` tag on
