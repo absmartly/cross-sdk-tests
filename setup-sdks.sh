@@ -47,8 +47,7 @@ source "$SCRIPT_DIR/sdk-checkout.sh"
 clone_or_update() {
   local repo="$1"
   local branch="$2"
-  local url
-  url=$(sdk_url "$repo")
+  local url="$3"
 
   if [ -d "$repo" ]; then
     cd "$repo"
@@ -80,8 +79,7 @@ FAILED=()
 checkout_revision() {
   local repo="$1"
   local revision="$2"
-  local url
-  url=$(sdk_url "$repo")
+  local url="$3"
 
   [ -d "$repo/.git" ] || git init -q "$repo"
   # origin as a clone would set it, so a later -b override can fetch a branch here.
@@ -102,10 +100,11 @@ checkout_revision() {
 for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
   revision="${SDK_REVISIONS[$repo]:-}"
+  url=$(sdk_url "$repo")
   if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
-    checkout_revision "$repo" "$revision" || FAILED+=("$repo")
-  elif ! clone_or_update "$repo" "$branch"; then
-    FAILED+=("$repo")
+    checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
+  else
+    clone_or_update "$repo" "$branch" "$url" || FAILED+=("$repo")
   fi
 done
 

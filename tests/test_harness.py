@@ -1775,7 +1775,9 @@ class ConsistencyTests(unittest.TestCase):
         self.assertEqual(checkout.count('url=$(sdk_url "$repo")'), 1)
         self.assertNotIn("sdk_url() {", setup)
         self.assertIn('source "$SCRIPT_DIR/sdk-checkout.sh"', setup)
-        self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 2)
+        self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 1)
+        self.assertIn('    checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")\n', setup)
+        self.assertIn('    clone_or_update "$repo" "$branch" "$url" || FAILED+=("$repo")\n', setup)
         matrix = json.loads(re.search(r"matrix='(.*?)'", workflow, re.DOTALL).group(1))
         pins = sdk_pins("SDK_BRANCHES")
         for lane in matrix["include"]:
@@ -2023,48 +2025,51 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertIn("events", line)
 
     @staticmethod
+    def wrapper_dockerfile(wrapper):
+        # newline="" keeps a carriage return, which would otherwise read as a line end that Docker does not see.
+        with open(os.path.join(REPO_ROOT, wrapper, "Dockerfile"), encoding="utf-8", newline="") as src:
+            return src.read()
+
+    @staticmethod
     def dockerfile_instructions(text):
         """One line per instruction, as Docker reads them. Raises on syntax that could make a line something other
         than an instruction the default shell runs."""
         # Docker drops comment lines first, then joins a continued line to the next one as it is.
         code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#"))
         joined = code.replace("\\\n", "")
-        if (re.search(r"(?i)#\s*(escape|syntax)\s*=", text)
+        if (re.search(r"[^\t\n -~]", text) or re.search(r"(?i)#\s*(escape|syntax)\s*=", text)
                 or re.search(r"\\\s*\n\s*(\n|$)|\\[^\S\n]+\n|\\\\\n", code)
                 or re.search(r"(?im)<<|^\s*(ONBUILD|SHELL)\b", joined)):
-            raise ValueError("not supported: heredocs, ONBUILD, SHELL, parser directives, a line ending in two "
-                             "backslashes, and a continuation followed by a blank line or trailing spaces")
-        return joined.split("\n")
+            raise ValueError("not supported: characters other than printable ASCII, tabs and line feeds, heredocs, "
+                             "ONBUILD, SHELL, parser directives, a line ending in two backslashes, and a "
+                             "continuation followed by a blank line or trailing spaces")
+        return [" ".join(line.split()) for line in joined.split("\n") if line.strip()]
 
     @classmethod
     def dockerfile_stages(cls, text):
-        """[(name, stages it needs, RUN commands)] in file order. BuildKit and buildah build only the stages the
-        last one needs, through FROM or COPY --from."""
+        """[(name, stages or images it needs, RUN commands)] in file order. Raises on any FROM, COPY or RUN form
+        the wrappers do not use, so nothing that only looks like a stage reference is counted as one."""
         stages = []
         for line in cls.dockerfile_instructions(text):
-            words = line.split()
-            if not words:
-                continue
-            instruction = words[0].upper()
+            instruction = line.split(" ", 1)[0].upper()
             if instruction == "FROM":
-                args = [word for word in words[1:] if not word.startswith("--")]
-                stages.append((args[2] if len(args) == 3 else str(len(stages)), {args[0]}, []))
+                match = re.fullmatch(r"(?i:FROM) ([a-z][\w.:/@-]*)(?: (?i:AS) ([a-z][a-z0-9_-]*))?", line)
+                name = match and (match[2] or str(len(stages)))
+                if not match or name in [stage[0] for stage in stages]:
+                    raise ValueError(f"not supported: {line}")
+                stages.append((name, {match[1]}, []))
             elif instruction == "COPY":
-                stages[-1][1].update(w.split("=", 1)[1] for w in words[1:] if w.startswith("--from="))
+                # Options come before the first path; after it, --from=x is a path too.
+                match = re.fullmatch(r"(?i:COPY)(?: --from=([a-z][\w.:/@-]*))?(?: --chown=[\w:]+)?"
+                                     r"(?: (?!--)[^\s\"'\[\\]+){2,}", line)
+                if not match:
+                    raise ValueError(f"not supported: {line}")
+                stages[-1][1].add(match[1])
             elif instruction == "RUN":
-                stages[-1][2].append(" ".join(words[1:]))
+                if line[4:].startswith("--"):
+                    raise ValueError(f"not supported: {line}")
+                stages[-1][2].append(line[4:])
         return stages
-
-    @classmethod
-    def built_stages(cls, text):
-        stages = {name: (needs, runs) for name, needs, runs in cls.dockerfile_stages(text)}
-        built, pending = {}, [list(stages)[-1]]
-        while pending:
-            name = pending.pop()
-            if name in stages and name not in built:
-                needs, built[name] = stages[name]
-                pending.extend(needs)
-        return built
 
     # The exact RUN lines that run each wrapper's own tests in its image build, so any change that could skip a
     # test or ignore its failure has to change this list too.
@@ -2095,9 +2100,15 @@ class StaticRepoChecks(unittest.TestCase):
 
     @classmethod
     def image_build_runs(cls, text):
-        """The RUN lines of the stages the image needs, without output redirections, which cannot hide a failure."""
-        return [re.sub(r" [12]?>(&[12]|/dev/null)(?= |$)", "", run)
-                for runs in cls.built_stages(text).values() for run in runs]
+        """The RUN lines of the stages the image needs, without output redirections, which cannot hide a failure.
+        BuildKit and buildah build only the last stage and the earlier ones it needs, through FROM or COPY --from."""
+        stages = cls.dockerfile_stages(text)
+        needed, runs = {stages[-1][0]}, []
+        for name, needs, commands in reversed(stages):
+            if name in needed:
+                needed |= needs
+                runs += [re.sub(r" [12]?>(&[12]|/dev/null)(?= |$)", "", command) for command in commands]
+        return runs
 
     @staticmethod
     def runs_like_tests(runs):
@@ -2106,8 +2117,7 @@ class StaticRepoChecks(unittest.TestCase):
     def test_every_image_build_depends_on_its_wrapper_tests(self):
         for wrapper in sorted(name for name in os.listdir(REPO_ROOT) if name.endswith("-wrapper")):
             with self.subTest(wrapper=wrapper):
-                with open(os.path.join(REPO_ROOT, wrapper, "Dockerfile"), encoding="utf-8") as src:
-                    text = src.read()
+                text = self.wrapper_dockerfile(wrapper)
                 runs, tests = self.image_build_runs(text), self.IMAGE_BUILD_TESTS.get(wrapper[:-len("-wrapper")])
                 if tests is None:
                     self.assertEqual(self.runs_like_tests(runs), [], "list the wrapper's tests in IMAGE_BUILD_TESTS")
@@ -2132,9 +2142,38 @@ class StaticRepoChecks(unittest.TestCase):
                             'ONBUILD SHELL ["/bin/true"]\n%s'):
             with self.subTest(unsupported=unsupported), self.assertRaises(ValueError):
                 self.image_build_runs("FROM base\n" + unsupported % "RUN cargo test --release\n")
+        # The shell does not split words on these; Python does for most of them.
+        for character in "\u00a0\f\v\r\x1c\u2028\ufeff":
+            with self.subTest(character=character), self.assertRaises(ValueError):
+                self.image_build_runs(f"FROM base\nRUN node --test a.test.js{character}b.test.js\n")
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(globals(), REPO_ROOT=root):
+            os.mkdir(os.path.join(root, "x-wrapper"))
+            with open(os.path.join(root, "x-wrapper", "Dockerfile"), "wb") as out:
+                out.write(b"FROM base\n# note\rRUN cargo test --release\n")
+            with self.assertRaises(ValueError):
+                self.image_build_runs(self.wrapper_dockerfile("x-wrapper"))
         for directive in ("# escape=`\n", "#syntax=example/other\n"):
             with self.subTest(directive=directive), self.assertRaises(ValueError):
                 self.image_build_runs(directive + "FROM base\nRUN cargo test --release\n")
+        detached = "FROM base AS tests\nRUN cargo test --release\nFROM base\n%s\n"
+        for same in ("COPY --from=tests /passed /passed", "copy --from=tests --chown=app:app /passed /passed",
+                     "COPY \\\n --from=tests /passed /passed", "FROM tests", "FROM tests as last\nFROM last"):
+            self.assertIn("cargo test --release", self.image_build_runs(detached % same), same)
+        # The guard refuses all of these. BuildKit counts some as a dependency (--from=0, --link, --mount), others not.
+        for unsupported in ("COPY README.md --from=tests", "COPY README.md --from=tests /passed",
+                            "COPY -- --from=tests /passed", "COPY --chown=app:app README.md --from=tests",
+                            'COPY ["README.md", "--from=tests"]', 'COPY --from=tests ["/passed", "/passed"]',
+                            'COPY "--from=tests" /passed', "COPY '--from=tests' /passed", 'COPY --from="tests" /passed /passed',
+                            "COPY --from=0 /passed /passed", "COPY --from=$STAGE /passed /passed", "COPY --from=tests /passed",
+                            "COPY --link --from=tests /passed /passed", "COPY --from=other --from=tests /passed /passed",
+                            "RUN --mount=from=tests,target=/tests true", "RUN --mount=type=bind,from=tests,target=/tests true",
+                            "FROM --platform=linux/amd64 tests", "FROM $STAGE", "FROM base AS tests\nCOPY --from=tests /a /a"):
+            with self.subTest(unsupported=unsupported), self.assertRaises(ValueError):
+                self.image_build_runs(detached % unsupported)
+        for unneeded in ("RUN echo --from=tests", "RUN echo COPY --from=tests /passed /passed", "FROM base AS other",
+                         "LABEL from=--from=tests", "COPY tests /tests", "ADD README.md --from=tests",
+                         "COPY --from=tests:latest /passed /passed", "FROM base AS x\nCOPY --from=tests /a /a\nFROM base"):
+            self.assertNotIn("cargo test --release", self.image_build_runs(detached % unneeded), unneeded)
         for swallowed in ("RUN echo \\\nRUN cargo test --release\n", "RUN echo \\\n# note\nRUN cargo test --release\n"):
             self.assertNotIn("cargo test --release", self.image_build_runs("FROM base\n" + swallowed))
         for run in ("sbt test", 'sbt "testOnly com.absmartly.*"', "sbt testQuick", "sbt Test/test", "npx jest", "pytest"):
@@ -2146,12 +2185,13 @@ class StaticRepoChecks(unittest.TestCase):
         self.assertTrue(tests)
         run, = self.IMAGE_BUILD_TESTS["javascript"]
         self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
-        with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
-            lines = self.dockerfile_instructions(src.read())
-        before_run = lines[lines.index("FROM server AS wrapper-tests"):lines.index("RUN " + run)]
-        for name in tests:
-            # node --test ignores a named file that is missing.
-            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./", before_run)
+        text = self.wrapper_dockerfile("javascript-wrapper")
+        self.assertEqual([name for name, _, runs in self.dockerfile_stages(text) if self.runs_like_tests(runs)],
+                         ["wrapper-tests"], "another stage that runs these tests could replace the checked one")
+        lines = self.dockerfile_instructions(text)
+        # The whole stage up to the tests, since node --test ignores a named file that is missing.
+        stage = lines[lines.index("FROM server AS wrapper-tests"):lines.index("RUN " + run)]
+        self.assertEqual(sorted(stage[1:]), [f"COPY cross-sdk-tests/javascript-wrapper/{name} ./" for name in tests])
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
