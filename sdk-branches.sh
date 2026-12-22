@@ -25,7 +25,7 @@
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
 #   go-sdk         main @ 40f6653    go-sdk 1.5.1, tag v1.5.1 (go-sdk#23: Refresh on a failed context is a no-op; on 1.5.0:
 #                                    ReadyError, gzip/br context fetch).
-#   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
+#   java-sdk       main @ 0000000    java-sdk 2.0.0, tag v2.0.0 (java-sdk#27); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ afa248b    javascript-sdk 1.14.2 (javascript-sdk#74 merge commit, on v1.14.1): the java-sdk
 #                                    shared-variable-key rule (javascript-sdk#69), switchback and X-Agent
 #                                    absmartly-javascript-sdk/<version>, so the JS-family lanes require
@@ -57,6 +57,7 @@ declare -A SDK_REVISIONS=(
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
   ["javascript-sdk"]="afa248bc11b2f0f34545079d57644f7c6de224f2"
   ["swift-sdk-v1"]="ce06f74523cbcd8067f5b80a77395c24c0515ed8"
+  ["java-sdk"]="0000000000000000000000000000000000000000"
   ["java-sdk-v1"]="19ecd84da24bd148a26f0d31f51046efdc005d5f"
   ["swift-sdk"]="a3d8f05131f373c2102d13d1f4e8217733b10c32"
   ["ruby-sdk"]="34a757d5a45acfa1dc884b02a8483beead1923f8"
@@ -78,9 +79,7 @@ declare -A SDK_BRANCHES=(
   ["elixir-sdk"]="main"
   ["flutter-sdk"]="feat/switchbacks"
   ["go-sdk"]="main"
-  # java-sdk 2.0 (the open java-sdk next/major -> main PR): the `java` lane runs the 2.x wrapper on
-  # next/major until it merges, then on main.
-  ["java-sdk"]="next/major"
+  ["java-sdk"]="main"
   # The 1.x line, for the `java-v1` lane (java-v1-wrapper): release/1.x once the owner cuts it, until then the
   # last 1.x tag on main (pinned to its commit in SDK_REVISIONS).
   ["java-sdk-v1"]="v1.10.2"

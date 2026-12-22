@@ -2545,7 +2545,7 @@ class StaticRepoChecks(unittest.TestCase):
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),
         "flutter-sdk": ("feat/switchbacks", None),
         "go-sdk": ("main", "40f665380a5755bc6391d4af886a661d3cb8e57b"),
-        "java-sdk": ("next/major", None),
+        "java-sdk": ("main", "0000000000000000000000000000000000000000"),
         "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
         "javascript-sdk": ("main", "afa248bc11b2f0f34545079d57644f7c6de224f2"),
         "php-sdk": ("main", "5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"),
@@ -2684,7 +2684,7 @@ exit "$DOCKER_EXIT"
             with self.subTest(annotation=annotation):
                 with self.assertRaisesRegex(ValueError, "invalid revision annotation"):
                     list(pin_comment_rows(f"#   elixir-sdk main {annotation}"))
-        self.assertEqual(list(pin_comment_rows("#   java-sdk next/major")), [("java-sdk", "next/major", None)])
+        self.assertEqual(list(pin_comment_rows("#   some-sdk feat/branch")), [("some-sdk", "feat/branch", None)])
 
     def test_readme_scenario_count(self):
         with open(os.path.join(REPO_ROOT, "README.md")) as src:
