@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Arrays;
@@ -206,6 +207,18 @@ class SwitchbackEndpointsTest {
         mvc.perform(post("/switchback/assign").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"clusterUnit\":\"market_1\",\"periodIndex\":\"0\",\"seed\":\"0\",\"armCount\":2}"))
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void unreadableBodiesGetTheErrorEnvelopeOnBothRoutes() throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new WrapperController(new FixedFunctions())).build();
+        for (String route : Arrays.asList("/switchback/assign", "/switchback/permutation")) {
+            for (String body : Arrays.asList("null", "\"text\"", "7", "[]", "{", "")) {
+                mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().json("{\"error\":\"the request body must be a JSON object\",\"events\":[]}", true));
+            }
+        }
     }
 
     @Test

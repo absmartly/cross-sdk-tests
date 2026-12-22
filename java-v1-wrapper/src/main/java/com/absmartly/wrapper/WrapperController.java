@@ -8,6 +8,7 @@ import com.absmartly.sdk.internal.hashing.Hashing;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -85,6 +86,14 @@ public class WrapperController {
         body.put("error", message);
         body.put("events", events);
         return body;
+    }
+
+    // A body Spring cannot bind (null, a scalar, malformed JSON) never reaches a handler; without this it
+    // answers its own 400, which has no events.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<?> unreadableBody(HttpMessageNotReadableException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(errorBody("the request body must be a JSON object", Collections.emptyList()));
     }
 
     // The java-sdk commit this wrapper was built from (written by the Dockerfile), so a recording

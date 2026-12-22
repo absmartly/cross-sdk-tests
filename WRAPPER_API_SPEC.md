@@ -1374,9 +1374,9 @@ reads the JSON number token itself (`3.0` a float, `3` an integer), and the
 dart and flutter lanes run on the Dart VM, which keeps `3.0` a double
 (flutter-sdk documents that its web builds key `3.0` as `"3"`). A wrapper whose
 language keeps the two apart must pass attribute values through without losing
-it: the go wrapper decodes `value` with `UseNumber` and hands an integer literal
-to the SDK as an `int` and any other number as a `float64`, and the dotnet
-wrapper hands the SDK the `JsonElement` number token unconverted.
+it: the go wrapper decodes `value` with `UseNumber` and hands the SDK the
+`json.Number` token, whose literal shows whether it was written as an integer,
+and the dotnet wrapper hands the SDK the `JsonElement` number token unconverted.
 
 Wrappers have no clock control and none is added. The Context scenarios are
 deterministic because their grids keep "now" inside one known period for
@@ -1432,7 +1432,7 @@ Both endpoints are pure functions with no context. Request rules:
   wrapper accepts at most 10,000, the elixir wrapper 16,384 and the javascript
   and java wrappers 1,000 (the golden vectors use 2, 3 and 10). Values above a wrapper's cap are
   an invalid request.
-- An invalid request (missing field, non-decimal string, out-of-range value,
+- An invalid request (a body that is not a JSON object, missing field, non-decimal string, out-of-range value,
   `armCount < 2` or above the wrapper's cap) returns 400 with
   `{"error": "...", "events": []}`, the wrapper-wide error envelope. A wrapper
   whose SDK lacks the function returns 501 with the same shape. Scenarios 400

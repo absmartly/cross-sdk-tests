@@ -966,6 +966,12 @@ app.post('/switchback/permutation', (req, res) =>
   switchbackCall(res, 'switchbackPermutation', (permutation) =>
     permutation(...switchbackParams(req.body, 'cycleIndex'))));
 
+// Errors raised outside a handler, such as a body express.json() rejects, use the same envelope.
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  return res.status(error.status || 500).json({ error: error.message, events: [] });
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`JavaScript SDK wrapper listening on port ${PORT}`);

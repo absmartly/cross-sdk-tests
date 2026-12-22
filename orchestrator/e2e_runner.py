@@ -187,7 +187,6 @@ class E2ERunner:
         # Every side experiment created, so cleanup archives it even after a later failure.
         self.side_experiment_ids: List[int] = []
         self.event_cases_expected = False
-        self.case_run_deadline: Optional[float] = None
 
     def log(self, msg: str) -> None:
         if self.verbose:
@@ -508,7 +507,7 @@ class E2ERunner:
         # Each SDK gets its own --timeout share for sending, so one slow wrapper
         # cannot spend the budget of the SDKs after it.
         for sdk, base_url in self.sdks.items():
-            self.case_run_deadline = time.time() + self.timeout
+            send_deadline = time.time() + self.timeout
             self.case_results[sdk] = {}
             # A wrapper whose e2e mode is not configured (501) is skipped by the
             # baseline unless named with --sdk; its cases follow the same rule.
@@ -517,29 +516,38 @@ class E2ERunner:
                     self.case_results[sdk][case["name"]] = {"status": "unsupported",
                                                             "reason": "e2e mode not configured (wrapper answered 501)"}
                 continue
-            finalized = []
-            for case in case_specs(self.run_id, sdk):
-                name = case["name"]
-                try:
-                    reason = self._case_skip(sdk, case)
-                    if reason:
-                        self.case_results[sdk][name] = {"status": "unsupported", "reason": reason}
-                        continue
-                    if self.dry_run:
-                        self.case_results[sdk][name] = {"status": "dry_run"}
-                        continue
-                    open_context = self._send_event_case(sdk, base_url, case)
-                    if open_context:
-                        finalized.append((case, open_context))
-                    self.case_results[sdk][name] = {"status": "sent"}
-                except Exception as exc:
-                    self.case_results[sdk][name] = {"status": "fail", "reason": str(exc)}
-            # Polling the collector must not spend the other cases' send budget.
-            for case, url in finalized:
-                try:
-                    self._confirm_finalize(sdk, case, url)
-                except Exception as exc:
-                    self.case_results[sdk][case["name"]] = {"status": "fail", "reason": str(exc)}
+            close = None  # The finalized close case (one per SDK) and its still open context.
+            try:
+                for case in case_specs(self.run_id, sdk):
+                    name = case["name"]
+                    try:
+                        reason = self._case_skip(sdk, case)
+                        if reason:
+                            self.case_results[sdk][name] = {"status": "unsupported", "reason": reason}
+                            continue
+                        if self.dry_run:
+                            self.case_results[sdk][name] = {"status": "dry_run"}
+                            continue
+                        open_context = self._send_event_case(sdk, base_url, case, send_deadline)
+                        if open_context:
+                            close = case, open_context
+                            self.case_results[sdk][name] = {"status": "fail", "reason": "Finalize flush not verified"}
+                        else:
+                            self.case_results[sdk][name] = {"status": "sent"}
+                    except Exception as exc:
+                        self.case_results[sdk][name] = {"status": "fail", "reason": str(exc)}
+                # Polling the collector must not spend the other cases' send budget.
+                if close:
+                    (case, url), close = close, None
+                    try:
+                        self._confirm_finalize(sdk, case, url)
+                        self.case_results[sdk][case["name"]] = {"status": "sent"}
+                    except Exception as exc:
+                        self.case_results[sdk][case["name"]] = {"status": "fail", "reason": str(exc)}
+            finally:
+                # An interrupted run (Ctrl-C) still deletes the context, with its flush unverified.
+                if close:
+                    self._delete_context(close[1], failing=True)
 
     def _wrapper_post(self, url, body=None, deadline=None):
         for attempt in range(3):
@@ -571,13 +579,12 @@ class E2ERunner:
             time.sleep(RATE_LIMIT_SLEEP)
         response.raise_for_status()
 
-    def _send_event_case(self, sdk, base_url, case):
+    def _send_event_case(self, sdk, base_url, case, deadline=None):
         """Send one case and delete its context, except a finalized close case: its context URL
         is returned still open, for _confirm_finalize to delete."""
-        # A rate-limited wrapper never sleeps past this case's budget, nor the run's.
-        deadline = time.time() + self.timeout
-        if self.case_run_deadline is not None:
-            deadline = min(deadline, self.case_run_deadline)
+        # A rate-limited wrapper never sleeps past the deadline.
+        if deadline is None:
+            deadline = time.time() + self.timeout
         units = {"user_id": case["uid"]}
         if "session" in case:
             units["session_id"] = case["session"]

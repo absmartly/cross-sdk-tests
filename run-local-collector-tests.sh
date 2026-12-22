@@ -83,8 +83,8 @@ run_ids() {
 }
 # Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
 # up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours
-# under Docker Compose. Podman Compose replaces only its active naming mode's containers, so there a
-# container that predates the run always belongs to the other mode and is neither started nor removed.
+# under Docker Compose. Podman Compose replaces containers by name, so one that kept its ID (e.g. named
+# in the other naming mode) is never ours: it is neither started nor removed.
 managed_services="$SERVICES local-collector"
 reuse_config=
 PREEXISTING=" "
@@ -92,15 +92,18 @@ for service in $managed_services; do
   ids=$(run_ids "$service") || { echo "Cannot list existing $service containers" >&2; exit 1; }
   for id in $ids; do PREEXISTING="$PREEXISTING$id "; done
 done
+new_ids() {
+  local ids id
+  ids=$(run_ids "$1") || return 1
+  for id in $ids; do
+    [[ "$PREEXISTING" == *" $id "* ]] || echo "$id"
+  done
+}
 cleanup() {
-  local status=$? cleanup_status=0 service ids id remove
+  local status=$? cleanup_status=0 service remove
   # Wrappers depend on the collector; Podman requires dependents to be removed first.
   for service in $managed_services; do
-    if ids=$(run_ids "$service"); then
-      remove=""
-      for id in $ids; do
-        if [[ "$PREEXISTING" != *" $id "* ]]; then remove="$remove $id"; fi
-      done
+    if remove=$(new_ids "$service"); then
       if [ -n "$remove" ]; then
         docker rm --force --volumes $remove || cleanup_status=1
       fi
@@ -138,11 +141,7 @@ if [ "$podman_compose" = true ]; then
   # Detached up waits for dependencies even when their creation failed.
   "${COMPOSE[@]}" up --no-start --force-recreate "${up_flags[@]}" local-collector $SERVICES
   for service in local-collector $SERVICES; do
-    ids=$(run_ids "$service")
-    created=""
-    for id in $ids; do
-      if [[ "$PREEXISTING" != *" $id "* ]]; then created="$created $id"; fi
-    done
+    created=$(new_ids "$service")
     [ -n "$created" ] || { echo "No container created for $service" >&2; exit 1; }
     docker start $created >/dev/null
   done

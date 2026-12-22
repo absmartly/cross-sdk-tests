@@ -360,7 +360,7 @@ def test_baseline_skipped_sdk_runs_cases_only_when_requested(runner, monkeypatch
     runner.sdk_results = {"javascript": {"status": "skipped"}}
     runner.requested_sdks = {"javascript"} if requested else set()
     sent = []
-    monkeypatch.setattr(runner, "_send_event_case", lambda sdk, url, case: sent.append(case["name"]))
+    monkeypatch.setattr(runner, "_send_event_case", lambda sdk, url, case, deadline: sent.append(case["name"]))
     runner.run_event_cases()
     assert bool(sent) is ran
     if not ran:
@@ -748,10 +748,9 @@ def test_case_deadline_never_exceeds_the_run_budget(runner):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "batch")
     created = {"result": {"contextId": "ctx", "ready": True, "failed": False}}
     runner.timeout = 40
-    runner.case_run_deadline = 25.0
     with patch.object(runner, "_wrapper_post", return_value=created) as post, \
          patch("e2e_runner.requests.delete"), patch("e2e_runner.time.time", return_value=10.0):
-        runner._send_event_case("javascript", "http://wrapper", case)
+        runner._send_event_case("javascript", "http://wrapper", case, 25.0)
     assert {c.kwargs.get("deadline") for c in post.call_args_list} == {25.0}
 
 
@@ -762,8 +761,8 @@ def test_each_sdk_gets_its_own_send_budget(runner, monkeypatch):
     runner.timeout = 30
     runner.sdks = {"javascript": "http://a", "python": "http://b", "go": "http://c"}
     seen = {}
-    def send(sdk, base_url, case):
-        seen.setdefault(sdk, set()).add(runner.case_run_deadline)
+    def send(sdk, base_url, case, deadline):
+        seen.setdefault(sdk, set()).add(deadline)
         clock[0] += 1
     monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
     monkeypatch.setattr(runner, "_send_event_case", send)
@@ -793,16 +792,6 @@ def test_slow_wrapper_stops_at_the_budget(runner):
         runner._send_event_case("javascript", "http://wrapper", case)
     # Calls stop exactly at the budget: no call starts at t >= deadline.
     assert clock[0] == 300
-
-
-def test_run_event_cases_sets_a_per_sdk_share(runner, monkeypatch):
-    runner.timeout = 30
-    runner.sdks = {"javascript": "http://a", "python": "http://b"}
-    monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
-    monkeypatch.setattr(runner, "_send_event_case", lambda *a: None)
-    with patch("e2e_runner.time.time", return_value=100.0):
-        runner.run_event_cases()
-    assert runner.case_run_deadline == 130.0
 
 
 def test_sentinel_reads_the_cases_experiment(runner):
@@ -1432,9 +1421,47 @@ def test_close_context_is_deleted_once_when_finalize_fails(runner):
     assert [c.args[0] for c in delete.call_args_list] == ["http://wrapper/context/c"]
 
 
-def test_close_polling_is_bounded_by_its_own_budget(runner, monkeypatch):
-    _, elapsed = _run_close_replay(runner, monkeypatch, None)
-    assert 20 <= elapsed <= 40
+@pytest.mark.parametrize("arrival_at", [None, 25])
+def test_close_polling_stops_exactly_at_its_own_budget(runner, monkeypatch, arrival_at):
+    # Everything but the polling is 25 ms POSTs, so the rest of the clock is the polling budget.
+    order, elapsed = _run_close_replay(runner, monkeypatch, arrival_at)
+    posts = [step for _, step in order if step != "arrival" and not step.startswith("delete")]
+    assert elapsed - 0.025 * len(posts) == pytest.approx(runner.timeout)
+    assert runner.case_results["javascript"]["close"]["status"] == "fail"
+
+
+def test_the_plan_has_one_close_case_per_sdk(runner):
+    # run_event_cases keeps a single close context open.
+    assert sum(bool(c.get("close")) for c in case_specs(runner.run_id, "javascript")) == 1
+
+
+def test_an_interrupted_run_deletes_the_open_close_context_unverified(runner, monkeypatch):
+    monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
+    def send(sdk, url, case, deadline):
+        if case["name"] == "batch":
+            raise KeyboardInterrupt
+        return "http://wrapper/context/close" if case.get("close") else None
+    monkeypatch.setattr(runner, "_send_event_case", send)
+    with patch.object(runner, "_verify_arrival") as arrival, patch("e2e_runner.requests.delete") as delete, \
+         pytest.raises(KeyboardInterrupt):
+        runner.run_event_cases()
+    assert [c.args[0] for c in delete.call_args_list] == ["http://wrapper/context/close"]
+    assert not arrival.called
+    assert runner.case_results["javascript"]["close"] == {"status": "fail", "reason": "Finalize flush not verified"}
+
+
+@pytest.mark.parametrize("error", [OSError("CLI missing"), KeyboardInterrupt()])
+def test_close_context_is_deleted_once_when_polling_raises(runner, monkeypatch, error):
+    monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None if case.get("close") else "skipped")
+    monkeypatch.setattr(runner, "_send_event_case", lambda *a: "http://wrapper/context/close")
+    with patch.object(runner, "_verify_arrival", side_effect=error), patch("e2e_runner.requests.delete") as delete:
+        if isinstance(error, KeyboardInterrupt):
+            with pytest.raises(KeyboardInterrupt):
+                runner.run_event_cases()
+        else:
+            runner.run_event_cases()
+    assert [c.args[0] for c in delete.call_args_list] == ["http://wrapper/context/close"]
+    assert runner.case_results["javascript"]["close"]["status"] == "fail"
 
 
 @pytest.mark.parametrize("arrival_at,reason", [(0, "500 on DELETE"), (None, "Finalize flush not verified")])
