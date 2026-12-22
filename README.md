@@ -127,8 +127,9 @@ across languages.
   main (`19ecd84`: the java-sdk#30 merge `9d16778` plus the dated CHANGELOG),
   which carries switchback and the gzip/br context fetch; both java wrappers
   add the optional `org.brotli:dec` decoder.
-  The go lane pins `go-sdk` to the go-sdk#21 merge commit `e0e1cfa` (go-sdk
-  1.5.0: `ReadyError` and the gzip/br context fetch). The go wrapper decodes attribute values with `UseNumber`, so a
+  The go lane pins `go-sdk` to the `v1.5.1` tag on main (`40f6653`: `Refresh` on
+  a failed context is a no-op, on top of 1.5.0's `ReadyError` and gzip/br context
+  fetch). The go wrapper decodes attribute values with `UseNumber`, so a
   JSON integer reaches the SDK as an integer and `3.0` as a float (scenario
   411), and advertises `switchback` from a behavioural self-test
   (`go-wrapper/switchback.go`) that fails closed on a sorted cluster map.
@@ -415,6 +416,17 @@ report, `test-results/local-collector.json`, describes event verification only.
 A release requires `run-local-collector-tests.sh` itself to exit 0: it also
 fails when it cannot remove the containers it started, even if the report says
 PASS.
+
+An interrupted run can leave a wrapper that depends on its collector. A later run
+in the same project that does not select that wrapper then fails under Podman,
+because Podman will not replace a collector another container depends on. The run
+leaves the wrapper alone; remove the leftovers yourself, wrappers before the
+collector, and run again:
+
+```bash
+docker ps --all --filter label=com.docker.compose.project=csdk   # or your COMPOSE_PROJECT_NAME
+docker rm --force <leftover wrappers> <collector>
+```
 
 PR CI runs this gate automatically for javascript, python, java, java-v1, dart-v2 and flutter-v2
 (the `local-collector-gate` job). Every other wrapper is configured for it in

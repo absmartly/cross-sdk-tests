@@ -23,8 +23,8 @@
 #                                    numeric operands).
 #   elixir-sdk     main @ 55487fa    elixir-sdk 1.1.1 (gzip/br context fetch; elixir-sdk#10 merged as 55487fa).
 #   flutter-sdk    feat/switchbacks  flutter-sdk#13 (on #11 holdouts)
-#   go-sdk         main @ e0e1cfa    go-sdk 1.5.0 (go-sdk#21 merge commit: ReadyError, gzip/br context fetch); tag v1.5.0
-#                                    (4ea7e91) adds only the dated CHANGELOG.
+#   go-sdk         main @ 40f6653    go-sdk 1.5.1, tag v1.5.1 (go-sdk#23: Refresh on a failed context is a no-op; on 1.5.0:
+#                                    ReadyError, gzip/br context fetch).
 #   java-sdk       next/major        java-sdk#27 (2.0.0); the `java` lane runs the 2.x wrapper.
 #   javascript-sdk main @ afa248b    javascript-sdk 1.14.2 (javascript-sdk#74 merge commit, on v1.14.1): the java-sdk
 #                                    shared-variable-key rule (javascript-sdk#69), switchback and X-Agent
@@ -52,7 +52,7 @@ declare -A SDK_REVISIONS=(
   ["cpp-sdk"]="92de015675515b29778461a7a57d9f8c95499868"
   ["dotnet-sdk"]="e50fd49bbb7a7348eed922a09acd2deddda15609"
   ["php-sdk"]="5082bc27c4f6a7b84a2530bab3db8e7d0b3aee86"
-  ["go-sdk"]="e0e1cfa95cd06ebeeadaee816515f510e44fd6c3"
+  ["go-sdk"]="40f665380a5755bc6391d4af886a661d3cb8e57b"
   ["rust-sdk"]="b49a006acb001f5eb4bb9e25ded5d89bdf3d46bb"
   ["elixir-sdk"]="55487fa19618f9d21de315b3842aa122332ec50f"
   ["javascript-sdk"]="afa248bc11b2f0f34545079d57644f7c6de224f2"

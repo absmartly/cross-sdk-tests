@@ -626,7 +626,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         refresh_exceptions = sorted(
             sdk for sdk, entry in policy["sdks"].items() if "refreshNoOpOnFailedContext" in entry["unsupported"]
         )
-        self.assertEqual(refresh_exceptions, ["go", "php", "python", "swift-v1"])
+        self.assertEqual(refresh_exceptions, ["php", "python", "swift-v1"])
 
     def test_diagnostics_split_per_helper(self):
         with open(SCENARIOS_PATH) as src:
@@ -2122,7 +2122,7 @@ class StaticRepoChecks(unittest.TestCase):
         "dotnet-sdk": ("main", "e50fd49bbb7a7348eed922a09acd2deddda15609"),
         "elixir-sdk": ("main", "55487fa19618f9d21de315b3842aa122332ec50f"),
         "flutter-sdk": ("feat/switchbacks", None),
-        "go-sdk": ("main", "e0e1cfa95cd06ebeeadaee816515f510e44fd6c3"),
+        "go-sdk": ("main", "40f665380a5755bc6391d4af886a661d3cb8e57b"),
         "java-sdk": ("next/major", None),
         "java-sdk-v1": ("v1.10.2", "19ecd84da24bd148a26f0d31f51046efdc005d5f"),
         "javascript-sdk": ("main", "afa248bc11b2f0f34545079d57644f7c6de224f2"),
