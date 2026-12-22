@@ -2081,7 +2081,7 @@ class StaticRepoChecks(unittest.TestCase):
         """The commands that are not run by the image build, or whose failure it would ignore."""
         def fails_the_build(command, run):
             unquoted = re.sub(r"'[^']*'", "", run)
-            return bool(re.search(r"(^|&& )" + re.escape(command) + r"(\s|$)", run)) and not re.search(r"[|;#]", unquoted)
+            return bool(re.search(r"(^|&& )" + re.escape(command) + r"(\s|$)", run)) and not re.search(r"[|;#]|(?<!&)&(?!&)", unquoted)
         runs = [run for stage in cls.built_stages(text).values() for run in stage]
         return [command for command in commands if not any(fails_the_build(command, run) for run in runs)]
 
@@ -2095,7 +2095,7 @@ class StaticRepoChecks(unittest.TestCase):
                 self.assertEqual(self.skippable_tests(text, commands), [])
                 if not commands:
                     runs = [run for stage in self.built_stages(text).values() for run in stage]
-                    self.assertFalse([run for run in runs if re.search(r"(\b|_)test(\b|_)", run)],
+                    self.assertFalse([run for run in runs if re.search(r"(\b|_|py|c|unit|vi)tests?(\b|_)|\bjest\b", run)],
                                      "list the wrapper's tests in IMAGE_BUILD_TESTS")
                 if " AS wrapper-tests" not in text:
                     continue
