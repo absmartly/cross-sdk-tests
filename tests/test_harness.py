@@ -2053,70 +2053,73 @@ class StaticRepoChecks(unittest.TestCase):
                 pending.extend(needs)
         return built
 
-    # The wrapper's own tests, as each image build runs them. The tester stages are not part of these
-    # builds: only the unit-test services build them.
+    # The exact RUN lines that run each wrapper's own tests in its image build, so any change that could skip a
+    # test or ignore its failure has to change this list too.
     IMAGE_BUILD_TESTS = {
-        "cpp": ["ctest --output-on-failure"],
+        "cpp": ["cd /app/build && ctest --output-on-failure"],
         "dart": ["dart run test_switchback.dart"],
         "dotnet": ["dotnet run --project ./cross-sdk-tests/dotnet-wrapper/tests/ProbeTests.csproj"],
-        "elixir": ["MIX_ENV=test mix test"],
-        "flutter": ["flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart"],
-        "flutter-v2": ["flutter test test/widget_driver_test.dart"],
-        "go": ["go test ./... && go build"],
-        "java": ["gradle test bootJar"],
-        "java-v1": ["gradle test bootJar"],
-        "javascript": ["node --test"],
-        "kotlin": ["gradle test shadowJar"],
-        "liquid": ["ruby capabilities_test.rb server.rb"],
-        "php": ["php switchback_self_test_test.php", "php shared_variable_keys_self_test_test.php"],
-        "python": ["python -m pytest -q test_pre_ready_goals.py", "python -m unittest -v test_switchback_self_test"],
-        "ruby": ["ruby server_test.rb && ruby probe_regression_test.rb && ruby capabilities_test.rb server.rb"],
+        "elixir": ["mix deps.get && MIX_ENV=test mix test && touch /wrapper-tests.passed"],
+        "flutter": ["flutter pub get && flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart"],
+        "flutter-v2": ["flutter pub get && flutter test test/widget_driver_test.dart"],
+        "go": ["go mod tidy && go vet ./... && go test ./... && go build -o server ."],
+        "java": ["cd /build/java-wrapper && gradle test bootJar --no-daemon"],
+        "java-v1": ["cd /build/java-wrapper && gradle test bootJar --no-daemon"],
+        "javascript": ["node --test switchbackSelfTest.test.js sharedVariableKeysSelfTest.test.js preReadyGoals.test.js "
+                       "server.test.js && touch /wrapper-tests.passed"],
+        "kotlin": ["gradle test shadowJar --no-daemon"],
+        "liquid": ["ruby capabilities_test.rb server.rb && touch /wrapper-tests.passed"],
+        "php": ["php switchback_self_test_test.php /app/vendor/autoload.php",
+                "php shared_variable_keys_self_test_test.php /app/vendor/autoload.php"],
+        "python": ["python -m pytest -q test_pre_ready_goals.py",
+                   "python -m unittest -v test_switchback_self_test && touch /wrapper-tests.passed"],
+        "ruby": ["ruby server_test.rb && ruby probe_regression_test.rb && ruby capabilities_test.rb server.rb "
+                 "&& touch /wrapper-tests.passed"],
         "rust": ["cargo test --release"],
-        "swift": ["swift test && swift build"],
-        "swift-v1": ["swift test --filter 'EventCollectorTests|HoldoutSelfTestTests' && swift build"],
+        "swift": ["cd /app && swift test && swift build -c release"],
+        "swift-v1": ["cd /app && swift test --filter 'EventCollectorTests|HoldoutSelfTestTests' && swift build -c release"],
     }
 
     @classmethod
-    def skippable_tests(cls, text, commands):
-        """The commands that are not run by the image build, or whose failure it would ignore."""
-        def fails_the_build(command, run):
-            unquoted = re.sub(r"'[^']*'", "", run)
-            return bool(re.search(r"(^|&& )" + re.escape(command) + r"(\s|$)", run)) and not re.search(r"[|;#]|(?<!&)&(?!&)", unquoted)
-        runs = [run for stage in cls.built_stages(text).values() for run in stage]
-        return [command for command in commands if not any(fails_the_build(command, run) for run in runs)]
+    def image_build_runs(cls, text):
+        """The RUN lines of the stages the image needs, without output redirections, which cannot hide a failure."""
+        return [re.sub(r" [12]?>(&[12]|/dev/null)(?= |$)", "", run)
+                for runs in cls.built_stages(text).values() for run in runs]
+
+    @staticmethod
+    def runs_like_tests(runs):
+        return [run for run in runs if re.search(r"(?i)(?<!la)test|jest|rspec", run.replace("cross-sdk-tests", ""))]
 
     def test_every_image_build_depends_on_its_wrapper_tests(self):
         for wrapper in sorted(name for name in os.listdir(REPO_ROOT) if name.endswith("-wrapper")):
-            sdk = wrapper[:-len("-wrapper")]
-            with self.subTest(sdk=sdk):
+            with self.subTest(wrapper=wrapper):
                 with open(os.path.join(REPO_ROOT, wrapper, "Dockerfile"), encoding="utf-8") as src:
                     text = src.read()
-                commands = self.IMAGE_BUILD_TESTS.get(sdk, [])
-                self.assertEqual(self.skippable_tests(text, commands), [])
-                if not commands:
-                    runs = [run for stage in self.built_stages(text).values() for run in stage]
-                    self.assertFalse([run for run in runs if re.search(r"(\b|_|py|c|unit|vi)tests?(\b|_)|\bjest\b", run)],
-                                     "list the wrapper's tests in IMAGE_BUILD_TESTS")
-                if " AS wrapper-tests" not in text:
-                    continue
-                self.assertTrue(commands, "the wrapper-tests stage is not listed in IMAGE_BUILD_TESTS")
-                # The final image needs the stage only through what it copies from it: a file the tests'
-                # last command writes, or the server itself.
-                detached = re.sub(r"(?m)^COPY --from=wrapper-tests .*\n", "", text)
-                self.assertEqual(self.skippable_tests(detached, commands), commands)
-                if "/wrapper-tests.passed" in text:
-                    self.assertTrue(self.built_stages(text)["wrapper-tests"][-1].endswith("&& touch /wrapper-tests.passed"))
+                runs, tests = self.image_build_runs(text), self.IMAGE_BUILD_TESTS.get(wrapper[:-len("-wrapper")])
+                if tests is None:
+                    self.assertEqual(self.runs_like_tests(runs), [], "list the wrapper's tests in IMAGE_BUILD_TESTS")
+                    self.assertNotIn("wrapper-tests", text)
+                else:
+                    self.assertEqual([run for run in tests if run not in runs], [])
+
+    def test_the_image_build_guard_reads_the_stage_graph_and_exact_lines(self):
+        for run in sorted({run for runs in self.IMAGE_BUILD_TESTS.values() for run in runs}):
+            attached = "FROM base AS tests\nRUN %s\nFROM base\nCOPY --from=tests /passed /passed\n"
+            for same in (run, run + " 2>&1", run + " >/dev/null 2>&1", run.replace(" && ", " \\\n  && ")):
+                self.assertIn(run, self.image_build_runs(attached % same), same)
+            for ignored in (run + " || true", run + " &", run + " 2>&1 &", run + " | cat", run + " 2>&1 | cat",
+                            run + "; true", "true || " + run, "echo " + run, "# " + run):
+                self.assertNotIn(run, self.image_build_runs(attached % ignored), ignored)
+            self.assertNotIn(run, self.image_build_runs(attached.replace("COPY --from=tests /passed /passed\n", "") % run))
+        for run in ("sbt test", 'sbt "testOnly com.absmartly.*"', "sbt testQuick", "sbt Test/test", "npx jest", "pytest"):
+            self.assertEqual(self.runs_like_tests(self.image_build_runs(f"FROM base\nRUN {run}\n")), [run])
 
     def test_the_javascript_image_build_names_every_wrapper_test(self):
         directory = os.path.join(REPO_ROOT, "javascript-wrapper")
-        with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
-            text = src.read()
-        run = self.built_stages(text)["wrapper-tests"][-1]
         tests = sorted(name for name in os.listdir(directory) if name.endswith(".test.js"))
         self.assertTrue(tests)
+        run, = self.IMAGE_BUILD_TESTS["javascript"]
         self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
-        for name in tests:
-            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./\n", text)
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
