@@ -2120,6 +2120,11 @@ class StaticRepoChecks(unittest.TestCase):
         self.assertTrue(tests)
         run, = self.IMAGE_BUILD_TESTS["javascript"]
         self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
+        with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
+            text = src.read()
+        for name in tests:
+            # node --test ignores a named file that is missing.
+            self.assertIn(f"\nCOPY cross-sdk-tests/javascript-wrapper/{name} ./\n", text)
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
@@ -2196,7 +2201,7 @@ class StaticRepoChecks(unittest.TestCase):
         for name in ("switchback_self_test_test.php", "shared_variable_keys_self_test_test.php"):
             with self.subTest(test=name):
                 gate = f"RUN php {name} /app/vendor/autoload.php"
-                self.assertIn(gate, dockerfile.splitlines())
+                # IMAGE_BUILD_TESTS checks the line itself.
                 self.assertLess(dockerfile.index(copy), dockerfile.index(gate))
 
     def test_python_dockerfile_copies_every_local_module_the_server_imports(self):
