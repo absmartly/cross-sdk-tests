@@ -51,7 +51,9 @@ provisioning pass no deadline, so they keep #52's single-call timing. The case c
 `--timeout` budget. Each case's wrapper calls get `--timeout` too, capped by one sending share per
 SDK (`--timeout`, starting when that SDK starts, so a slow wrapper cannot use up the next SDK's
 share). No wrapper POST starts after it and a 429 wait never ends past it; the cleanup DELETE of a
-context still runs, bounded by 10s. An SDK the baseline skips (its wrapper answers 501 and it was
+context still runs, bounded by 10s. The close case's context stays open until that SDK's other
+cases are sent; its events must then arrive within a separate `--timeout` budget before the
+cleanup DELETE, which could flush them itself. An SDK the baseline skips (its wrapper answers 501 and it was
 not named with `--sdk`) skips its cases too; a requested SDK runs them and fails if unmeasurable.
 Raw property comparison is by numeric value (10 equals 10.0); agents must carry a version
 unless the SDK's `xAgentHeader` policy is a reviewed exception.

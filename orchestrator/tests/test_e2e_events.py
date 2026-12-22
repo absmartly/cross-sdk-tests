@@ -1420,6 +1420,18 @@ def test_close_arrival_precedes_cleanup_and_never_starves_other_cases(runner, mo
         assert reason == "Finalize flush not verified before cleanup: not yet"
 
 
+def test_close_context_is_deleted_once_when_finalize_fails(runner):
+    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "close")
+    def post(url, **kw):
+        if url.endswith("/finalize"):
+            raise RuntimeError("finalize failed")
+        return _ok({"contextId": "c", "ready": True, "failed": False})
+    with patch("e2e_runner.requests.post", side_effect=post), patch("e2e_runner.requests.delete") as delete, \
+         pytest.raises(RuntimeError, match="finalize failed"):
+        runner._send_event_case("javascript", "http://wrapper", case)
+    assert [c.args[0] for c in delete.call_args_list] == ["http://wrapper/context/c"]
+
+
 def test_close_polling_is_bounded_by_its_own_budget(runner, monkeypatch):
     _, elapsed = _run_close_replay(runner, monkeypatch, None)
     assert 20 <= elapsed <= 40

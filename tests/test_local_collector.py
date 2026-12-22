@@ -1536,23 +1536,29 @@ if os.path.exists(running_path):
 if args[0] == 'compose':
     command, *params = args[5:]
     project = os.environ['COMPOSE_PROJECT_NAME']
+    overlay = {}
     if command == '-f':
+        import yaml
         overlay, command, *params = params
         with open(overlay) as src:
-            policy = src.read()
-        assert 'pull_policy: never' in policy, args
-        if command == 'run':
-            # A one-off run builds a missing image unless its service has no build section.
-            import yaml
-            one_off = yaml.safe_load(policy)['services'].get(next(p for p in params if p in ('gate-runner', 'orchestrator')), {})
-            if 'image' not in one_off or one_off.get('pull_policy') != 'never':
-                sys.exit('one-off run may build or pull')
-            if one_off['image'] not in os.environ['IMAGES'].split(','):
-                sys.exit('Error: ' + one_off['image'] + ': image not known')
-            assert './test-results:/results' in one_off['volumes'], args
+            overlay = yaml.safe_load(src)['services']
+        assert all(service['pull_policy'] == 'never' for service in overlay.values()), args
         assert command != 'up' or '--no-build' in params, args
     image = lambda service: project + os.environ['IMAGE_SEPARATOR'] + service
     services = [param for param in params if not param.startswith('-') and param not in ('pull',)]
+    if command == 'run':
+        # The one-off service as Compose merges it: a build section inherited from docker-compose.yml
+        # lets run build a missing image, whatever the overlay says.
+        name = next(p for p in params if p in ('gate-runner', 'orchestrator'))
+        base = json.loads(os.environ['BASE_SERVICES'])
+        if name not in base and name not in overlay:
+            sys.exit('no such service: ' + name)
+        one_off = {**base.get(name, {}), **overlay.get(name, {})}
+        if '--skip-build' in os.environ['LAUNCH_ARGS']:
+            if 'build' in one_off or one_off.get('pull_policy') != 'never':
+                sys.exit('one-off run may build or pull')
+            assert one_off['image'] == image('orchestrator'), args
+        assert './test-results:/results' in one_off['volumes'], args
     if command in ('--verbose', 'config'):
         if failure == 'resolve':
             # A failing lookup can still print names that look complete; its exit status decides.
@@ -1696,8 +1702,11 @@ with open(running_path, 'w') as out:
             images = ",".join(f"{effective}{separator}{service}"
                               for service in ["local-collector", "orchestrator"] +
                               [f"{sdk}-sdk" for sdk in selection.split(",")] if service not in missing)
+            import yaml
+            with open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8") as src:
+                base_services = json.dumps(yaml.safe_load(src)["services"])
             done = subprocess.run(args, capture_output=True, text=True, timeout=30,
-                                  env=dict(env, IMAGE_SEPARATOR=separator, IMAGES=images,
+                                  env=dict(env, BASE_SERVICES=base_services, IMAGE_SEPARATOR=separator, IMAGES=images,
                                            SELECTED=",".join(["local-collector"] + [f"{sdk}-sdk" for sdk in selection.split(",")]),
                                            LAUNCH_ARGS=" ".join(args), PATH=f"{checkout}:{os.environ['PATH']}",
                                            COMPOSE_PROJECT_NAME=project, PROVIDER=provider, FAILURE=failure,
