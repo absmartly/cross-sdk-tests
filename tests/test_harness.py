@@ -2053,20 +2053,22 @@ class StaticRepoChecks(unittest.TestCase):
                 pending.extend(needs)
         return built
 
-    # The wrapper's own tests, as each image build runs them. Not listed: go's SDK `go test ... || true`
-    # and the tester stages, which only the unit-test services build.
+    # The wrapper's own tests, as each image build runs them. The tester stages are not part of these
+    # builds: only the unit-test services build them.
     IMAGE_BUILD_TESTS = {
         "cpp": ["ctest --output-on-failure"],
+        "dart": ["dart run test_switchback.dart"],
         "dotnet": ["dotnet run --project ./cross-sdk-tests/dotnet-wrapper/tests/ProbeTests.csproj"],
-        "elixir": ["mix test"],
+        "elixir": ["MIX_ENV=test mix test"],
         "flutter": ["flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart"],
         "flutter-v2": ["flutter test test/widget_driver_test.dart"],
         "go": ["go test ./... && go build"],
         "java": ["gradle test bootJar"],
         "java-v1": ["gradle test bootJar"],
-        "javascript": ["node --test "],
+        "javascript": ["node --test"],
         "kotlin": ["gradle test shadowJar"],
         "liquid": ["ruby capabilities_test.rb server.rb"],
+        "php": ["php switchback_self_test_test.php", "php shared_variable_keys_self_test_test.php"],
         "python": ["python -m pytest -q test_pre_ready_goals.py", "python -m unittest -v test_switchback_self_test"],
         "ruby": ["ruby server_test.rb && ruby probe_regression_test.rb && ruby capabilities_test.rb server.rb"],
         "rust": ["cargo test --release"],
@@ -2076,10 +2078,12 @@ class StaticRepoChecks(unittest.TestCase):
 
     @classmethod
     def skippable_tests(cls, text, commands):
-        """The commands a failing test of which would not fail the image build."""
+        """The commands that are not run by the image build, or whose failure it would ignore."""
+        def fails_the_build(command, run):
+            unquoted = re.sub(r"'[^']*'", "", run)
+            return bool(re.search(r"(^|&& )" + re.escape(command) + r"(\s|$)", run)) and not re.search(r"[|;#]", unquoted)
         runs = [run for stage in cls.built_stages(text).values() for run in stage]
-        return [command for command in commands
-                if not any(command in run and "||" not in run.split(command, 1)[1] and ";" not in run for run in runs)]
+        return [command for command in commands if not any(fails_the_build(command, run) for run in runs)]
 
     def test_every_image_build_depends_on_its_wrapper_tests(self):
         for wrapper in sorted(name for name in os.listdir(REPO_ROOT) if name.endswith("-wrapper")):
@@ -2089,6 +2093,10 @@ class StaticRepoChecks(unittest.TestCase):
                     text = src.read()
                 commands = self.IMAGE_BUILD_TESTS.get(sdk, [])
                 self.assertEqual(self.skippable_tests(text, commands), [])
+                if not commands:
+                    runs = [run for stage in self.built_stages(text).values() for run in stage]
+                    self.assertFalse([run for run in runs if re.search(r"(\b|_)test(\b|_)", run)],
+                                     "list the wrapper's tests in IMAGE_BUILD_TESTS")
                 if " AS wrapper-tests" not in text:
                     continue
                 self.assertTrue(commands, "the wrapper-tests stage is not listed in IMAGE_BUILD_TESTS")
