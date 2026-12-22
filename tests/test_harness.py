@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1761,23 +1762,11 @@ class ConsistencyTests(unittest.TestCase):
                     self.assertEqual(test_runner.SDK_AGENT_LANGUAGE[lane["sdk"]],
                                      ("dart" if lane["sdk"] == "flutter-v2" else lane["sdk"].split("-", 1)[0]))
 
-    def test_lane_checkouts_resolve_through_sdk_repo_sources(self):
-        """Checkout dirs that are not repo names (java-sdk-v1, swift-sdk-v1) are cloned through
-        SDK_REPO_SOURCES in both CI and setup-sdks.sh; and every lane repo has a pin."""
+    def test_lane_checkouts_have_pins_and_repo_sources(self):
+        """Every lane repo has a pin, and checkout dirs that are not repo names (java-sdk-v1, swift-sdk-v1) are in
+        SDK_REPO_SOURCES. SdkCheckoutTests checks what CI and setup-sdks.sh then fetch."""
         with open(os.path.join(REPO_ROOT, ".github", "workflows", "cross-sdk.yml")) as src:
             workflow = src.read()
-        with open(os.path.join(REPO_ROOT, "setup-sdks.sh")) as src:
-            setup = src.read()
-        with open(os.path.join(REPO_ROOT, "sdk-checkout.sh")) as src:
-            checkout = src.read()
-        # One URL rule, in sdk-checkout.sh, used by CI's checkout_sdk and by setup-sdks.sh (which sources it).
-        self.assertEqual(checkout.count('github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git'), 1)
-        self.assertEqual(checkout.count('url=$(sdk_url "$repo")'), 1)
-        self.assertNotIn("sdk_url() {", setup)
-        self.assertIn('source "$SCRIPT_DIR/sdk-checkout.sh"', setup)
-        self.assertEqual(setup.count('url=$(sdk_url "$repo")'), 1)
-        self.assertIn('    checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")\n', setup)
-        self.assertIn('    clone_or_update "$repo" "$branch" "$url" || FAILED+=("$repo")\n', setup)
         matrix = json.loads(re.search(r"matrix='(.*?)'", workflow, re.DOTALL).group(1))
         pins = sdk_pins("SDK_BRANCHES")
         for lane in matrix["include"]:
@@ -1957,6 +1946,154 @@ class AggregatorTests(unittest.TestCase):
 
     def test_no_typescript_parser(self):
         self.assertNotIn("typescript", results_aggregator.UNIT_TEST_PARSERS)
+
+
+# Records, per directory, the origin and what FETCH_HEAD and HEAD hold, as "<url> <ref>"; no network. It knows only the
+# exact calls the scripts make, so a changed option fails too. GIT_FAILS is a pattern of "<directory> <arguments>"
+# calls to fail.
+GIT_STUB = r"""#!/bin/bash
+dir=.
+if [ "$1" = -C ]; then dir=$2; shift 2; fi
+if [[ -n "$GIT_FAILS" && "$dir $*" =~ $GIT_FAILS ]]; then exit 1; fi
+state="$dir/.git"
+clone() { mkdir -p "$3/.git" && echo "$2" > "$3/.git/origin" && echo "$2 $1" > "$3/.git/HEAD"; }
+fetch() {
+  local url=$1
+  if [ "$url" = origin ]; then url=$(cat "$state/origin") || exit 1; fi
+  echo "$url $2" > "$state/FETCH_HEAD"
+}
+case "$#:$*" in
+  "3:init -q "*) mkdir -p "$3/.git" ;;
+  "7:clone -b "*" --depth 1 "*) clone "$3" "$6" "$7" ;;
+  "8:clone -q --depth 1 --branch "*) clone "$6" "$7" "$8" ;;
+  "3:remote get-url origin") cat "$state/origin" ;;
+  "4:remote add origin "*) echo "$4" > "$state/origin" ;;
+  "6:fetch -q --depth 1 "*) fetch "$5" "$6" ;;
+  "6:fetch origin "*" --depth 1 --update-shallow"|"3:fetch origin "*) fetch origin "$3" ;;
+  "3:checkout -q FETCH_HEAD") cp "$state/FETCH_HEAD" "$state/HEAD" ;;
+  "3:checkout -q "*) echo "local branch $3" > "$state/HEAD" ;;
+  "4:reset -q --hard FETCH_HEAD") read -r head < "$state/HEAD"; read -r url ref < "$state/FETCH_HEAD"
+    # A reset moves the local branch that is checked out, which must be the one of the fetched ref.
+    if [[ "$head" == "local branch "* && "$head" != "local branch $ref" ]]; then echo "$head moved to $url $ref"
+    else echo "$url $ref"; fi > "$state/HEAD" ;;
+  "4:diff --quiet HEAD --") ;;
+  *) echo "$dir $*" >> "$GIT_UNEXPECTED"; exit 1 ;;
+esac
+"""
+
+
+class SdkCheckoutTests(unittest.TestCase):
+    """What setup-sdks.sh and CI's checkout_sdk leave checked out: the repository and the ref, for every SDK input."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = temp.name
+        self.unexpected = os.path.join(self.root, "unexpected")
+        for name in ("bin", "cross-sdk-tests"):
+            os.mkdir(os.path.join(self.root, name))
+        for name in ("setup-sdks.sh", "sdk-branches.sh", "sdk-checkout.sh"):
+            shutil.copy(os.path.join(REPO_ROOT, name), os.path.join(self.root, "cross-sdk-tests"))
+        stub = os.path.join(self.root, "bin", "git")
+        with open(stub, "w") as out:
+            out.write(GIT_STUB)
+        os.chmod(stub, 0o755)
+        self.branches, self.revisions = sdk_pins("SDK_BRANCHES"), sdk_pins("SDK_REVISIONS")
+        self.assertGreater(len(self.branches), 20)
+
+    def bash(self, *arguments, fails="", **env):
+        done = subprocess.run(
+            ["bash", *arguments], cwd=self.root, capture_output=True, text=True,
+            env={"PATH": os.path.join(self.root, "bin") + os.pathsep + os.environ["PATH"], "GIT_FAILS": fails,
+                 "GIT_UNEXPECTED": self.unexpected, **env})
+        self.assertFalse(os.path.exists(self.unexpected), "the stub does not model a git call the script makes")
+        return done
+
+    def setup_sdks(self, *arguments, fails="", **env):
+        return self.bash("cross-sdk-tests/setup-sdks.sh", *arguments, fails=fails, **env)
+
+    def remove_checkouts(self):
+        for repo in self.checked_out():
+            shutil.rmtree(os.path.join(self.root, repo))
+
+    def checked_out(self):
+        heads = {}
+        for repo in os.listdir(self.root):
+            head = os.path.join(self.root, repo, ".git", "HEAD")
+            if os.path.exists(head):
+                with open(head) as src:
+                    heads[repo] = src.read().strip()
+        return heads
+
+    def expected(self, branch=None, prefix="https://"):
+        repositories = {"flutter-sdk-v2": "flutter-sdk", "java-sdk-v1": "java-sdk", "swift-sdk-v1": "swift-sdk"}
+        return {repo: f"{prefix}github.com/absmartly/{repositories.get(repo, repo)}.git "
+                      f"{branch or self.revisions.get(repo) or self.branches[repo]}" for repo in self.branches}
+
+    def test_setup_checks_out_every_pin_from_its_repository(self):
+        for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
+            with self.subTest(prefix=prefix):
+                self.remove_checkouts()
+                done = self.setup_sdks(**env)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(self.checked_out(), self.expected(prefix=prefix))
+        self.assertEqual(os.readlink(os.path.join(self.root, "dart-sdk")), "flutter-sdk/packages/dart_sdk")
+
+    def test_setup_moves_existing_checkouts_to_a_branch_and_back_to_their_pins(self):
+        for arguments, branch in (((), None), (("-b", "topic"), "topic"), (("-b", "topic"), "topic"), ((), None)):
+            with self.subTest(arguments=arguments):
+                done = self.setup_sdks(*arguments)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(self.checked_out(), self.expected(branch))
+
+    def test_setup_clones_every_repository_at_an_override_branch(self):
+        for arguments, env in ((("-b", "topic"), {}), (("--branch", "topic"), {}), ((), {"BRANCH": "topic"}),
+                               (("-b", "topic"), {"BRANCH": "other"})):
+            with self.subTest(arguments=arguments, env=env):
+                self.remove_checkouts()
+                done = self.setup_sdks(*arguments, **env)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(self.checked_out(), self.expected("topic"))
+
+    def test_setup_uses_the_fetched_ref_when_there_is_no_such_local_branch(self):
+        self.setup_sdks()
+        done = self.setup_sdks("-b", "topic", fails="checkout -q topic$")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.checked_out(), self.expected("topic"))
+
+    def test_setup_retries_a_failed_shallow_fetch_of_the_same_ref(self):
+        self.setup_sdks()
+        done = self.setup_sdks("-b", "topic", fails=" --update-shallow$")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.checked_out(), self.expected("topic"))
+
+    def test_setup_reports_each_failed_step_and_still_sets_up_the_others(self):
+        cases = [((), False, step) for step in ("fetch", "checkout", "diff")]
+        cases += [(("-b", "topic"), False, "clone"), (("-b", "topic"), True, "fetch"), (("-b", "topic"), True, "checkout"),
+                  (("-b", "topic"), True, "reset")]
+        for arguments, existing, step in cases:
+            with self.subTest(arguments=arguments, existing=existing, step=step):
+                self.remove_checkouts()
+                if existing:
+                    self.setup_sdks()
+                fails = r"^\. clone .* go-sdk$" if step == "clone" else f"^go-sdk {step} "
+                done = self.setup_sdks(*arguments, fails=fails)
+                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                self.assertRegex(done.stdout, r"(?m)^Failed: go-sdk$")
+                self.assertNotRegex(done.stdout, r"(?m)^  (PIN|UPDATE|CLONE) +go-sdk ")
+                heads, expected = self.checked_out(), self.expected(arguments[-1] if arguments else None)
+                heads.pop("go-sdk", None), expected.pop("go-sdk")
+                self.assertEqual(heads, expected)
+
+    def test_ci_checks_out_every_pin_from_its_repository(self):
+        script = ("source cross-sdk-tests/sdk-branches.sh; source cross-sdk-tests/sdk-checkout.sh; "
+                  'for repo in "${!SDK_BRANCHES[@]}"; do checkout_sdk "$repo" "$repo" || exit 1; done')
+        for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
+            with self.subTest(prefix=prefix):
+                self.remove_checkouts()
+                done = self.bash("-c", script, **env)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(self.checked_out(), self.expected(prefix=prefix))
 
 
 class StaticRepoChecks(unittest.TestCase):
