@@ -1431,8 +1431,10 @@ def test_close_polling_stops_exactly_at_its_own_budget(runner, monkeypatch, arri
 
 
 def test_the_plan_has_one_close_case_per_sdk(runner):
-    # run_event_cases keeps a single close context open.
-    assert sum(bool(c.get("close")) for c in case_specs(runner.run_id, "javascript")) == 1
+    # run_event_cases keeps a single close context open for each SDK.
+    counts = {sdk: sum(bool(c.get("close")) for c in case_specs(runner.run_id, sdk))
+              for sdk in runner.capability_policy["sdks"]}
+    assert len(counts) == 24 and set(counts.values()) == {1}, counts
 
 
 @pytest.mark.parametrize("delete_fails", [False, True])

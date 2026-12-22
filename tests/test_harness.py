@@ -2022,16 +2022,93 @@ class StaticRepoChecks(unittest.TestCase):
                 for line in errors:
                     self.assertIn("events", line)
 
-    def test_the_javascript_image_build_runs_every_wrapper_test(self):
+    @staticmethod
+    def dockerfile_stages(text):
+        """[(name, stages it needs, RUN commands)] in file order. BuildKit and buildah build only the stages the
+        last one needs, through FROM or COPY --from."""
+        lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+        stages = []
+        for line in re.sub(r"\\\n", " ", "\n".join(lines)).splitlines():
+            words = line.split()
+            if not words:
+                continue
+            instruction = words[0].upper()
+            if instruction == "FROM":
+                args = [word for word in words[1:] if not word.startswith("--")]
+                stages.append((args[2] if len(args) == 3 else str(len(stages)), {args[0]}, []))
+            elif instruction == "COPY":
+                stages[-1][1].update(w.split("=", 1)[1] for w in words[1:] if w.startswith("--from="))
+            elif instruction == "RUN":
+                stages[-1][2].append(" ".join(words[1:]))
+        return stages
+
+    @classmethod
+    def built_stages(cls, text):
+        stages = {name: (needs, runs) for name, needs, runs in cls.dockerfile_stages(text)}
+        built, pending = {}, [list(stages)[-1]]
+        while pending:
+            name = pending.pop()
+            if name in stages and name not in built:
+                needs, built[name] = stages[name]
+                pending.extend(needs)
+        return built
+
+    # The wrapper's own tests, as each image build runs them. Not listed: go's SDK `go test ... || true`
+    # and the tester stages, which only the unit-test services build.
+    IMAGE_BUILD_TESTS = {
+        "cpp": ["ctest --output-on-failure"],
+        "dotnet": ["dotnet run --project ./cross-sdk-tests/dotnet-wrapper/tests/ProbeTests.csproj"],
+        "elixir": ["mix test"],
+        "flutter": ["flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart"],
+        "flutter-v2": ["flutter test test/widget_driver_test.dart"],
+        "go": ["go test ./... && go build"],
+        "java": ["gradle test bootJar"],
+        "java-v1": ["gradle test bootJar"],
+        "javascript": ["node --test "],
+        "kotlin": ["gradle test shadowJar"],
+        "liquid": ["ruby capabilities_test.rb server.rb"],
+        "python": ["python -m pytest -q test_pre_ready_goals.py", "python -m unittest -v test_switchback_self_test"],
+        "ruby": ["ruby server_test.rb && ruby probe_regression_test.rb && ruby capabilities_test.rb server.rb"],
+        "rust": ["cargo test --release"],
+        "swift": ["swift test && swift build"],
+        "swift-v1": ["swift test --filter 'EventCollectorTests|HoldoutSelfTestTests' && swift build"],
+    }
+
+    @classmethod
+    def skippable_tests(cls, text, commands):
+        """The commands a failing test of which would not fail the image build."""
+        runs = [run for stage in cls.built_stages(text).values() for run in stage]
+        return [command for command in commands
+                if not any(command in run and "||" not in run.split(command, 1)[1] and ";" not in run for run in runs)]
+
+    def test_every_image_build_depends_on_its_wrapper_tests(self):
+        for wrapper in sorted(name for name in os.listdir(REPO_ROOT) if name.endswith("-wrapper")):
+            sdk = wrapper[:-len("-wrapper")]
+            with self.subTest(sdk=sdk):
+                with open(os.path.join(REPO_ROOT, wrapper, "Dockerfile"), encoding="utf-8") as src:
+                    text = src.read()
+                commands = self.IMAGE_BUILD_TESTS.get(sdk, [])
+                self.assertEqual(self.skippable_tests(text, commands), [])
+                if " AS wrapper-tests" not in text:
+                    continue
+                self.assertTrue(commands, "the wrapper-tests stage is not listed in IMAGE_BUILD_TESTS")
+                # The final image needs the stage only through what it copies from it: a file the tests'
+                # last command writes, or the server itself.
+                detached = re.sub(r"(?m)^COPY --from=wrapper-tests .*\n", "", text)
+                self.assertEqual(self.skippable_tests(detached, commands), commands)
+                if "/wrapper-tests.passed" in text:
+                    self.assertTrue(self.built_stages(text)["wrapper-tests"][-1].endswith("&& touch /wrapper-tests.passed"))
+
+    def test_the_javascript_image_build_names_every_wrapper_test(self):
         directory = os.path.join(REPO_ROOT, "javascript-wrapper")
         with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
-            dockerfile = src.read()
-        run = next(line for line in dockerfile.splitlines() if line.startswith("RUN node --test "))
+            text = src.read()
+        run = self.built_stages(text)["wrapper-tests"][-1]
         tests = sorted(name for name in os.listdir(directory) if name.endswith(".test.js"))
         self.assertTrue(tests)
         self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
         for name in tests:
-            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./\n", dockerfile)
+            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./\n", text)
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",

@@ -27,9 +27,7 @@ async function startServer() {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
       if ((await fetch(`${base}/health`)).ok) return { base, server };
-    } catch {
-      // Not listening yet.
-    }
+    } catch {}
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   server.kill();
