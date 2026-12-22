@@ -717,6 +717,8 @@ class E2ERunner:
         units = {"user_id": case["uid"]}
         if "session" in case:
             units["session_id"] = case["session"]
+        language = AGENT_LANGUAGE.get(sdk, sdk)
+        versioned = "xAgentHeader" not in self.capability_policy["sdks"].get(sdk, {}).get("unsupported", {})
         errors = []
         for unit_type, uid in units.items():
             hashed = unit_hash(uid)
@@ -743,8 +745,6 @@ class E2ERunner:
                 errors.append(
                     f"Expected exactly one exposure for {unit_type}:{uid!r}, found {len(exposures)}"
                 )
-            language = AGENT_LANGUAGE.get(sdk, sdk)
-            versioned = "xAgentHeader" not in self.capability_policy["sdks"].get(sdk, {}).get("unsupported", {})
             for event in own:
                 if not agent_ok(event.get("agent"), language, versioned):
                     errors.append("Collector SDK agent missing or incorrect")

@@ -2023,12 +2023,25 @@ class StaticRepoChecks(unittest.TestCase):
                     self.assertIn("events", line)
 
     @staticmethod
-    def dockerfile_stages(text):
+    def dockerfile_instructions(text):
+        """One line per instruction, as Docker reads them. Raises on syntax that could make a line something other
+        than an instruction the default shell runs."""
+        # Docker drops comment lines first, then joins a continued line to the next one as it is.
+        code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#"))
+        joined = code.replace("\\\n", "")
+        if (re.search(r"(?i)#\s*(escape|syntax)\s*=", text)
+                or re.search(r"\\\s*\n\s*(\n|$)|\\[^\S\n]+\n|\\\\\n", code)
+                or re.search(r"(?im)<<|^\s*(ONBUILD|SHELL)\b", joined)):
+            raise ValueError("not supported: heredocs, ONBUILD, SHELL, parser directives, a line ending in two "
+                             "backslashes, and a continuation followed by a blank line or trailing spaces")
+        return joined.split("\n")
+
+    @classmethod
+    def dockerfile_stages(cls, text):
         """[(name, stages it needs, RUN commands)] in file order. BuildKit and buildah build only the stages the
         last one needs, through FROM or COPY --from."""
-        lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
         stages = []
-        for line in re.sub(r"\\\n", " ", "\n".join(lines)).splitlines():
+        for line in cls.dockerfile_instructions(text):
             words = line.split()
             if not words:
                 continue
@@ -2111,6 +2124,19 @@ class StaticRepoChecks(unittest.TestCase):
                             run + "; true", "true || " + run, "echo " + run, "# " + run):
                 self.assertNotIn(run, self.image_build_runs(attached % ignored), ignored)
             self.assertNotIn(run, self.image_build_runs(attached.replace("COPY --from=tests /passed /passed\n", "") % run))
+        # Each of these keeps a listed RUN line in the file without running it as written.
+        for unsupported in ("COPY <<EOF /notes\n%sEOF\n", "RUN <<EOF\n%sEOF\n", "COPY <\\\n<EOF /notes\n%sEOF\n",
+                            "RUN echo \\\n\n%s", "RUN echo \\\n  \n%s", "RUN echo \\\n# note\n\n%s", "RUN echo \\ \n%s",
+                            "RUN echo \\\r\n%s", 'RUN echo \\\\\nSHELL ["/bin/true"]\n%s',
+                            'SHELL ["/bin/true"]\n%s', 'SHE\\\nLL ["/bin/true"]\n%s', "ONBUILD %s",
+                            'ONBUILD SHELL ["/bin/true"]\n%s'):
+            with self.subTest(unsupported=unsupported), self.assertRaises(ValueError):
+                self.image_build_runs("FROM base\n" + unsupported % "RUN cargo test --release\n")
+        for directive in ("# escape=`\n", "#syntax=example/other\n"):
+            with self.subTest(directive=directive), self.assertRaises(ValueError):
+                self.image_build_runs(directive + "FROM base\nRUN cargo test --release\n")
+        for swallowed in ("RUN echo \\\nRUN cargo test --release\n", "RUN echo \\\n# note\nRUN cargo test --release\n"):
+            self.assertNotIn("cargo test --release", self.image_build_runs("FROM base\n" + swallowed))
         for run in ("sbt test", 'sbt "testOnly com.absmartly.*"', "sbt testQuick", "sbt Test/test", "npx jest", "pytest"):
             self.assertEqual(self.runs_like_tests(self.image_build_runs(f"FROM base\nRUN {run}\n")), [run])
 
@@ -2121,10 +2147,11 @@ class StaticRepoChecks(unittest.TestCase):
         run, = self.IMAGE_BUILD_TESTS["javascript"]
         self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
         with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
-            text = src.read()
+            lines = self.dockerfile_instructions(src.read())
+        before_run = lines[lines.index("FROM server AS wrapper-tests"):lines.index("RUN " + run)]
         for name in tests:
             # node --test ignores a named file that is missing.
-            self.assertIn(f"\nCOPY cross-sdk-tests/javascript-wrapper/{name} ./\n", text)
+            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./", before_run)
 
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",

@@ -12,7 +12,7 @@ namespace payload_store {
 // SDK's own fetch unchanged.
 inline nlohmann::ordered_json store(const nlohmann::ordered_json& data) {
     nlohmann::ordered_json stored = data.is_object() ? data : nlohmann::ordered_json::object();
-    if (!stored.contains("experiments") || !stored["experiments"].is_array()) {
+    if (!stored["experiments"].is_array()) {
         stored["experiments"] = nlohmann::ordered_json::array();
     }
     return stored;
