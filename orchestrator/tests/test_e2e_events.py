@@ -109,7 +109,6 @@ def test_wrapper_call_sequence(runner, case_name, tracks, publishes, finalizes):
     case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == case_name)
     created = {"result": {"contextId": "ctx", "ready": True, "failed": False, "preReadyTracked": True}}
     with patch.object(runner, "_wrapper_post", return_value=created) as post, \
-         patch.object(runner, "_verify_arrival", return_value={"pass": True, "errors": []}), \
          patch("e2e_runner.requests.delete"):
         runner._send_event_case("javascript", "http://wrapper", case)
     calls = post.call_args_list
@@ -736,11 +735,9 @@ def test_every_wrapper_call_carries_the_case_deadline(runner, name):
     created = {"result": {"contextId": "ctx", "ready": True, "failed": False, "preReadyTracked": True}}
     runner.timeout = 40
     with patch.object(runner, "_wrapper_post", return_value=created) as post, \
-         patch.object(runner, "_verify_arrival", return_value={"pass": True, "errors": []}) as arrival, \
          patch("e2e_runner.requests.delete"), patch("e2e_runner.time.time", return_value=10.0):
         runner._send_event_case("javascript", "http://wrapper", case)
     assert {c.kwargs.get("deadline") for c in post.call_args_list} == {50.0}
-    assert all(c.args[2] == 50.0 for c in arrival.call_args_list)
     assert all(c.kwargs.get("timeout") is None for c in post.call_args_list)
     treated = [c.args[1]["experimentName"] for c in post.call_args_list if c.args[0].endswith("/treatment")]
     assert treated and runner.experiment_name not in treated
@@ -1374,39 +1371,67 @@ def test_pre_ready_payload_contains_every_planned_goal(runner):
     assert goals == [{"goalName": "purchase", "properties": g} for g in case["goals"]]
 
 
-@pytest.mark.parametrize("delay", [0, 5, None])
-def test_close_case_must_arrive_before_cleanup(runner, delay):
-    # The wrapper's DELETE can flush too, so arrival must be seen before cleanup is allowed.
-    case = next(c for c in case_specs(runner.run_id, "javascript") if c["name"] == "close")
-    clock, flushed, order = [0.0], [False], []
+def _run_close_replay(runner, monkeypatch, arrival_at, delete=None, sdks=("javascript",)):
+    """Every case against healthy 25 ms wrapper calls; the close batch arrives `arrival_at` s after finalize."""
+    clock, finalized_at, order = [0.0], {}, []
     runner.timeout = 20
-    def post(url, *a, **kw):
-        order.append(url.rsplit("/", 1)[-1])
-        return {"result": {"contextId": "c", "ready": True, "failed": False}}
+    runner.sdks = {sdk: f"http://{sdk}" for sdk in sdks}
+    monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
+    def post(url, **kw):
+        clock[0] += 0.025
+        sdk = url.split("/")[2]
+        order.append((sdk, url.rsplit("/", 1)[-1]))
+        if url.endswith("/finalize"):
+            finalized_at[sdk] = clock[0]
+        context = "close" if kw["json"].get("attributes", {}).get("e2e_case") == "close" else "c"
+        return _ok({"contextId": context, "ready": True, "failed": False, "preReadyTracked": True})
     def arrival(sdk, case, deadline):
-        assert deadline == 20 and clock[0] < deadline
-        order.append("arrival")
-        arrived = flushed[0] or (delay is not None and clock[0] >= delay)
+        assert case["name"] == "close" and clock[0] < deadline
+        order.append((sdk, "arrival"))
+        arrived = arrival_at is not None and clock[0] >= finalized_at[sdk] + arrival_at
         return {"pass": arrived, "errors": [] if arrived else ["not yet"]}
-    def delete(url, **kw):
-        order.append("delete")
-        flushed[0] = True
-        return Mock()
+    def cleanup(url, **kw):
+        order.append((url.split("/")[2], "delete-" + url.rsplit("/", 1)[-1]))
+        return delete(url) if delete else Mock()
     def sleep(seconds):
         clock[0] += seconds
-    with patch.object(runner, "_wrapper_post", side_effect=post), \
-         patch.object(runner, "_verify_arrival", side_effect=arrival), \
-         patch("e2e_runner.requests.delete", side_effect=delete), \
+    with patch.object(runner, "_verify_arrival", side_effect=arrival), \
+         patch("e2e_runner.requests.post", side_effect=post), \
+         patch("e2e_runner.requests.delete", side_effect=cleanup), \
          patch("e2e_runner.time.time", side_effect=lambda: clock[0]), patch("e2e_runner.time.sleep", side_effect=sleep):
-        if delay is not None:
-            runner._send_event_case("javascript", "http://wrapper", case)
-        else:
-            with pytest.raises(RuntimeError, match="Finalize flush not verified before cleanup"):
-                runner._send_event_case("javascript", "http://wrapper", case)
-    assert clock[0] == (20 if delay is None else delay)
-    assert order.count("arrival") == (4 if delay is None else 1 + delay // 5)
-    assert order[-1] == "delete" and order.count("delete") == 1
-    assert order.index("finalize") < order.index("arrival") < order.index("delete")
+        runner.run_event_cases()
+    return order, clock[0]
+
+
+@pytest.mark.parametrize("arrival_at", [0, 5, 15, 21, None])  # 21: after the 20 s send deadline
+def test_close_arrival_precedes_cleanup_and_never_starves_other_cases(runner, monkeypatch, arrival_at):
+    # DELETE can flush too, so arrival must be seen first; the polling must not cost the others their sends.
+    order, _ = _run_close_replay(runner, monkeypatch, arrival_at, sdks=("javascript", "go"))
+    for sdk in runner.sdks:
+        results = runner.case_results[sdk]
+        assert [n for n, r in results.items() if r["status"] != "sent"] == ([] if arrival_at is not None else ["close"])
+        assert set(results) == {c["name"] for c in case_specs(runner.run_id, sdk)}
+        steps = [step for name, step in order if name == sdk]
+        assert steps.count("delete-close") == 1 and steps[-1] == "delete-close" and steps[-2] == "arrival"
+        assert steps.index("finalize") < steps.index("arrival")
+        assert not {"publish", "track", "context"} & set(steps[steps.index("arrival"):])
+    if arrival_at is None:
+        reason = runner.case_results["go"]["close"]["reason"]
+        assert reason == "Finalize flush not verified before cleanup: not yet"
+
+
+def test_close_polling_is_bounded_by_its_own_budget(runner, monkeypatch):
+    _, elapsed = _run_close_replay(runner, monkeypatch, None)
+    assert 20 <= elapsed <= 40
+
+
+@pytest.mark.parametrize("arrival_at,reason", [(0, "500 on DELETE"), (None, "Finalize flush not verified")])
+def test_close_cleanup_failure_is_reported_without_hiding_a_missing_flush(runner, monkeypatch, arrival_at, reason):
+    _run_close_replay(runner, monkeypatch, arrival_at,
+                      delete=lambda url: _http_error("500 on DELETE") if url.endswith("/close") else Mock())
+    assert runner.case_results["javascript"]["close"]["status"] == "fail"
+    assert reason in runner.case_results["javascript"]["close"]["reason"]
+    assert runner.case_results["javascript"]["batch"]["status"] == "sent"
 
 
 @pytest.mark.parametrize("counts", [(1, -1), (0.5, 0.5), (Decimal("0.5"), Decimal("0.5"))])

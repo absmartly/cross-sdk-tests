@@ -60,6 +60,7 @@ if [ "$SKIP_BUILD" = true ]; then
       exit 1
     fi
     images="$images $image"
+    if [ "$service" = orchestrator ]; then runner_image=$image; fi
   done
   missing=false
   for image in $images; do
@@ -81,7 +82,9 @@ run_ids() {
     --filter "label=com.docker.compose.service=$1"
 }
 # Until up succeeds, a container that predates it (e.g. left by verify_sdk.sh) is not this run's;
-# up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours.
+# up --force-recreate replaces it with a new ID. After up succeeds, every selected container is ours
+# under Docker Compose. Podman Compose replaces only its active naming mode's containers, so there a
+# container that predates the run always belongs to the other mode and is neither started nor removed.
 managed_services="$SERVICES local-collector"
 reuse_config=
 PREEXISTING=" "
@@ -114,6 +117,7 @@ cleanup() {
 }
 trap cleanup EXIT
 up_flags=()
+runner=orchestrator
 if [ "$SKIP_BUILD" = true ]; then
   reuse_config=$(mktemp --suffix=.yml)
   {
@@ -121,27 +125,35 @@ if [ "$SKIP_BUILD" = true ]; then
     for service in $managed_services; do
       printf '  %s:\n    pull_policy: never\n' "$service"
     done
-    printf '  orchestrator:\n    pull_policy: never\n'
+    # Compose run builds a missing image of any service with a build section, so the one-off runs
+    # use the checked image through a service without one.
+    printf '  gate-runner:\n    image: %s\n    pull_policy: never\n' "$runner_image"
+    printf '    volumes:\n      - ./test-results:/results\n'
   } > "$reuse_config"
   COMPOSE+=(-f "$reuse_config")
   up_flags+=(--no-build)
+  runner=gate-runner
 fi
 if [ "$podman_compose" = true ]; then
   # Detached up waits for dependencies even when their creation failed.
   "${COMPOSE[@]}" up --no-start --force-recreate "${up_flags[@]}" local-collector $SERVICES
   for service in local-collector $SERVICES; do
     ids=$(run_ids "$service")
-    [ -n "$ids" ] || { echo "No container created for $service" >&2; exit 1; }
-    docker start $ids >/dev/null
+    created=""
+    for id in $ids; do
+      if [[ "$PREEXISTING" != *" $id "* ]]; then created="$created $id"; fi
+    done
+    [ -n "$created" ] || { echo "No container created for $service" >&2; exit 1; }
+    docker start $created >/dev/null
   done
 else
   "${COMPOSE[@]}" up -d --force-recreate "${up_flags[@]}" local-collector $SERVICES
+  PREEXISTING=" "
 fi
-PREEXISTING=" "
 for service in $SERVICES; do
   ready=false
   for _ in {1..60}; do
-    if probe=$("${COMPOSE[@]}" run --rm --no-deps --entrypoint python3 orchestrator -c \
+    if probe=$("${COMPOSE[@]}" run --rm --no-deps --entrypoint python3 "$runner" -c \
       'import socket, sys; socket.create_connection((sys.argv[1], 3000), timeout=2).close()' "$service" 2>&1); then
       ready=true
       break
@@ -160,4 +172,4 @@ done
 "${COMPOSE[@]}" run --rm --no-deps \
   -v "$PWD/local-collector:/local-collector:ro" \
   -e LOCAL_COLLECTOR_URL=http://local-collector:8090 \
-  orchestrator python3 local_collector_gate.py --sdk "$SDKS" --report /results/local-collector.json
+  "$runner" python3 local_collector_gate.py --sdk "$SDKS" --report /results/local-collector.json

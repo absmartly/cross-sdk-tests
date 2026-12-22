@@ -1542,7 +1542,14 @@ if args[0] == 'compose':
             policy = src.read()
         assert 'pull_policy: never' in policy, args
         if command == 'run':
-            assert '  orchestrator:\n    pull_policy: never' in policy, args
+            # A one-off run builds a missing image unless its service has no build section.
+            import yaml
+            one_off = yaml.safe_load(policy)['services'].get(next(p for p in params if p in ('gate-runner', 'orchestrator')), {})
+            if 'image' not in one_off or one_off.get('pull_policy') != 'never':
+                sys.exit('one-off run may build or pull')
+            if one_off['image'] not in os.environ['IMAGES'].split(','):
+                sys.exit('Error: ' + one_off['image'] + ': image not known')
+            assert './test-results:/results' in one_off['volumes'], args
         assert command != 'up' or '--no-build' in params, args
     image = lambda service: project + os.environ['IMAGE_SEPARATOR'] + service
     services = [param for param in params if not param.startswith('-') and param not in ('pull',)]
@@ -1590,9 +1597,11 @@ if args[0] == 'compose':
             sys.exit(0)
         # Podman Compose's --force-recreate runs `down` on the project's existing containers before
         # it creates anything, so a missing image is found only after a working wrapper is gone.
+        # It goes by container name: one named in the other naming mode is left alone.
+        other_mode = {cid for cid in state if cid.startswith('other-mode-')}
         if os.environ['PROVIDER'] == 'podman':
             state = {cid: labels for cid, labels in state.items()
-                     if labels[0] != project or labels[1] not in services}
+                     if labels[0] != project or labels[1] not in services or cid in other_mode}
         if any(image(s) not in os.environ['IMAGES'].split(',') for s in services):
             with open(os.environ['STATE'], 'w') as out:
                 json.dump(state, out)
@@ -1601,7 +1610,8 @@ if args[0] == 'compose':
             if failure == 'no-collector' and service == 'local-collector':
                 continue
             # --force-recreate replaces any existing container for the service with a new one.
-            state = {cid: labels for cid, labels in state.items() if labels != [project, service]}
+            state = {cid: labels for cid, labels in state.items() if labels != [project, service]
+                     or (os.environ['PROVIDER'] == 'podman' and cid in other_mode)}
             state['run-' + service] = [project, service]
             if '--no-start' not in params:
                 running.add('run-' + service)
@@ -1625,6 +1635,8 @@ if args[0] == 'compose':
 elif args[0] == 'start':
     for cid in args[1:]:
         assert cid in state, args
+        if cid.startswith('other-mode-'):
+            sys.exit(125)
         if state[cid][1] != 'local-collector':
             assert any(state.get(c) == [state[cid][0], 'local-collector'] for c in running), args
         running.add(cid)
@@ -1784,6 +1796,40 @@ with open(running_path, 'w') as out:
                     self.assertFalse(any(args[0] == "start" or "run" in args for _, args in calls))
                     self.assertEqual(state, unrelated)
 
+    def test_podman_ignores_containers_left_in_the_other_naming_mode(self):
+        # Podman Compose recreates by name, so these survive up; the labels still match the run.
+        existing = {"other-mode-swift": ["csdk", "swift-sdk"], "other-mode-collector": ["csdk", "local-collector"]}
+        for skip_build in (True, False):
+            for setting in (None, "podman-docker", "podman-separator"):
+                for failure, status in (("", 0), ("gate", 38), ("up", 37)):
+                    with self.subTest(skip_build=skip_build, setting=setting, failure=failure):
+                        done, calls, state, unrelated = self.run_launcher(
+                            "podman", skip_build=skip_build, compatibility=setting, failure=failure, existing=existing)
+                        self.assertEqual(done.returncode, status, done.stderr)
+                        started = [cid for _, args in calls if args[0] == "start" for cid in args[1:]]
+                        self.assertEqual(started, [] if failure == "up" else
+                                         ["run-local-collector", "run-swift-sdk", "run-rust-sdk"])
+                        self.assertEqual(state, {**unrelated, **existing})
+
+    def test_a_podman_run_that_created_nothing_does_not_adopt_the_other_modes_wrapper(self):
+        existing = {"other-mode-swift": ["csdk", "swift-sdk"], "other-mode-collector": ["csdk", "local-collector"]}
+        done, calls, state, unrelated = self.run_launcher("podman", failure="no-collector", existing=existing)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("No container created for local-collector", done.stderr)
+        self.assertFalse(any(args[0] == "start" for _, args in calls))
+        self.assertEqual(state, {**unrelated, **existing})
+
+    def test_reuse_one_off_runs_can_neither_build_nor_pull(self):
+        # The orchestrator image can disappear after the up-front check.
+        for provider in ("docker-v2.18", "podman"):
+            with self.subTest(provider=provider):
+                done, calls, state, unrelated = self.run_launcher(
+                    provider, missing=("orchestrator",), without_preflight=True)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("orchestrator: image not known", done.stderr)
+                self.assertNotIn("may build or pull", done.stderr)
+                self.assertEqual(state, unrelated)
+
     def test_an_unresolvable_image_fails_before_any_compose_up_or_down(self):
         existing = {"running-swift": ["csdk", "swift-sdk"]}
         for provider in ("docker-v2.18", "podman"):
@@ -1931,7 +1977,7 @@ with open(running_path, 'w') as out:
 
     def test_after_a_successful_startup_the_run_removes_selected_containers_it_kept(self):
         existing = {"existing-rust": ["csdk", "rust-sdk"], "existing-collector": ["csdk", "local-collector"]}
-        done, calls, state, unrelated = self.run_launcher("podman", failure="up-keeps-existing", existing=existing,
+        done, calls, state, unrelated = self.run_launcher("docker-v2.18", failure="up-keeps-existing", existing=existing,
                                                           selection="rust")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(state, unrelated)

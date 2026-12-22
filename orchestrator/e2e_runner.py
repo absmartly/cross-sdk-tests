@@ -517,6 +517,7 @@ class E2ERunner:
                     self.case_results[sdk][case["name"]] = {"status": "unsupported",
                                                             "reason": "e2e mode not configured (wrapper answered 501)"}
                 continue
+            finalized = []
             for case in case_specs(self.run_id, sdk):
                 name = case["name"]
                 try:
@@ -527,10 +528,18 @@ class E2ERunner:
                     if self.dry_run:
                         self.case_results[sdk][name] = {"status": "dry_run"}
                         continue
-                    self._send_event_case(sdk, base_url, case)
+                    open_context = self._send_event_case(sdk, base_url, case)
+                    if open_context:
+                        finalized.append((case, open_context))
                     self.case_results[sdk][name] = {"status": "sent"}
                 except Exception as exc:
                     self.case_results[sdk][name] = {"status": "fail", "reason": str(exc)}
+            # Polling the collector must not spend the other cases' send budget.
+            for case, url in finalized:
+                try:
+                    self._confirm_finalize(sdk, case, url)
+                except Exception as exc:
+                    self.case_results[sdk][case["name"]] = {"status": "fail", "reason": str(exc)}
 
     def _wrapper_post(self, url, body=None, deadline=None):
         for attempt in range(3):
@@ -563,6 +572,8 @@ class E2ERunner:
         response.raise_for_status()
 
     def _send_event_case(self, sdk, base_url, case):
+        """Send one case and delete its context, except a finalized close case: its context URL
+        is returned still open, for _confirm_finalize to delete."""
         # A rate-limited wrapper never sleeps past this case's budget, nor the run's.
         deadline = time.time() + self.timeout
         if self.case_run_deadline is not None:
@@ -609,24 +620,30 @@ class E2ERunner:
                     self._wrapper_post(url + "/track", body, deadline=deadline)
             # Exactly one publish for the batch; close case must never publish explicitly.
             self._wrapper_post(url + ("/finalize" if case.get("close") else "/publish"), deadline=deadline)
-            if case.get("close"):
-                self._wait_for_finalize_arrival(sdk, case, deadline)
             sent_ok = True
         finally:
-            self._delete_context(url, failing=not sent_ok)
+            if not (sent_ok and case.get("close")):
+                self._delete_context(url, failing=not sent_ok)
+        return url if case.get("close") else None
 
-    def _wait_for_finalize_arrival(self, sdk, case, deadline):
-        # DELETE can flush the same batch. Observe it before allowing cleanup.
-        errors = ["case budget exhausted"]
-        while time.time() < deadline:
-            arrival = self._verify_arrival(sdk, case, deadline)
-            if arrival["pass"]:
-                return
-            errors = arrival["errors"]
-            remaining = deadline - time.time()
-            if remaining > 0:
-                time.sleep(min(5, remaining))
-        raise RuntimeError("Finalize flush not verified before cleanup: " + "; ".join(errors))
+    def _confirm_finalize(self, sdk, case, url):
+        # DELETE can flush the same batch, so the events must arrive before cleanup.
+        deadline = time.time() + self.timeout
+        arrived = False
+        errors = []
+        try:
+            while time.time() < deadline:
+                arrival = self._verify_arrival(sdk, case, deadline)
+                if arrival["pass"]:
+                    arrived = True
+                    return
+                errors = arrival["errors"]
+                remaining = deadline - time.time()
+                if remaining > 0:
+                    time.sleep(min(5, remaining))
+            raise RuntimeError("Finalize flush not verified before cleanup: " + "; ".join(errors))
+        finally:
+            self._delete_context(url, failing=not arrived)
 
     @staticmethod
     def _delete_context(url, failing=False):
@@ -656,6 +673,7 @@ class E2ERunner:
         # sleep starts past it, so verification cannot run for hours.
         deadline = time.time() + self.timeout
         results["event_cases"] = {}
+        specs = metric_specs()
         for sdk in self.sdks:
             rows = results["event_cases"][sdk] = {}
             for case in case_specs(self.run_id, sdk):
@@ -670,7 +688,6 @@ class E2ERunner:
                 metrics = rows[name]["metrics"] = {}
                 # exposures and events are read from one response (the events metric's unit_count and count).
                 events = self._query_metric(self.case_metric_ids["events"], sdk, name, deadline=deadline)
-                specs = metric_specs()
                 for key, expected in case["expected"].items():
                     metric = events if key in ("exposures", "events") else self._query_metric(
                         self.case_metric_ids[key], sdk, name, deadline=deadline)
