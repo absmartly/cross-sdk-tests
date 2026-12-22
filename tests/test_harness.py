@@ -2022,6 +2022,17 @@ class StaticRepoChecks(unittest.TestCase):
                 for line in errors:
                     self.assertIn("events", line)
 
+    def test_the_javascript_image_build_runs_every_wrapper_test(self):
+        directory = os.path.join(REPO_ROOT, "javascript-wrapper")
+        with open(os.path.join(directory, "Dockerfile"), encoding="utf-8") as src:
+            dockerfile = src.read()
+        run = next(line for line in dockerfile.splitlines() if line.startswith("RUN node --test "))
+        tests = sorted(name for name in os.listdir(directory) if name.endswith(".test.js"))
+        self.assertTrue(tests)
+        self.assertEqual(sorted(word for word in run.split() if word.endswith(".test.js")), tests)
+        for name in tests:
+            self.assertIn(f"COPY cross-sdk-tests/javascript-wrapper/{name} ./\n", dockerfile)
+
     INTEGRAL_FLOAT_SOURCES = {
         "ruby-wrapper/server.rb": "integralFloatAttributes: SwitchbackSelfTest.switchback?",
         "python-wrapper/server.py": "'integralFloatAttributes': switchback\n",

@@ -1435,14 +1435,16 @@ def test_the_plan_has_one_close_case_per_sdk(runner):
     assert sum(bool(c.get("close")) for c in case_specs(runner.run_id, "javascript")) == 1
 
 
-def test_an_interrupted_run_deletes_the_open_close_context_unverified(runner, monkeypatch):
+@pytest.mark.parametrize("delete_fails", [False, True])
+def test_an_interrupted_run_deletes_the_open_close_context_unverified(runner, monkeypatch, delete_fails):
+    reply = _http_error("500 on DELETE") if delete_fails else Mock()
     monkeypatch.setattr(runner, "_case_skip", lambda sdk, case: None)
     def send(sdk, url, case, deadline):
         if case["name"] == "batch":
             raise KeyboardInterrupt
         return "http://wrapper/context/close" if case.get("close") else None
     monkeypatch.setattr(runner, "_send_event_case", send)
-    with patch.object(runner, "_verify_arrival") as arrival, patch("e2e_runner.requests.delete") as delete, \
+    with patch.object(runner, "_verify_arrival") as arrival, patch("e2e_runner.requests.delete", return_value=reply) as delete, \
          pytest.raises(KeyboardInterrupt):
         runner.run_event_cases()
     assert [c.args[0] for c in delete.call_args_list] == ["http://wrapper/context/close"]

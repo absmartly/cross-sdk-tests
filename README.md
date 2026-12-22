@@ -129,9 +129,9 @@ across languages.
   add the optional `org.brotli:dec` decoder.
   The go lane pins `go-sdk` to the `v1.5.1` tag on main (`40f6653`: `Refresh` on
   a failed context is a no-op, on top of 1.5.0's `ReadyError` and gzip/br context
-  fetch). The go wrapper decodes attribute values with `UseNumber`, so a
-  JSON integer reaches the SDK as an integer and `3.0` as a float (scenario
-  411), and advertises `switchback` from a behavioural self-test
+  fetch). The go wrapper decodes attribute values with `UseNumber`, so
+  numbers reach the SDK as `json.Number` tokens and `3` and `3.0` stay distinct
+  (scenario 411), and advertises `switchback` from a behavioural self-test
   (`go-wrapper/switchback.go`) that fails closed on a sorted cluster map.
 
   Scenarios 501-507 (Holdout Conformance, H2-H8) add the holdout cases every
@@ -420,12 +420,13 @@ PASS.
 An interrupted run can leave a wrapper that depends on its collector. A later run
 in the same project that does not select that wrapper then fails under Podman,
 because Podman will not replace a collector another container depends on. The run
-leaves the wrapper alone; remove the leftovers yourself, wrappers before the
-collector, and run again:
+leaves the wrapper alone; remove the leftovers yourself, the collector last, and
+run again:
 
 ```bash
 docker ps --all --filter label=com.docker.compose.project=csdk   # or your COMPOSE_PROJECT_NAME
-docker rm --force <leftover wrappers> <collector>
+docker rm --force <leftover wrappers>
+docker rm --force <collector>
 ```
 
 PR CI runs this gate automatically for javascript, python, java, java-v1, dart-v2 and flutter-v2
