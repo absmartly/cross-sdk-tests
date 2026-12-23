@@ -5,13 +5,13 @@ Test wrapper service for the ABSmartly Elixir SDK.
 ## Building
 
 ```bash
-docker-compose build elixir-sdk
+docker compose build elixir-sdk
 ```
 
 ## Running
 
 ```bash
-docker-compose up elixir-sdk
+docker compose up elixir-sdk
 ```
 
 ## Testing

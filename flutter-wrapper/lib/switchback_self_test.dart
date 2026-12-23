@@ -17,8 +17,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:absmartly_sdk/absmartly.dart';
-import 'package:absmartly_sdk/http_client.dart' show Response;
 import 'package:absmartly_dart/src/internal/switchback_assigner.dart';
+import 'self_test_support.dart';
 
 const String _prefix = '[switchback probe]';
 
@@ -81,17 +81,6 @@ BigInt _long(String text) {
   return value;
 }
 
-class _ExposureLog implements ContextEventLogger {
-  final List<Exposure> exposures = [];
-
-  @override
-  void handleEvent(Context context, EventType type, dynamic data) {
-    if (type == EventType.exposure && data is Exposure) {
-      exposures.add(data);
-    }
-  }
-}
-
 class _Publisher implements ContextPublisher {
   final List<PublishEvent> events = [];
 
@@ -100,26 +89,6 @@ class _Publisher implements ContextPublisher {
     events.add(event);
     return Completer<void>()..complete();
   }
-}
-
-class _NoHttpClient implements HTTPClient {
-  @override
-  Future<Response> get(String url, Map<String, String>? query,
-          Map<String, String>? headers) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  Future<Response> post(String url, Map<String, String>? query,
-          Map<String, String>? headers, List<int>? body) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  Future<Response> put(String url, Map<String, String>? query,
-          Map<String, String>? headers, List<int>? body) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  void close() {}
 }
 
 Future<bool>? _switchback;
@@ -327,7 +296,7 @@ Future<bool> _checkContextServing() async {
     return false;
   }
 
-  final log = _ExposureLog();
+  final log = ExposureLog();
   final publisher = _Publisher();
   final sdk = _sdk(log, publisher);
   // unit_user is set first, so declared order, not context order, must pick
@@ -364,7 +333,7 @@ Future<bool> checkIntegralFloat(Map<String, dynamic> values) async {
       ]),
     ]
   });
-  final log = _ExposureLog();
+  final log = ExposureLog();
   final context = _sdk(log, _Publisher()).createContextWith(
       ContextConfig()
         ..setUnit('unit_serving', 'serving-9')
@@ -388,7 +357,7 @@ Future<bool> checkIntegralFloat(Map<String, dynamic> values) async {
   }
 }
 
-ABSmartly _sdk(_ExposureLog log, _Publisher publisher) => ABSmartly(
+ABSmartly _sdk(ExposureLog log, _Publisher publisher) => ABSmartly(
     ABSmartlyConfig.create()
         .setClient(Client.create(
             ClientConfig.create()
@@ -396,14 +365,14 @@ ABSmartly _sdk(_ExposureLog log, _Publisher publisher) => ABSmartly(
                 .setAPIKey('dummy')
                 .setApplication('test')
                 .setEnvironment('test'),
-            httpClient: _NoHttpClient()))
+            httpClient: NoHttpClient()))
         .setContextPublisher(publisher)
         .setContextEventLogger(log));
 
 typedef _ExpectServed = bool Function(String check, String name, int treatment,
     [List<_E> expected]);
 
-_ExpectServed _expecter(Context context, _ExposureLog log) =>
+_ExpectServed _expecter(Context context, ExposureLog log) =>
     (String check, String name, int treatment,
         [List<_E> expected = const []]) {
       final int before = log.exposures.length;
@@ -421,7 +390,7 @@ _ExpectServed _expecter(Context context, _ExposureLog log) =>
       return ok;
     };
 
-Future<bool> _servingChecks(Context context, _ExposureLog log,
+Future<bool> _servingChecks(Context context, ExposureLog log,
     _Publisher publisher, _ExpectServed expectServed) async {
   try {
     final served = expectServed('agreement', 'sb_agree', 3,
@@ -533,7 +502,7 @@ bool payloadExposuresMatch(List<Exposure> emitted) =>
 // own, have the same fields at every depth. Returns the baseline event, or
 // null when a check fails.
 Future<PublishEvent?> _checkPayloadShape(
-    Context context, _ExposureLog log, _Publisher publisher) async {
+    Context context, ExposureLog log, _Publisher publisher) async {
   await context.publish();
 
   final int before = log.exposures.length;
@@ -577,7 +546,7 @@ Future<PublishEvent?> _checkPayloadShape(
 // served, exposed and published exactly like the plain baseline: the
 // serialized publish bytes are identical once id, name and exposedAt are
 // aligned.
-Future<bool> _checkUnitExperimentInert(Context context, _ExposureLog log,
+Future<bool> _checkUnitExperimentInert(Context context, ExposureLog log,
     _Publisher publisher, PublishEvent baseline) async {
   final int before = log.exposures.length;
   if (context.getTreatment('sb_unit_with_fields') != 1) {
