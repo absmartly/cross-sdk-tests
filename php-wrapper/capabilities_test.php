@@ -23,7 +23,6 @@ function checkReported(array $remaining): void
     $failing = PROBES[array_shift($remaining)] ?? null;
     foreach (PROBES as [$class, $cache]) {
         $property = new ReflectionProperty($class, $cache);
-        $property->setAccessible(true);
         $property->setValue(null, [$class, $cache] !== $failing);
     }
     (new React\Http\Browser())->get('http://127.0.0.1:3000/capabilities')->then(

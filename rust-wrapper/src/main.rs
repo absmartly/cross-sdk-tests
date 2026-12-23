@@ -35,6 +35,14 @@ fn switchback_capability() -> bool {
 static HOLDOUT_ARMS_SELF_TEST: OnceLock<bool> = OnceLock::new();
 static SHARED_VARIABLE_KEYS_SELF_TEST: OnceLock<bool> = OnceLock::new();
 
+fn holdout_arms_capability() -> bool {
+    *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms)
+}
+
+fn shared_variable_keys_capability() -> bool {
+    *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
+}
+
 /// Fails the next publish once when armed by /publishFail. Otherwise, in e2e
 /// mode it sends through the SDK's own `ABsmartly::publish` (same request and
 /// headers as the SDK's default publisher, blocking on the multi-thread
@@ -233,10 +241,8 @@ impl AppState {
             captured_requests: Mutex::new(HashMap::new()),
             switchback_probe: switchback_capability,
             holdouts_probe: holdout_self_test::run_holdouts,
-            holdout_arms_probe: || *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms),
-            shared_variable_keys_probe: || {
-                *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
-            },
+            holdout_arms_probe: holdout_arms_capability,
+            shared_variable_keys_probe: shared_variable_keys_capability,
         }
     }
 }
@@ -1217,8 +1223,16 @@ mod switchback_endpoint_tests {
     }
 
     #[test]
-    fn production_state_runs_the_real_self_test() {
-        assert!(std::ptr::fn_addr_eq(AppState::new().switchback_probe, switchback_capability as fn() -> bool));
+    fn production_state_runs_the_real_self_tests() {
+        let state = AppState::new();
+        for (name, probe, real) in [
+            ("switchback", state.switchback_probe, switchback_capability as fn() -> bool),
+            ("holdouts", state.holdouts_probe, holdout_self_test::run_holdouts),
+            ("holdout_arms", state.holdout_arms_probe, holdout_arms_capability),
+            ("sharedVariableKeys", state.shared_variable_keys_probe, shared_variable_keys_capability),
+        ] {
+            assert!(std::ptr::fn_addr_eq(probe, real), "{}", name);
+        }
         assert!(switchback_capability());
         assert_eq!(SWITCHBACK_SELF_TEST.get(), Some(&true));
     }

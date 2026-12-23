@@ -682,7 +682,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "elixir", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
-                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "swift", "vue2", "vue3"])
+                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "swift", "swift-v1", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))

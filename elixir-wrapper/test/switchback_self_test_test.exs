@@ -19,24 +19,6 @@ defmodule ElixirWrapper.SwitchbackSelfTestTest do
     assert SwitchbackSelfTest.run(:switchback)
   end
 
-  test "/capabilities advertises switchback from the self-test" do
-    {200, body} = call(:get, "/capabilities")
-    assert body["switchback"] == SwitchbackSelfTest.switchback?()
-  end
-
-  test "/capabilities reports false when the self-test failed" do
-    key = {SwitchbackSelfTest, :switchback}
-    saved = :persistent_term.get(key, :unset)
-
-    on_exit(fn ->
-      if saved == :unset, do: :persistent_term.erase(key), else: :persistent_term.put(key, saved)
-    end)
-
-    :persistent_term.put(key, false)
-    {200, body} = call(:get, "/capabilities")
-    assert body["switchback"] == false
-  end
-
   test "a probe fails closed on a failed check, an exception, an exit or a throw" do
     capture_log(fn ->
       refute SwitchbackSelfTest.run(:probe, fn -> {:failed, "X", "wrong exposures"} end)

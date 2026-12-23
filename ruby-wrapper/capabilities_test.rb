@@ -25,7 +25,8 @@ class CapabilitiesResponseTest < Minitest::Test
     ADVERTISED.each { |name| assert_equal true, advertised[name], "/capabilities does not advertise #{name}" }
   end
 
-  # The ruby wrapper's self-tests; liquid has none.
+  # Capabilities a wrapper may report only from a self-test. The ruby wrapper has these; liquid has none.
+  SELF_TESTED = %w[holdouts holdout_arms switchback integralFloatAttributes].freeze
   PROBES = if defined?(HoldoutSelfTest)
              { 'holdouts' => [HoldoutSelfTest, :holdouts?], 'holdout_arms' => [HoldoutSelfTest, :holdout_arms?],
                'switchback' => [SwitchbackSelfTest, :switchback?],
@@ -40,7 +41,7 @@ class CapabilitiesResponseTest < Minitest::Test
     [nil, *probes].each do |failing|
       probes.each { |probe| probe[0].define_singleton_method(probe[1]) { probe != failing } }
       expected = PROBES.transform_values { |probe| probe != failing }
-      assert_equal expected, capabilities.slice(*PROBES.keys)
+      assert_equal expected, capabilities.slice(*SELF_TESTED)
     end
   ensure
     probes.zip(originals) { |(self_test, name), original| self_test.define_singleton_method(name, original) }

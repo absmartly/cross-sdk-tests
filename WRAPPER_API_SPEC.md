@@ -1069,6 +1069,10 @@ names present in the current context data.
 
 ## Optional Capability Endpoints
 
+A wrapper that measures a capability with a self-test also needs a test in its
+image build that makes one self-test fail at a time and checks what
+`GET /capabilities` returns, so a failed self-test cannot be reported as passed.
+
 These endpoints are required only when the wrapper advertises the corresponding capability in `/capabilities`.
 
 ### Capability: `getUnits`
