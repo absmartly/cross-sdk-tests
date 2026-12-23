@@ -41,6 +41,7 @@ COPY cross-sdk-tests/angular-wrapper/server.js cross-sdk-tests/angular-wrapper/r
 COPY cross-sdk-tests/javascript-wrapper/holdoutSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/assignmentRulesSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/sharedVariableKeysSelfTest.js ./
+COPY cross-sdk-tests/javascript-wrapper/selfTestCapabilities.js ./
 
 EXPOSE 3000
 
