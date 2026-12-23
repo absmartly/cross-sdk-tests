@@ -1,4 +1,4 @@
-"""Shared Variable Key group of test_scenarios_complete.json (340-373,
+"""Shared Variable Key group of test_scenarios_complete.json (340-374,
 generate_shared_variable_key_scenarios.py).
 
 The expectations are recorded from the java-sdk reference through its wrapper, which CI cannot run
@@ -31,9 +31,9 @@ import generate_shared_variable_key_scenarios as generator  # noqa: E402
 import scenario_groups  # noqa: E402
 import test_runner  # noqa: E402
 
-FIRST, LAST = 340, 373
+FIRST, LAST = 340, 374
 # sha256 of json.dumps([group scenarios in file order], sort_keys=True).
-GROUP_DIGEST = "4ca35287fcdf7b51fd9256fa817f9318084aad6f3a7b6f791d3fcb8ebcc6313b"
+GROUP_DIGEST = "d41e418d5e3d7e50b4888cda738387e53555790fcf30d3b0501246567f05362f"
 
 
 def digest(scenarios):
@@ -97,6 +97,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         self.assertEqual(killed["loser_skips_holdouts"], ["370"])
         self.assertEqual(killed["mismatch_skips_holdouts"], ["370", "371"])
         self.assertEqual(killed["holdouts_after_winner"], ["372", "373"])
+        self.assertEqual(killed["holdout_once_per_id"], ["374"])
 
     def test_only_the_unordered_reads_accept_the_winner_before_its_holdouts(self):
         """In 358 the winner's exposure follows a holdout in a pinned order; 369-371 accept either order."""
@@ -107,12 +108,12 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         """Their order differs between SDKs and is not part of the contract; everything else about them is."""
         unordered = [(s, i) for s in self.group for i, step in enumerate(s["steps"]) if step["expect"].get("unorderedEvents")]
         self.assertEqual([(s["name"].split(" - ", 1)[0], s["steps"][i]["action"]) for s, i in unordered],
-                         [(number, "variableValue") for number in ("369", "370", "371")])
+                         [(number, "variableValue") for number in ("369", "370", "371", "374")])
         orchestrator = test_runner.TestOrchestrator.__new__(test_runner.TestOrchestrator)
         for scenario, i in unordered:
             expected = scenario["steps"][i]["expect"]
             events = expected["events"]
-            self.assertEqual(len(events), 2)
+            self.assertEqual(len(events), 3 if scenario["name"].startswith("374 - ") else 2)
 
             def accepted(actual, result=expected["result"]):
                 return not orchestrator.validate_step(i, "variableValue", {"result": result, "events": actual}, expected)
@@ -122,14 +123,14 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
                 self.assertTrue(accepted(events[::-1]))
                 self.assertFalse(accepted(events, "another value"))
                 for j, event in enumerate(events):
-                    other = events[1 - j]
-                    self.assertFalse(accepted([event]), "a missing exposure")
-                    self.assertFalse(accepted([event, event]), "one exposure twice instead of both")
+                    others = events[:j] + events[j + 1:]
+                    self.assertFalse(accepted(others), "a missing exposure")
+                    self.assertFalse(accepted([event] + others[1:] + [event]), "one exposure twice instead of another")
                     self.assertFalse(accepted([*events, event]), "an extra exposure")
                     self.assertEqual(set(event["data"]), set(generator.EXPOSURE_KEYS))
                     for field, value in event["data"].items():
                         wrong = (not value) if isinstance(value, bool) else value + 1 if isinstance(value, int) else value + "x"
-                        self.assertFalse(accepted([{**event, "data": {**event["data"], field: wrong}}, other]), f"a wrong {field}")
+                        self.assertFalse(accepted([{**event, "data": {**event["data"], field: wrong}}, *others]), f"a wrong {field}")
 
     def test_peek_queues_nothing(self):
         for scenario in self.group:
@@ -153,7 +154,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
             generator.observed(scenario)
 
     def test_the_wrong_models_are_the_documented_set(self):
-        self.assertEqual(len(generator.MUTANTS), 24)
+        self.assertEqual(len(generator.MUTANTS), 25)
         self.assertEqual(len(set(generator.MUTANTS)), len(generator.MUTANTS))
         self.assertIn("full_on_escapes_holdout", generator.MUTANTS)
         self.assertIn("ignore_rule_override", generator.MUTANTS)

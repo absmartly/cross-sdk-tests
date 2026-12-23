@@ -28,6 +28,9 @@ GET /health
 }
 ```
 
+`version` is informational and nothing checks it. The elixir wrapper reports
+the linked elixir-sdk's version; the others report their own.
+
 A wrapper may add `sdkCommit`, the git commit of the SDK checkout it was built
 from (null when the tree was modified). The java-wrapper reports it, and
 `generate_shared_variable_key_scenarios.py` refuses to record from a wrapper
@@ -1529,10 +1532,11 @@ value; otherwise the default with no exposure. `variableValue` exposes at most
 one experiment, the selected one; it also fires the applicable holdouts'
 exposures for the candidates it visits, up to and including the winner and
 never after it, whichever arm the unit is in (a held-out candidate never
-exposes itself). A holdout is exposed once per unit type, as for `treatment`
-(scenario 505). The order of those exposures and the winner's is not part of
-the contract (`unorderedEvents`). `peekVariableValue` exposes nothing. A
-constant `true` is allowed for the SDKs that require it; scenarios 340-373 verify it. The javascript, react,
+exposes itself). A holdout is exposed once per unit type (scenario 374, and
+505 for `treatment`). The order of those exposures and the winner's is not part
+of the contract (`unorderedEvents`). `peekVariableValue` exposes nothing. A
+constant `true` is allowed for the SDKs that require it; scenarios 340-374
+verify it. The javascript, react,
 vue2, vue3 and angular wrappers require it too (javascript-sdk since
 95fe105) but derive it from a behavioral self-test
 (`javascript-wrapper/sharedVariableKeysSelfTest.js`, as scenarios 341, 350 and
