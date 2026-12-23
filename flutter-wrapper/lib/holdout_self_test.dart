@@ -14,43 +14,12 @@
 import 'dart:async';
 
 import 'package:absmartly_sdk/absmartly.dart';
-import 'package:absmartly_sdk/http_client.dart' show Response;
-
-class _ExposureLog implements ContextEventLogger {
-  final List<Exposure> exposures = [];
-
-  @override
-  void handleEvent(Context context, EventType type, dynamic data) {
-    if (type == EventType.exposure && data is Exposure) {
-      exposures.add(data);
-    }
-  }
-}
+import 'self_test_support.dart';
 
 class _NoPublisher implements ContextPublisher {
   @override
   Completer<void> publish(Context context, PublishEvent event) =>
       Completer<void>()..complete();
-}
-
-class _NoHttpClient implements HTTPClient {
-  @override
-  Future<Response> get(String url, Map<String, String>? query,
-          Map<String, String>? headers) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  Future<Response> post(String url, Map<String, String>? query,
-          Map<String, String>? headers, List<int>? body) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  Future<Response> put(String url, Map<String, String>? query,
-          Map<String, String>? headers, List<int>? body) =>
-      Future.error(UnsupportedError('self-test is offline'));
-
-  @override
-  void close() {}
 }
 
 class _E {
@@ -129,14 +98,14 @@ Map<String, dynamic> _holdout(int id, String name, String unitType, int seedHi,
 }
 
 Future<Context> _context(Map<String, dynamic> payload,
-    Map<String, Object> units, _ExposureLog log) async {
+    Map<String, Object> units, ExposureLog log) async {
   final client = Client.create(
       ClientConfig.create()
           .setEndpoint('http://dummy')
           .setAPIKey('dummy')
           .setApplication('test')
           .setEnvironment('test'),
-      httpClient: _NoHttpClient());
+      httpClient: NoHttpClient());
   final sdk = ABSmartly(ABSmartlyConfig.create()
       .setClient(client)
       .setContextPublisher(_NoPublisher())
@@ -150,7 +119,7 @@ Future<Context> _context(Map<String, dynamic> payload,
   return context;
 }
 
-bool _check(String prefix, String label, Context context, _ExposureLog log,
+bool _check(String prefix, String label, Context context, ExposureLog log,
     String experiment, int expectedVariant, List<_E> expected) {
   final before = log.exposures.length;
   final variant = context.getTreatment(experiment);
@@ -204,7 +173,7 @@ Future<bool> _holdoutsBattery() async {
       _holdout(408, 'probe_g_holdout', lateUnit, 1, 222, [0.1, 0.9], 'full'),
     ],
   };
-  final log = _ExposureLog();
+  final log = ExposureLog();
   final context =
       await _context(payload, {s: _heldOutUid, b: _notHeldOutUid}, log);
   if (!context.isReady() || context.isFailed()) {
@@ -280,7 +249,7 @@ Future<bool> _holdoutArmsBattery() async {
       _holdout(623, 'arms_holdout_2', s, 0, 0, threeArms, 'all_full_on'),
     ],
   };
-  final log = _ExposureLog();
+  final log = ExposureLog();
   final context = await _context(payload, {s: _heldOutUid}, log);
   if (!context.isReady() || context.isFailed()) {
     print('$prefix FAILED: context not ready');
