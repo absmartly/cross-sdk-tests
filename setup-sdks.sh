@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+unset CDPATH
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR/.."
@@ -50,6 +51,8 @@ clone_or_update() {
   local url="$3"
 
   if [ -d "$repo" ]; then
+    # Without its own .git, git would act on a repository around it.
+    [ -e "$repo/.git" ] || { echo "  FAIL $repo: exists but is not a Git checkout"; return 1; }
     git -C "$repo" fetch origin "$branch" --depth 1 --update-shallow 2>/dev/null ||
       git -C "$repo" fetch origin "$branch" 2>/dev/null ||
       { echo "  WARN $repo: ref '$branch' not found on remote"; return 1; }
@@ -75,6 +78,26 @@ else
 fi
 echo "Working directory: $(pwd)"
 echo ""
+
+# Earlier versions could store a credential in origin's URL, and older Git copied that URL into the reflogs of the
+# clone. Remove those, and fail if the checkout's Git configuration has any other http(s) URL with a credential.
+remove_stored_credentials() {
+  local repo="$1" common stored log clone='clone: from [Hh][Tt][Tt][Pp][Ss]?://.*@'
+  # --git-dir keeps a broken .git from resolving to a repository around the checkout.
+  common=$(git -C "$repo" --git-dir=.git rev-parse --git-common-dir) || return 1
+  [[ "$common" = /* ]] || common="$repo/$common"
+  stored=$(git -C "$repo" config --local --get remote.origin.url) || true
+  if [[ "${stored,,}" =~ ^https?://.*@(github\.com/absmartly/.*)$ ]]; then
+    git -C "$repo" config --local remote.origin.url "https://${BASH_REMATCH[1]}"
+  fi
+  if [ -d "$common/logs" ]; then
+    grep -rlE "$clone" "$common/logs/" | while IFS= read -r log; do
+      sed -E "s#$clone#clone: from https://#" "$log" > "$log.tmp" && mv -f "$log.tmp" "$log" || exit 1
+    done || return 1
+  fi
+  ! { git -C "$repo" config --local --includes --list; git -C "$repo" config --worktree --includes --list; } 2>/dev/null |
+    grep -qiE 'https?://.*@'
+}
 
 FAILED=()
 # A pinned revision is fetched by SHA, as CI does, so it works even once its branch is gone.
@@ -103,6 +126,11 @@ for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
   revision="${SDK_REVISIONS[$repo]:-}"
   url=$(sdk_url "$repo")
+  if [ -e "$repo/.git" ] && ! remove_stored_credentials "$repo"; then
+    echo "  FAIL $repo: its Git configuration or reflogs hold a URL with a credential that setup cannot remove"
+    FAILED+=("$repo")
+    continue
+  fi
   if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
     checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
   else

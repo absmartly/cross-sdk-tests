@@ -153,6 +153,16 @@ jobs:
           COMPOSE_PROJECT_NAME: csdk
         run: docker compose build ${{ matrix.sdk }}-sdk context-server orchestrator
 
+      # Exports what <wrapper>/Dockerfile.dockerignore lets into the image build. These files can hold a credential.
+      - name: Check that the image build gets no Git configuration
+        run: |
+          printf 'FROM scratch\nCOPY . /\n' > "$RUNNER_TEMP/context.Dockerfile"
+          cp cross-sdk-tests/${{ matrix.sdk }}-wrapper/Dockerfile.dockerignore "$RUNNER_TEMP/context.Dockerfile.dockerignore"
+          docker buildx build -q -f "$RUNNER_TEMP/context.Dockerfile" --output "$RUNNER_TEMP/context" .
+          test -f "$RUNNER_TEMP/context/cross-sdk-tests/docker-compose.yml"
+          found=$(find "$RUNNER_TEMP/context" -path '*/.git/config' -o -path '*/.git/logs' -o -path '*/.git/FETCH_HEAD')
+          [ -z "$found" ] || { echo "::error::$found"; exit 1; }
+
       - name: Run cross-SDK suite
         working-directory: cross-sdk-tests
         env:
