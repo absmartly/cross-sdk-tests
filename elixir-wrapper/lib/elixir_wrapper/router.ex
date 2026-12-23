@@ -19,7 +19,8 @@ defmodule ElixirWrapper.Router do
     send_json(conn, 200, %{
       status: "healthy",
       sdk: "elixir",
-      version: "1.0.0"
+      # The linked elixir-sdk's version, so a report shows which SDK it ran.
+      version: Application.spec(:absmartly, :vsn) |> to_string()
     })
   end
 
