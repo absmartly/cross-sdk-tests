@@ -284,7 +284,11 @@ The wrapper API is specified in [WRAPPER_API_SPEC.md](WRAPPER_API_SPEC.md).
 
 ## Requirements
 
-- Docker and Docker Compose
+- Docker with BuildKit and Docker Compose v2 (or Podman). Docker's older builder
+  ignores the `<sdk>-wrapper/Dockerfile.dockerignore` files, which keep each SDK
+  checkout's Git configuration and reflogs, where a credential can be stored,
+  out of the image builds (the java builds get only the commit data and ignore
+  rules from `.git`, the others nothing)
 - Python 3 with the `requests` package (the scripts install it if missing)
 - The SDK source repositories checked out as siblings of this directory. The
   wrapper Dockerfiles use build context `..` and `COPY` sibling `<name>-sdk/`
@@ -546,7 +550,7 @@ cross-sdk-tests/
 │   ├── test_runner.py            # cross-SDK orchestrator
 │   ├── e2e_runner.py             # live-backend e2e orchestrator
 │   └── results_aggregator.py     # merges per-SDK reports into report.json
-├── <sdk>-wrapper/                # one HTTP wrapper per SDK lane (21 total)
+├── <sdk>-wrapper/                # one HTTP wrapper per SDK lane (24 total)
 ├── docs/                         # historical design docs (see banners)
 └── test-results/                 # report.json output (generated)
 ```

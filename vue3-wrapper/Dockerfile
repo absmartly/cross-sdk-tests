@@ -42,6 +42,7 @@ COPY cross-sdk-tests/vue3-wrapper/server.js ./
 COPY cross-sdk-tests/javascript-wrapper/holdoutSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/assignmentRulesSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/sharedVariableKeysSelfTest.js ./
+COPY cross-sdk-tests/javascript-wrapper/selfTestCapabilities.js ./
 
 EXPOSE 3000
 

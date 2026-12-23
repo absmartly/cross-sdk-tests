@@ -8,10 +8,12 @@ fetch_and_checkout_revision() {
 
 # Check out one SDK input at its pin as <dest>: SDK_REVISIONS (an exact commit) wins over SDK_BRANCHES,
 # and SDK_REPO_SOURCES maps a checkout directory to the repository it is cloned from. Requires
-# sdk-branches.sh to be sourced. CI uses it for every job; set SDK_CLONE_PREFIX to add credentials.
+# sdk-branches.sh to be sourced. CI uses it for every job.
 # setup-sdks.sh shares sdk_url (the clone URL of a checkout directory) but keeps its own update policy.
+# The URL never carries a credential: git would store it in the checkout, which the wrapper images are built
+# from. The SDK repositories are public; for a private one, use a git credential helper.
 sdk_url() {
-  echo "${SDK_CLONE_PREFIX:-https://}github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git"
+  echo "https://github.com/absmartly/${SDK_REPO_SOURCES[$1]:-$1}.git"
 }
 
 checkout_sdk() {
