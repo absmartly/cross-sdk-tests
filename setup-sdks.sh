@@ -53,11 +53,10 @@ clone_or_update() {
     git -C "$repo" fetch origin "$branch" --depth 1 --update-shallow 2>/dev/null ||
       git -C "$repo" fetch origin "$branch" 2>/dev/null ||
       { echo "  WARN $repo: ref '$branch' not found on remote"; return 1; }
-    if ! { git -C "$repo" checkout -q "$branch" 2>/dev/null || git -C "$repo" checkout -q FETCH_HEAD; } ||
-      ! git -C "$repo" reset -q --hard FETCH_HEAD; then
-      echo "  FAIL $repo: could not check out fetched ref '$branch'"
-      return 1
-    fi
+    # The -- keeps a branch named like a tracked path from being read as that path.
+    { git -C "$repo" checkout -q "$branch" -- 2>/dev/null || git -C "$repo" checkout -q FETCH_HEAD; } &&
+      git -C "$repo" reset -q --hard FETCH_HEAD ||
+      { echo "  FAIL $repo: could not check out fetched ref '$branch'"; return 1; }
     echo "  UPDATE $repo ($branch)"
   else
     if git clone -b "$branch" --depth 1 "$url" "$repo" 2>/dev/null; then

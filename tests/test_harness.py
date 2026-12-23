@@ -1971,7 +1971,7 @@ case "$#:$*" in
   "6:fetch -q --depth 1 "*) fetch "$5" "$6" ;;
   "6:fetch origin "*" --depth 1 --update-shallow"|"3:fetch origin "*) fetch origin "$3" ;;
   "3:checkout -q FETCH_HEAD") cp "$state/FETCH_HEAD" "$state/HEAD" ;;
-  "3:checkout -q "*) echo "local branch $3" > "$state/HEAD" ;;
+  "4:checkout -q "*" --") echo "local branch $3" > "$state/HEAD" ;;
   "4:reset -q --hard FETCH_HEAD") read -r head < "$state/HEAD"; read -r url ref < "$state/FETCH_HEAD"
     # A reset moves the local branch that is checked out, which must be the one of the fetched ref.
     if [[ "$head" == "local branch "* && "$head" != "local branch $ref" ]]; then echo "$head moved to $url $ref"
@@ -2025,6 +2025,10 @@ class SdkCheckoutTests(unittest.TestCase):
                     heads[repo] = src.read().strip()
         return heads
 
+    def assert_checked_out(self, done, expected):
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.checked_out(), expected)
+
     def expected(self, branch=None, prefix="https://"):
         repositories = {"flutter-sdk-v2": "flutter-sdk", "java-sdk-v1": "java-sdk", "swift-sdk-v1": "swift-sdk"}
         return {repo: f"{prefix}github.com/absmartly/{repositories.get(repo, repo)}.git "
@@ -2034,38 +2038,52 @@ class SdkCheckoutTests(unittest.TestCase):
         for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
             with self.subTest(prefix=prefix):
                 self.remove_checkouts()
-                done = self.setup_sdks(**env)
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(self.checked_out(), self.expected(prefix=prefix))
+                self.assert_checked_out(self.setup_sdks(**env), self.expected(prefix=prefix))
         self.assertEqual(os.readlink(os.path.join(self.root, "dart-sdk")), "flutter-sdk/packages/dart_sdk")
 
     def test_setup_moves_existing_checkouts_to_a_branch_and_back_to_their_pins(self):
         for arguments, branch in (((), None), (("-b", "topic"), "topic"), (("-b", "topic"), "topic"), ((), None)):
             with self.subTest(arguments=arguments):
-                done = self.setup_sdks(*arguments)
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(self.checked_out(), self.expected(branch))
+                self.assert_checked_out(self.setup_sdks(*arguments), self.expected(branch))
 
     def test_setup_clones_every_repository_at_an_override_branch(self):
         for arguments, env in ((("-b", "topic"), {}), (("--branch", "topic"), {}), ((), {"BRANCH": "topic"}),
                                (("-b", "topic"), {"BRANCH": "other"})):
             with self.subTest(arguments=arguments, env=env):
                 self.remove_checkouts()
-                done = self.setup_sdks(*arguments, **env)
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(self.checked_out(), self.expected("topic"))
+                self.assert_checked_out(self.setup_sdks(*arguments, **env), self.expected("topic"))
 
-    def test_setup_uses_the_fetched_ref_when_there_is_no_such_local_branch(self):
-        self.setup_sdks()
-        done = self.setup_sdks("-b", "topic", fails="checkout -q topic$")
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(self.checked_out(), self.expected("topic"))
+    def test_setup_falls_back_to_a_full_fetch_and_to_the_fetched_ref(self):
+        for fails in (" --update-shallow$", "checkout -q topic --$"):
+            with self.subTest(fails=fails):
+                self.remove_checkouts()
+                self.setup_sdks()
+                self.assert_checked_out(self.setup_sdks("-b", "topic", fails=fails), self.expected("topic"))
 
-    def test_setup_retries_a_failed_shallow_fetch_of_the_same_ref(self):
-        self.setup_sdks()
-        done = self.setup_sdks("-b", "topic", fails=" --update-shallow$")
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(self.checked_out(), self.expected("topic"))
+    def test_setup_checks_out_a_branch_named_like_a_tracked_path(self):
+        """Real git, since the stub has no paths: checkout must not act on the path, nor reset move another branch."""
+        def git(*arguments):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
+                                  cwd=self.root, env={"PATH": os.environ["PATH"]}, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+
+        os.remove(os.path.join(self.root, "bin", "git"))
+        with open(os.path.join(self.root, "cross-sdk-tests", "sdk-branches.sh"), "w") as out:
+            out.write("declare -A SDK_BRANCHES=([x-sdk]=main) SDK_REVISIONS=() SDK_REPO_SOURCES=()\n")
+        origin = os.path.join("origin", "github.com", "absmartly", "x-sdk.git")
+        git("init", "-q", "-b", "main", origin)
+        os.mkdir(os.path.join(self.root, origin, "tests"))
+        for branch in ("main", "tests"):
+            with open(os.path.join(self.root, origin, "tests", "file"), "w") as out:
+                out.write(branch)
+            git("-C", origin, "checkout", "-q", "-B", branch)
+            git("-C", origin, "add", ".")
+            git("-C", origin, "commit", "-q", "-m", branch)
+        for arguments, branch in (((), "main"), (("-b", "tests"), "tests")):
+            done = self.setup_sdks(*arguments, SDK_CLONE_PREFIX=f"file://{self.root}/origin/")
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertEqual(git("-C", "x-sdk", "rev-parse", "HEAD"), git("-C", origin, "rev-parse", branch))
+        self.assertEqual(git("-C", "x-sdk", "rev-parse", "main"), git("-C", origin, "rev-parse", "main"))
 
     def test_setup_reports_each_failed_step_and_still_sets_up_the_others(self):
         cases = [((), False, step) for step in ("fetch", "checkout", "diff")]
@@ -2091,9 +2109,7 @@ class SdkCheckoutTests(unittest.TestCase):
         for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
             with self.subTest(prefix=prefix):
                 self.remove_checkouts()
-                done = self.bash("-c", script, **env)
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(self.checked_out(), self.expected(prefix=prefix))
+                self.assert_checked_out(self.bash("-c", script, **env), self.expected(prefix=prefix))
 
 
 class StaticRepoChecks(unittest.TestCase):
