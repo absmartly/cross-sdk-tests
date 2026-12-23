@@ -37,6 +37,14 @@ COPY cross-sdk-tests/javascript-wrapper/assignmentRulesSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/sharedVariableKeysSelfTest.js ./
 COPY cross-sdk-tests/javascript-wrapper/selfTestCapabilities.js ./
 
+FROM server AS wrapper-tests
+COPY cross-sdk-tests/javascript-wrapper/capabilities.test.js ./
+RUN node --test capabilities.test.js && touch /wrapper-tests.passed
+
+# As in javascript-wrapper/Dockerfile: the marker makes a failing wrapper test fail the image build.
+FROM server
+COPY --from=wrapper-tests /wrapper-tests.passed /wrapper-tests.passed
+
 EXPOSE 3000
 
 CMD ["node", "server.js"]

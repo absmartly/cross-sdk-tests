@@ -2333,7 +2333,8 @@ class StaticRepoChecks(unittest.TestCase):
         "java": ["cd /build/java-wrapper && gradle test bootJar --no-daemon"],
         "java-v1": ["cd /build/java-wrapper && gradle test bootJar --no-daemon"],
         "javascript": ["node --test switchbackSelfTest.test.js sharedVariableKeysSelfTest.test.js preReadyGoals.test.js "
-                       "server.test.js && touch /wrapper-tests.passed"],
+                       "server.test.js capabilities.test.js && touch /wrapper-tests.passed"],
+        **{sdk: ["node --test capabilities.test.js && touch /wrapper-tests.passed"] for sdk in ("angular", "react", "vue2", "vue3")},
         "kotlin": ["gradle test shadowJar --no-daemon"],
         "liquid": ["ruby capabilities_test.rb server.rb && touch /wrapper-tests.passed"],
         "php": ["php switchback_self_test_test.php /app/vendor/autoload.php",
@@ -2722,23 +2723,6 @@ exit "$DOCKER_EXIT"
             with open(os.path.join(REPO_ROOT, self.SELF_TEST_CAPABILITIES), encoding="utf-8") as src:
                 source += src.read()
         return source
-
-    def test_javascript_wrappers_share_the_self_test_capabilities(self):
-        with open(os.path.join(REPO_ROOT, self.SELF_TEST_CAPABILITIES), encoding="utf-8") as src:
-            shared = src.read()
-        for name, probe in (("holdouts", "holdoutSelfTest.runHoldouts"), ("holdout_arms", "holdoutSelfTest.runHoldoutArms"),
-                            ("assignmentRules", "assignmentRulesSelfTest.runAssignmentRules"),
-                            ("semverOperators", "assignmentRulesSelfTest.runSemverOperators"),
-                            ("sharedVariableKeys", "sharedVariableKeysSelfTest.runSharedVariableKeys")):
-            self.assertIn(f"    {name}: await {probe}(),\n", shared)
-        for sdk in ("javascript", "react", "vue2", "vue3", "angular"):
-            with self.subTest(sdk=sdk):
-                with open(os.path.join(REPO_ROOT, self.WRAPPER_CAPABILITY_FILES[sdk]), encoding="utf-8") as src:
-                    self.assertNotRegex(src.read(), r"\b(holdouts|holdout_arms|assignmentRules|semverOperators|sharedVariableKeys)\b['\"]?\]?\s*[:,]",
-                                        "a wrapper must not override a self-test result")
-                self.assertIn(shared, self.capability_source(self.WRAPPER_CAPABILITY_FILES[sdk]))
-                with open(os.path.join(REPO_ROOT, f"{sdk}-wrapper", "Dockerfile"), encoding="utf-8") as src:
-                    self.assertRegex(src.read(), r"(?m)^COPY .*javascript-wrapper/selfTestCapabilities\.js ")
 
     def test_every_wrapper_names_its_required_capabilities(self):
         """Cheap static check before the Docker lanes: each wrapper's /capabilities source names every
