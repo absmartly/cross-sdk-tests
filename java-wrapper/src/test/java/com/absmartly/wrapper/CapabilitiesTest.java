@@ -15,7 +15,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/** GET /capabilities must report each self-test's result as it is. */
 class CapabilitiesTest {
 
     private record Probe(Class<?> selfTest, String cache) {

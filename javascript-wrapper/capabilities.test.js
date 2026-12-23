@@ -1,9 +1,8 @@
 'use strict';
 
 // Capability test: GET /capabilities reports every self-test result as it is.
-
 // Runs in the image build of every JavaScript-based wrapper (wrapper-tests stage): starts the wrapper's own server.js
-// with stubbed self-tests and checks that GET /capabilities reports each result as it is.
+// with stubbed self-tests.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');

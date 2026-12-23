@@ -261,7 +261,6 @@ func TestSharedVariableKeysBatteryHasANoWinnerCase(t *testing.T) {
 	t.Fatal("no case expects nothing to win")
 }
 
-// GET /capabilities must report each self-test's result as it is.
 // Capability test: GET /capabilities reports every self-test result as it is.
 func TestCapabilitiesReportEverySelfTestResult(t *testing.T) {
 	var probes = []struct {

@@ -2738,6 +2738,27 @@ exit "$DOCKER_EXIT"
                     with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
                         self.assertIn("Capability test: GET /capabilities reports every self-test result as it is.", src.read())
 
+    SELF_TEST_CALL = re.compile(r"(?i)self_?test\w*(::|\.)\w+[?!]?\s*(\(|,|$|\))|Supported\(\)|SelfTest::new\(")
+
+    def test_every_capability_test_names_the_capabilities_its_wrapper_self_tests(self):
+        """A capability reported straight from a self-test call must be one its capability test flips. Results first
+        stored in a local (dart, flutter, dotnet) are not seen here; their capability tests list them by hand."""
+        capabilities = test_runner.load_capability_policy()["capabilities"]
+        for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
+            self_tested = set()
+            for line in self.capability_source(path).splitlines():
+                if line.lstrip().startswith(("//", "#", "*")) or not self.SELF_TEST_CALL.search(line):
+                    continue
+                self_tested |= {cap for cap in capabilities
+                                if re.search(rf"""(^|[\s"'{{(])\b{re.escape(cap)}\b["']?\s*(=>|:|,)""", line)}
+            if not self_tested:
+                continue
+            with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
+                test = src.read()
+            for cap in sorted(self_tested):
+                with self.subTest(sdk=sdk, capability=cap):
+                    self.assertRegex(test, rf"\b{re.escape(cap)}\b", f"{self.CAPABILITY_TESTS[sdk]} never flips {cap}")
+
     def test_the_cpp_image_build_runs_its_capability_test(self):
         # ctest runs only the tests CMakeLists.txt registers.
         with open(os.path.join(REPO_ROOT, "cpp-wrapper", "CMakeLists.txt"), encoding="utf-8") as src:

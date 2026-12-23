@@ -45081,7 +45081,7 @@
   },
   {
     "name": "371 - Shared Variable Key - A Held-Out Candidate That Is Not Assigned Fires Its Holdout Only",
-    "description": "The same data as the previous scenario, but holdout 9 holds the unit out (arm 0). 243 still wins, and the holdout is exposed as on its other arm, so both arms are counted alike; 242 itself is not exposed. Expected results recorded from java-sdk 07807b51 (core-api Context.getVariableAssignment).",
+    "description": "The same data as the previous scenario, but holdout 9 holds the unit out (arm 0). 243 still wins, and the holdout is still exposed (arm 0), as on arm 1 in the previous scenario; 242 itself is not exposed. Expected results recorded from java-sdk 07807b51 (core-api Context.getVariableAssignment).",
     "requires": [
       "sharedVariableKeys",
       "holdouts"

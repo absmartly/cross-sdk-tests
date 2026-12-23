@@ -256,7 +256,9 @@ across languages.
   PHP also requires it, measured by `php-wrapper/SharedVariableKeysSelfTest.php` against the shipped PHP 1.2.0
   winner-only behavior and the additive 1.3.0 switchbacks, from the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1, 5082bc2). Its image build runs mutation regressions for
   both peek and consuming-read values, exposures, and pending counts. Scenario 343 still skips PHP because
-  it also requires `variableKeysMap`. Rust (since rust-sdk v0.3.0) and C++ (since cpp-sdk v1.2.0)
+  it also requires `variableKeysMap`. At v1.3.1 the php lane fails 370 and 374: php-sdk records a passed-over
+  candidate's holdout only when the unit is held out. The fix is [php-sdk#19](https://github.com/absmartly/php-sdk/pull/19)
+  (1.3.2, which passes 369-374); the lane stays red until it is released and pinned. Rust (since rust-sdk v0.3.0) and C++ (since cpp-sdk v1.2.0)
   require it from behavioral self-tests (`rust-wrapper/src/holdout_self_test.rs`,
   `cpp-wrapper/shared_variable_keys_self_test.h`). Go requires it since go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).

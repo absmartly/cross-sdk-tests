@@ -524,7 +524,7 @@ def specs():
     out.append(spec(
         "A Held-Out Candidate That Is Not Assigned Fires Its Holdout Only",
         "The same data as the previous scenario, but holdout 9 holds the unit out (arm 0). 243 still wins, and the "
-        "holdout is exposed as on its other arm, so both arms are counted alike; 242 itself is not exposed.",
+        "holdout is still exposed (arm 0), as on arm 1 in the previous scenario; 242 itself is not exposed.",
         [covered_mismatch, free_after],
         [ie, peek_value(covered_key), value(covered_key), value(covered_key), PENDING],
         holdouts=[holdout(9, "holdout_shared_key")], requires=[HOLDOUTS], unordered_steps=[2]))
@@ -693,7 +693,7 @@ MUTANTS = (
     "switchback_as_unit",          # a switchback is resolved like a unit experiment
     "null_is_default",             # a JSON null variable value returns the default
     "peek_exposes",                # peekVariableValue queues an exposure
-    "loser_skips_holdouts",        # php-sdk 1.3.1: a covered candidate that neither wins nor is held out fires no holdout
+    "loser_skips_holdouts",        # php-sdk 1.3.1 (370, 374): a covered candidate that neither wins nor is held out fires no holdout
     "mismatch_skips_holdouts",     # a strict audience mismatch fires no holdout, whatever its arm
     "holdouts_after_winner",       # the holdouts of candidates after the winner fire too
     "winner_before_holdouts",      # the winner's exposure comes before the holdouts of the candidates visited

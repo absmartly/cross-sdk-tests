@@ -45,7 +45,7 @@ Require(!SwitchbackSelfTest.RunIntegralFloatAfter(() => { batteryRuns++; return 
     "integral float advertised despite a failing switchback battery");
 Require(batteryRuns == 1, "switchback battery not consulted");
 // Capability test: GET /capabilities reports every self-test result as it is.
-// GET /capabilities must report each self-test's result as it is: runs the wrapper's own Program.cs.
+// Runs the wrapper's own Program.cs.
 var results = new Dictionary<string, FieldInfo>
 {
     ["holdouts"] = Cache(typeof(HoldoutSelfTest), "Holdouts"),

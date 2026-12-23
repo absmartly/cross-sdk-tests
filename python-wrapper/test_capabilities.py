@@ -1,5 +1,4 @@
 # Capability test: GET /capabilities reports every self-test result as it is.
-"""GET /capabilities must report each self-test's result as it is."""
 from unittest import mock
 
 import pytest

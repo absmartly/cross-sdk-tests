@@ -33,7 +33,7 @@ import test_runner  # noqa: E402
 
 FIRST, LAST = 340, 374
 # sha256 of json.dumps([group scenarios in file order], sort_keys=True).
-GROUP_DIGEST = "d41e418d5e3d7e50b4888cda738387e53555790fcf30d3b0501246567f05362f"
+GROUP_DIGEST = "4c8187dbf20346eda4c8b3ed8138d97bfd10aa6b1fc3220b2219e15c17732632"
 
 
 def digest(scenarios):
