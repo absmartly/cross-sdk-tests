@@ -2738,26 +2738,63 @@ exit "$DOCKER_EXIT"
                     with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
                         self.assertIn("Capability test: GET /capabilities reports every self-test result as it is.", src.read())
 
-    SELF_TEST_CALL = re.compile(r"(?i)self_?test\w*(::|\.)\w+[?!]?\s*(\(|,|$|\))|Supported\(\)|SelfTest::new\(")
+    SELF_TEST_CALL = re.compile(r"(?i)self_?test\w*(::|\.)\w+[?!]?\s*(\(|,|$|\))|Supported\(\)|SelfTest::new\(|\.passed\(\)")
+    # Where each capability test lists the capabilities it flips: the text between the two markers, and how a
+    # capability is named there as a key (not as a self-test it depends on).
+    CAPABILITY_TEST_KEY = r"""["']{cap}["']\s*(:|=>|,|\}}|\)|\]|$)|\b{cap}\s*:\s*\[|PROBES\.{cap}\s*="""
+    CAPABILITY_TEST_TABLES = {
+        **{sdk: ("const SHARED_PROBES", "let failing") for sdk in ("javascript", "react", "vue2", "vue3", "angular")},
+        "go": ("func TestCapabilitiesReportEverySelfTestResult", "for _, probe := range probes"),
+        "java": ("PROBES = Map.of(", ");"), "java-v1": ("PROBES = Map.of(", ");"),
+        "php": ("const PROBES = [", "];"), "python": ("PROBES = {", "}"), "ruby": ("PROBES = if", "else"),
+        "rust": ("async fn capabilities_report_every_self_test_result_as_it_is", "assert_eq!(reported"),
+        "cpp": ("for (const std::string capability :", ")"),
+        "dotnet": ("var results = new Dictionary<string, FieldInfo>", "};"), "elixir": ("probes = %{", "keys ="),
+        "dart": ("const capabilities = [", "];"), "flutter": ("const capabilities = [", "];"),
+        "swift": ("let failsWith", "\n", r'"{cap}": \['), "swift-v1": ("let failsWith", "\n", r'"{cap}": \['),
+    }
 
-    def test_every_capability_test_names_the_capabilities_its_wrapper_self_tests(self):
-        """A capability reported straight from a self-test call must be one its capability test flips. Results first
-        stored in a local (dart, flutter, dotnet) are not seen here; their capability tests list them by hand."""
-        capabilities = test_runner.load_capability_policy()["capabilities"]
-        for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
-            self_tested = set()
-            for line in self.capability_source(path).splitlines():
-                if line.lstrip().startswith(("//", "#", "*")) or not self.SELF_TEST_CALL.search(line):
+    def self_tested_capabilities(self, source, capabilities):
+        """The capabilities a wrapper's /capabilities source reports from a self-test: a call on the same line, or a
+        local assigned from one (dart's `final holdouts = await ...`, go's `switchback := ...`, a JS destructuring)."""
+        code = [line for line in source.splitlines() if not line.lstrip().startswith(("//", "#", "*"))]
+        locals_ = set()
+        for line in code:
+            if self.SELF_TEST_CALL.search(line) or "selfTestCapabilities()" in line:
+                assigned = re.match(r"\s*(?:final|var|let|const)?\s*(?:\[([\w\s,]+)\]|(\w+))\s*:?=(?!=)", line)
+                if assigned:
+                    locals_ |= set(re.findall(r"\w+", assigned.group(1) or assigned.group(2)))
+        found = set()
+        for line in code:
+            for cap in capabilities:
+                key = rf"""(^|[\s"'{{(\[])\b{re.escape(cap)}\b["']?\]?\s*(=>|:|,|=(?!=))\s*(?:await\s+)?"""
+                value = re.search(key + r"([\w.:]+)?", line)
+                if not value:
                     continue
-                self_tested |= {cap for cap in capabilities
-                                if re.search(rf"""(^|[\s"'{{(])\b{re.escape(cap)}\b["']?\s*(=>|:|,)""", line)}
+                if self.SELF_TEST_CALL.search(line) or value.group(3) in locals_ or (
+                        cap in locals_ and re.match(rf"\s*{re.escape(cap)},", line)):
+                    found.add(cap)
+        return found
+
+    def test_every_capability_test_flips_the_capabilities_its_wrapper_self_tests(self):
+        """Each capability its wrapper reports from a self-test must be a key of the capability test's probe table, so
+        a test that stops flipping one fails here and not only when a self-test regresses."""
+        capabilities = test_runner.load_capability_policy()["capabilities"]
+        self.assertEqual(set(self.CAPABILITY_TEST_TABLES), set(self.CAPABILITY_TESTS))
+        for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
+            self_tested = self.self_tested_capabilities(self.capability_source(path), capabilities)
             if not self_tested:
                 continue
+            start, end, *key = self.CAPABILITY_TEST_TABLES[sdk]
             with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
                 test = src.read()
+            self.assertEqual(test.count(start), 1, sdk)
+            table = test[test.index(start) + len(start):]
+            table = table[:table.index(end)]
             for cap in sorted(self_tested):
                 with self.subTest(sdk=sdk, capability=cap):
-                    self.assertRegex(test, rf"\b{re.escape(cap)}\b", f"{self.CAPABILITY_TESTS[sdk]} never flips {cap}")
+                    self.assertRegex(table, (key[0] if key else self.CAPABILITY_TEST_KEY).format(cap=re.escape(cap)),
+                                     f"{self.CAPABILITY_TESTS[sdk]} never flips {cap}")
 
     def test_the_cpp_image_build_runs_its_capability_test(self):
         # ctest runs only the tests CMakeLists.txt registers.

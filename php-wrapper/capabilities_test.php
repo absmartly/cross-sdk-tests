@@ -4,8 +4,7 @@
 
 declare(strict_types=1);
 
-// Runs in the image build: starts the wrapper's own server.php and checks that GET /capabilities reports each
-// self-test's result as it is.
+// Runs in the image build and starts the wrapper's own server.php.
 require __DIR__ . '/server.php';
 
 const PROBES = [

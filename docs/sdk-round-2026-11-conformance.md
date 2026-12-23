@@ -105,7 +105,8 @@ they run at afa248b (measured on cross-sdk-tests f441b6d), including every 340-3
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
 evidence-based if the pin moves. PHP also requires it, using a behavioral probe against the
 shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, since the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1). Scenario 343
-remains gated for PHP by its separate `variableKeysMap` exception.
+remains gated for PHP by its separate `variableKeysMap` exception. At v1.3.1 PHP fails 370 and 374 (a passed-over candidate's holdout
+is recorded only when the unit is held out); the lane stays red until php-sdk#19 (1.3.2) is pinned.
 
 | capability | meaning | gated scenarios | gated SDKs (divergence) |
 | --- | --- | --- | --- |

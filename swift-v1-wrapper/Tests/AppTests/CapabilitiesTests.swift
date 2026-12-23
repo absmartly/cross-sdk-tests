@@ -4,7 +4,7 @@ import XCTest
 @testable import App
 
 final class CapabilitiesTests: XCTestCase {
-    // GET /capabilities must report each self-test's result as it is. A probe also fails with the one it depends on.
+    // A probe also fails with the one it depends on.
     func testCapabilitiesReportEverySelfTestResult() async throws {
         let app = try await Vapor.Application.make(.testing)
         try routes(app)
