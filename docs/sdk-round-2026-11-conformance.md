@@ -101,7 +101,7 @@ the java-sdk rule, and its exception is removed (making `sharedVariableKeys` req
 that pins its fix. The javascript-sdk fix is javascript-sdk#69, merged as 95fe105 (the JS family now builds the javascript-sdk#74
 merge commit afa248b, 1.14.2): the javascript lane passed 342/342 at 95fe105 with the capability required,
 and react, vue2, vue3 and angular (which build the same pinned javascript-sdk) pass all 323 scenarios
-they run at afa248b, including every 340-374 scenario except 359-360, which their `switchback` exception skips.
+they run at afa248b (measured on cross-sdk-tests f441b6d), including every 340-374 scenario except 359-360, which their `switchback` exception skips.
 Their wrappers report the capability from `sharedVariableKeysSelfTest.js`, so the gate stays
 evidence-based if the pin moves. PHP also requires it, using a behavioral probe against the
 shipped 1.2.0 winner-only semantics and the additive 1.3.0 switchbacks, since the php-sdk#13 merge commit 7f68f86 (now pinned at v1.3.1). Scenario 343
