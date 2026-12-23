@@ -242,7 +242,7 @@ across languages.
   queues a holdout's and the winner's exposure; as in 507 their order is not part
   of the contract, so that step sets `unorderedEvents: true`. Expectations are
   recorded from the java-sdk wrapper by `generate_shared_variable_key_scenarios.py`
-  and replayed in CI against a Python model and 20 wrong models
+  and replayed in CI against a Python model and 22 wrong models
   (`orchestrator/tests/test_shared_variable_key_scenarios.py`; `--replay` prints
   the per-mutant kill counts locally).
   java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2 and dotnet require the capability (dotnet from
@@ -263,7 +263,7 @@ across languages.
   exceptions do not skip. `ruby-wrapper/capabilities_test.rb` fails either image build if the key is dropped.
   Python requires it since the python3-sdk#18 merge commit f4fa6ec, measured by
   `python-wrapper/shared_variable_keys_self_test.py`.
-  Every other SDK lists a reviewed exception naming its divergence.
+  Elixir, swift and swift-v1 require it too. Scala lists the only reviewed exception.
 
 - **An orchestrator** (`orchestrator/test_runner.py`) that talks to each wrapper
   over HTTP and validates responses against the expected results baked into the
@@ -278,6 +278,10 @@ across languages.
   The java wrapper's switchback endpoint tests run inside the wrapper's
   `builder` image stage with `gradle test`; the rust wrapper's self-test unit
   tests run with `cargo test` in `rust-wrapper/`.
+
+  A wrapper that measures a capability with a self-test also needs a test in its
+  image build that makes one self-test fail at a time and checks what
+  `GET /capabilities` returns, so a failed self-test cannot be reported as passed.
 
 - **A live-backend e2e runner** (`orchestrator/e2e_runner.py`) that drives the
   wrappers against a real ABsmartly environment and verifies data arrives.

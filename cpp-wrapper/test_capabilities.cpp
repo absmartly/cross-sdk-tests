@@ -1,3 +1,4 @@
+// Capability test: GET /capabilities reports every self-test result as it is.
 // GET /capabilities must report each self-test's result as it is: runs the wrapper's own server.cpp with the calls to
 // the self-tests replaced.
 #include "holdout_self_test.h"

@@ -888,6 +888,9 @@ A wrapper is a thin adapter between HTTP JSON and the SDK. It must not:
 - re-type values the SDK returns based on what the request sent;
 - feed refreshed data into the context directly when the SDK has a refresh
   path; `/refresh` triggers the SDK's own refresh;
+- report a capability that a self-test measures as passed when the self-test
+  failed. Such a wrapper also needs a test in its image build that makes one
+  self-test fail at a time and checks what `GET /capabilities` returns;
 - parse or fetch context data itself when the SDK provides a client and a
   deserializer;
 - call private or internal SDK members (reflection, internal fields);
@@ -1524,8 +1527,10 @@ rule-won candidate wins (even if its selected variant lacks the key, which then
 gives the default); otherwise the first holdout-suppressed candidate's control
 value; otherwise the default with no exposure. `variableValue` exposes at most
 one experiment, the selected one; it also fires the applicable holdouts'
-exposures for the candidates it visits (a held-out candidate never exposes
-itself). `peekVariableValue` exposes nothing. A constant `true` is allowed for
+exposures for the candidates it visits, up to and including the winner and
+never after it: each holdout once per unit type, whichever arm the unit is in
+(a held-out candidate never exposes itself). The order of those exposures and
+the winner's is not part of the contract (`unorderedEvents`). `peekVariableValue` exposes nothing. A constant `true` is allowed for
 the SDKs that require it; scenarios 340-371 verify it. The javascript, react,
 vue2, vue3 and angular wrappers require it too (javascript-sdk since
 95fe105) but derive it from a behavioral self-test

@@ -1,5 +1,7 @@
 package com.absmartly.wrapper;
 
+// Capability test: GET /capabilities reports every self-test result as it is.
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 

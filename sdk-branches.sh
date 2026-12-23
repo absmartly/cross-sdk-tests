@@ -33,7 +33,7 @@
 #                                    the dated CHANGELOG.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    main @ d005bef    python3-sdk 0.5.1 (python3-sdk#22 merge commit: opt-in absmartly[brotli] context
-#                                    fetch); not yet tagged (latest tag v0.5.0).
+#                                    fetch); tag v0.5.1 (3d734ec) adds only the dated CHANGELOG.
 #   ruby-sdk       main @ 34a757d    ruby-sdk 1.5.1 (ruby-sdk#50 merge commit: br on the context fetch); tag v1.5.1
 #                                    (a6f4590) adds only the dated CHANGELOG.
 #   rust-sdk       main @ b49a006    rust-sdk 0.3.1 (rust-sdk#16 merge commit: opt-in gzip/br context fetch,
