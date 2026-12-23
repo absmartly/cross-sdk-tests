@@ -1531,7 +1531,7 @@ exposures for the candidates it visits, up to and including the winner and
 never after it: each holdout once per unit type, whichever arm the unit is in
 (a held-out candidate never exposes itself). The order of those exposures and
 the winner's is not part of the contract (`unorderedEvents`). `peekVariableValue` exposes nothing. A constant `true` is allowed for
-the SDKs that require it; scenarios 340-371 verify it. The javascript, react,
+the SDKs that require it; scenarios 340-373 verify it. The javascript, react,
 vue2, vue3 and angular wrappers require it too (javascript-sdk since
 95fe105) but derive it from a behavioral self-test
 (`javascript-wrapper/sharedVariableKeysSelfTest.js`, as scenarios 341, 350 and

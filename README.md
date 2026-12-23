@@ -23,7 +23,7 @@ across languages.
   `java-sdk-v1` pin in `sdk-branches.sh`), so both majors keep passing the
   contract while 1.x is supported.
 
-- **350 scenarios** in `test_scenarios_complete.json`. Each scenario is a
+- **352 scenarios** in `test_scenarios_complete.json`. Each scenario is a
   `contextData` payload plus a list of `steps` (an action and its expected
   result/events). Scenarios with no executable steps are skipped by the
   orchestrator.
@@ -225,7 +225,7 @@ across languages.
   advertised on create and refresh, br served and decoded). How they are
   measured and gated, and what each SDK sends and decodes (with a Brotli survey):
   [docs/context-fetch-compression.md](docs/context-fetch-compression.md).
-  Scenarios 340-371 (Shared Variable Key, `requires: sharedVariableKeys`) pin
+  Scenarios 340-373 (Shared Variable Key, `requires: sharedVariableKeys`) pin
   how `variableValue` and `peekVariableValue` pick an experiment when several
   define the same key, as java-sdk's `Context.getVariableAssignment`: candidates
   in ascending experiment id (not payload order); the first assigned, overridden
@@ -240,9 +240,10 @@ across languages.
   agreeing with `treatment`/`variableKeys`, re-evaluation after `setAttribute`,
   a refresh removing the winner and a JSON `null` value. In 369-371 one read
   queues a holdout's and the winner's exposure; as in 507 their order is not part
-  of the contract, so that step sets `unorderedEvents: true`. Expectations are
+  of the contract, so that step sets `unorderedEvents: true`. 372-373 check that
+  a holdout on a candidate after the winner is not exposed. Expectations are
   recorded from the java-sdk wrapper by `generate_shared_variable_key_scenarios.py`
-  and replayed in CI against a Python model and 22 wrong models
+  and replayed in CI against a Python model and 23 wrong models
   (`orchestrator/tests/test_shared_variable_key_scenarios.py`; `--replay` prints
   the per-mutant kill counts locally).
   java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2 and dotnet require the capability (dotnet from
@@ -259,7 +260,7 @@ across languages.
   `cpp-wrapper/shared_variable_keys_self_test.h`). Go requires it since go-sdk v1.4.0 (the go-sdk#17 merge commit 693ac79),
   measured by `go-wrapper/shared_variable_keys_selftest.go` (scenarios 341, 350 and 351, plus 340's no-winner case).
   Ruby and liquid require it since ruby-sdk 1.5.0 (the [ruby-sdk#48](https://github.com/absmartly/ruby-sdk/pull/48)
-  merge commit f0314d8, tag v1.5.0): ruby runs all of 340-371 and liquid the 22 its holdouts and switchback
+  merge commit f0314d8, tag v1.5.0): ruby runs all of 340-373 and liquid the 22 its holdouts and switchback
   exceptions do not skip. `ruby-wrapper/capabilities_test.rb` fails either image build if the key is dropped.
   Python requires it since the python3-sdk#18 merge commit f4fa6ec, measured by
   `python-wrapper/shared_variable_keys_self_test.py`.
@@ -506,7 +507,7 @@ report lists them; a run where every SDK is skipped fails. `--dry-run` prints `D
 
 ## Continuous integration
 
-`.github/workflows/cross-sdk.yml` runs the full 350-scenario suite for all 24
+`.github/workflows/cross-sdk.yml` runs the full 352-scenario suite for all 24
 SDK lanes on every pull request (and on demand), one independent matrix job per SDK.
 Each job checks out this repo alongside the SDK source repo(s) its wrapper builds
 from, builds just that wrapper plus the orchestrator, and drives the suite over
@@ -531,9 +532,9 @@ cross-sdk-tests/
 ├── README.md                     # this file
 ├── WRAPPER_API_SPEC.md           # the HTTP API every wrapper implements
 ├── WRAPPER_REPOS.md              # notes on standalone wrapper/SDK repos
-├── test_scenarios_complete.json  # 350 scenarios
+├── test_scenarios_complete.json  # 352 scenarios
 ├── generate_shared_variable_key_scenarios.py  # records the Shared Variable
-│                                 #   Key group (340-371) from java-sdk;
+│                                 #   Key group (340-373) from java-sdk;
 │                                 #   --replay checks it without Docker
 ├── generate_switchback_scenarios.py  # regenerates the Switchback group
 │                                 #   (400-426) in place; --check verifies
