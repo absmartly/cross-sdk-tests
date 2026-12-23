@@ -23,17 +23,21 @@ use std::sync::OnceLock;
 mod holdout_self_test;
 mod switchback_self_test;
 
-/// The `switchback` capability: a behavioural self-test, run once on first use.
-static SWITCHBACK_SELF_TEST: OnceLock<bool> = OnceLock::new();
-
-fn switchback_capability() -> bool {
-    *SWITCHBACK_SELF_TEST.get_or_init(switchback_self_test::run)
+/// The behavioural self-test behind a capability, run once on first use. Each app has its own, so tests can replace it.
+struct SelfTest {
+    run: fn() -> bool,
+    passed: OnceLock<bool>,
 }
 
-/// The remaining holdout/shared-key probe caches; the two-arm cache lives
-/// behind run_holdouts so the three-arm prerequisite shares its verdict.
-static HOLDOUT_ARMS_SELF_TEST: OnceLock<bool> = OnceLock::new();
-static SHARED_VARIABLE_KEYS_SELF_TEST: OnceLock<bool> = OnceLock::new();
+impl SelfTest {
+    fn new(run: fn() -> bool) -> Self {
+        Self { run, passed: OnceLock::new() }
+    }
+
+    fn passed(&self) -> bool {
+        *self.passed.get_or_init(self.run)
+    }
+}
 
 /// Fails the next publish once when armed by /publishFail. Otherwise, in e2e
 /// mode it sends through the SDK's own `ABsmartly::publish` (same request and
@@ -218,11 +222,10 @@ struct AppState {
     contexts: RwLock<HashMap<String, Arc<ContextData_>>>,
     payloads: RwLock<HashMap<String, ContextData>>,
     captured_requests: Mutex<HashMap<String, Vec<Value>>>,
-    // Per-app probe injection keeps HTTP tests independent of the process OnceLock.
-    switchback_probe: fn() -> bool,
-    holdouts_probe: fn() -> bool,
-    holdout_arms_probe: fn() -> bool,
-    shared_variable_keys_probe: fn() -> bool,
+    switchback: SelfTest,
+    holdouts: SelfTest,
+    holdout_arms: SelfTest,
+    shared_variable_keys: SelfTest,
 }
 
 impl AppState {
@@ -231,12 +234,10 @@ impl AppState {
             contexts: RwLock::new(HashMap::new()),
             payloads: RwLock::new(HashMap::new()),
             captured_requests: Mutex::new(HashMap::new()),
-            switchback_probe: switchback_capability,
-            holdouts_probe: holdout_self_test::run_holdouts,
-            holdout_arms_probe: || *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms),
-            shared_variable_keys_probe: || {
-                *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
-            },
+            switchback: SelfTest::new(switchback_self_test::run),
+            holdouts: SelfTest::new(holdout_self_test::run_holdouts),
+            holdout_arms: SelfTest::new(holdout_self_test::run_holdout_arms),
+            shared_variable_keys: SelfTest::new(holdout_self_test::run_shared_variable_keys),
         }
     }
 }
@@ -397,12 +398,12 @@ async fn capabilities_handler(State(state): State<Arc<AppState>>) -> impl IntoRe
         "xAgentHeader": true,
         "clientRejectsBlankApplication": true,
         "clientAcceptsBlankApplication": false,
-        "holdouts": tokio::task::block_in_place(state.holdouts_probe),
-        "holdout_arms": tokio::task::block_in_place(state.holdout_arms_probe),
-        "sharedVariableKeys": tokio::task::block_in_place(state.shared_variable_keys_probe),
-        "switchback": tokio::task::block_in_place(state.switchback_probe),
+        "holdouts": tokio::task::block_in_place(|| state.holdouts.passed()),
+        "holdout_arms": tokio::task::block_in_place(|| state.holdout_arms.passed()),
+        "sharedVariableKeys": tokio::task::block_in_place(|| state.shared_variable_keys.passed()),
+        "switchback": tokio::task::block_in_place(|| state.switchback.passed()),
         // The switchback battery checks that a 3.0 attribute keys no cluster (switchback_self_test.rs).
-        "integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)
+        "integralFloatAttributes": tokio::task::block_in_place(|| state.switchback.passed())
     }))
 }
 
@@ -1200,6 +1201,7 @@ async fn main() {
 mod switchback_endpoint_tests {
     use super::*;
     use axum::{body::Body, http::Request};
+    use std::sync::atomic::AtomicUsize;
     use tower::ServiceExt;
 
     async fn response_json(response: axum::response::Response) -> Value {
@@ -1217,10 +1219,26 @@ mod switchback_endpoint_tests {
     }
 
     #[test]
-    fn production_state_runs_the_real_self_test() {
-        assert!(std::ptr::fn_addr_eq(AppState::new().switchback_probe, switchback_capability as fn() -> bool));
-        assert!(switchback_capability());
-        assert_eq!(SWITCHBACK_SELF_TEST.get(), Some(&true));
+    fn production_state_runs_the_real_self_tests() {
+        let state = AppState::new();
+        for (name, self_test, real) in [
+            ("switchback", state.switchback, switchback_self_test::run as fn() -> bool),
+            ("holdouts", state.holdouts, holdout_self_test::run_holdouts),
+            ("holdout_arms", state.holdout_arms, holdout_self_test::run_holdout_arms),
+            ("sharedVariableKeys", state.shared_variable_keys, holdout_self_test::run_shared_variable_keys),
+        ] {
+            assert!(std::ptr::fn_addr_eq(self_test.run, real), "{}", name);
+            assert!(self_test.passed(), "{}", name);
+        }
+    }
+
+    #[test]
+    fn a_self_test_runs_once_and_keeps_its_result() {
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let self_test = SelfTest::new(|| RUNS.fetch_add(1, Ordering::SeqCst) != 0);
+        assert!(!self_test.passed());
+        assert!(!self_test.passed());
+        assert_eq!(RUNS.load(Ordering::SeqCst), 1);
     }
 
     // A failed probe turns the capability off over HTTP; the endpoints still
@@ -1228,9 +1246,9 @@ mod switchback_endpoint_tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn capability_http_fails_closed_without_masking_the_assigner() {
         let failing: fn() -> bool = || false;
-        for (probe, expected) in [(failing, false), (switchback_capability as fn() -> bool, true)] {
+        for (probe, expected) in [(failing, false), (switchback_self_test::run as fn() -> bool, true)] {
             let mut state = AppState::new();
-            state.switchback_probe = probe;
+            state.switchback = SelfTest::new(probe);
             let app = app(Arc::new(state));
             let request = Request::builder().uri("/capabilities").body(Body::empty()).unwrap();
             let response = app.clone().oneshot(request).await.unwrap();
@@ -1255,10 +1273,10 @@ mod switchback_endpoint_tests {
         let result = |passes: bool| -> fn() -> bool { if passes { || true } else { || false } };
         for failing in 0..5 {
             let mut state = AppState::new();
-            state.holdouts_probe = result(failing != 1);
-            state.holdout_arms_probe = result(failing != 2);
-            state.shared_variable_keys_probe = result(failing != 3);
-            state.switchback_probe = result(failing != 4);
+            state.holdouts = SelfTest::new(result(failing != 1));
+            state.holdout_arms = SelfTest::new(result(failing != 2));
+            state.shared_variable_keys = SelfTest::new(result(failing != 3));
+            state.switchback = SelfTest::new(result(failing != 4));
             let request = Request::builder().uri("/capabilities").body(Body::empty()).unwrap();
             let reported = response_json(app(Arc::new(state)).oneshot(request).await.unwrap()).await;
             for (capability, probe) in [("holdouts", 1), ("holdout_arms", 2), ("sharedVariableKeys", 3),

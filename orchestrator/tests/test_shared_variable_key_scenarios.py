@@ -92,6 +92,11 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         killed = generator.killed_by(self.group)["skip_covered_without_key"]
         self.assertEqual([name.split(" - ", 1)[0] for name in killed], ["369"])
 
+    def test_the_holdout_of_a_candidate_that_loses_is_still_exposed(self):
+        killed = {m: [name.split(" - ", 1)[0] for name in names] for m, names in generator.killed_by(self.group).items()}
+        self.assertEqual(killed["loser_skips_holdouts"], ["370"])
+        self.assertEqual(killed["mismatch_skips_holdouts"], ["370", "371"])
+
     def test_only_the_reads_that_queue_a_holdout_and_a_winner_are_unordered(self):
         """Their order differs between SDKs and is not part of the contract; everything else about them is."""
         unordered = [(s, i) for s in self.group for i, step in enumerate(s["steps"]) if step["expect"].get("unorderedEvents")]
@@ -142,7 +147,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
             generator.observed(scenario)
 
     def test_the_wrong_models_are_the_documented_set(self):
-        self.assertEqual(len(generator.MUTANTS), 20)
+        self.assertEqual(len(generator.MUTANTS), 22)
         self.assertEqual(len(set(generator.MUTANTS)), len(generator.MUTANTS))
         self.assertIn("full_on_escapes_holdout", generator.MUTANTS)
         self.assertIn("ignore_rule_override", generator.MUTANTS)
@@ -159,6 +164,13 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         scenario = json.loads(json.dumps(next(s for s in self.group if s["name"].startswith("357 - "))))
         scenario["contextData"]["holdouts"][0]["split"] = [0.5, 0.5]
         with self.assertRaises(ValueError):
+            generator.observed(scenario)
+
+    def test_the_model_rejects_a_treatment_of_a_covered_experiment(self):
+        scenario = json.loads(json.dumps(next(s for s in self.group if s["name"].startswith("369 - "))))
+        scenario["steps"].append({"action": "treatment", "params": {"experimentName": "exp_covered_first"},
+                                  "expect": {"result": 1, "events": []}})
+        with self.assertRaisesRegex(ValueError, "not modelled"):
             generator.observed(scenario)
 
     def rule_scenario(self, rule):

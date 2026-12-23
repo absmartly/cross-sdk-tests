@@ -8,14 +8,15 @@ const http = require('node:http');
 const path = require('node:path');
 const test = require('node:test');
 
-const PROBES = {
+const SHARED_PROBES = {
   holdouts: ['./holdoutSelfTest', 'runHoldouts'],
   holdout_arms: ['./holdoutSelfTest', 'runHoldoutArms'],
   assignmentRules: ['./assignmentRulesSelfTest', 'runAssignmentRules'],
   semverOperators: ['./assignmentRulesSelfTest', 'runSemverOperators'],
   sharedVariableKeys: ['./sharedVariableKeysSelfTest', 'runSharedVariableKeys'],
 };
-// Only the javascript wrapper has this self-test.
+const PROBES = { ...SHARED_PROBES };
+// Only the javascript wrapper has this self-test, so only it may report the capability.
 if (fs.existsSync(path.join(__dirname, 'switchbackSelfTest.js'))) {
   PROBES.switchback = ['./switchbackSelfTest', 'runSwitchback'];
 }
@@ -40,6 +41,10 @@ function startServer() {
   });
 }
 
+test('every shared self-test capability is checked here', async () => {
+  assert.deepEqual(Object.keys(await require('./selfTestCapabilities')()).sort(), Object.keys(SHARED_PROBES).sort());
+});
+
 test('GET /capabilities reports every self-test result as it is', async (t) => {
   const server = await startServer();
   t.after(() => {
@@ -50,6 +55,7 @@ test('GET /capabilities reports every self-test result as it is', async (t) => {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/capabilities`);
     assert.equal(response.status, 200);
     const reported = await response.json();
+    assert.equal('switchback' in reported, 'switchback' in PROBES, 'switchback needs its self-test');
     for (const capability of Object.keys(PROBES)) {
       assert.equal(reported[capability], capability !== failing, `${capability} while ${failing} fails`);
     }

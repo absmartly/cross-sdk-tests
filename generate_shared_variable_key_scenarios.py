@@ -664,6 +664,8 @@ MUTANTS = (
     "switchback_as_unit",          # a switchback is resolved like a unit experiment
     "null_is_default",             # a JSON null variable value returns the default
     "peek_exposes",                # peekVariableValue queues an exposure
+    "loser_skips_holdouts",        # php-sdk 1.3.1: a covered candidate that neither wins nor is held out fires no holdout
+    "mismatch_skips_holdouts",     # a strict audience mismatch fires no holdout, whatever its arm
     "no_reevaluation",             # setAttribute does not re-evaluate a cached strict mismatch
     "stale_after_refresh",         # a refresh keeps serving an experiment it removed
 )
@@ -671,8 +673,8 @@ MUTANTS = (
 
 class ReferenceModel:
     """The reference rule over the deterministic fixtures this generator emits. Models the variable
-    reads, treatment/peek results and which candidate experiment each read exposes; holdout exposures
-    are filtered out of the comparison (they are pinned by the recording)."""
+    reads, treatment/peek results and which experiments and holdouts each read exposes, in java-sdk's order;
+    the recording also pins every exposure field."""
 
     def __init__(self, scenario, mutant=None):
         self.mutant = mutant
@@ -681,6 +683,7 @@ class ReferenceModel:
         self.overrides = {}
         self.custom = {}
         self.cache = {}       # experiment name -> (state, exposed)
+        self.exposed_holdouts = set()  # (holdout id, unit type)
         self.set_data(scenario["contextData"])
 
     def set_data(self, data):
@@ -733,13 +736,7 @@ class ReferenceModel:
             linked = next(iter(exp["switchbackClusters"]))
             return (0, linked in self.units, False, False, False, False, False, False, False)
         suppressed = False
-        # A holdout places the unit with the covered experiment's unit type: with no such unit there
-        # is no holdout arm, so nothing is held out (java-sdk getHoldoutAssignment).
-        has_unit = exp["unitType"] in self.units or m == "holdout_without_unit"
-        for holdout_id in (exp.get("holdoutIds") or []) if has_unit else []:
-            holdout = self.holdouts.get(holdout_id)
-            if holdout is None:
-                continue
+        for holdout in self.covering_holdouts(exp):
             if holdout["split"] == [0.0, 1.0]:
                 continue
             if holdout["split"] != [1.0, 0.0]:
@@ -763,6 +760,22 @@ class ReferenceModel:
             return (self.custom[name], True, True, False, False, True, mismatch, False, True)
         return (n - 1, True, True, False, False, False, mismatch, False, True)
 
+    def covering_holdouts(self, exp):
+        # A holdout places the unit with the covered experiment's unit type: with no such unit there
+        # is no holdout arm, so nothing is held out (java-sdk getHoldoutAssignment).
+        if exp["unitType"] not in self.units and self.mutant != "holdout_without_unit":
+            return []
+        return [self.holdouts[i] for i in exp.get("holdoutIds") or [] if i in self.holdouts]
+
+    def fire_holdouts(self, exp):
+        """Each holdout is exposed once per unit type, whatever its arm."""
+        fired = []
+        for holdout in self.covering_holdouts(exp):
+            if (holdout["id"], exp["unitType"]) not in self.exposed_holdouts:
+                self.exposed_holdouts.add((holdout["id"], exp["unitType"]))
+                fired.append(holdout["name"])
+        return fired
+
     def assignment(self, exp):
         name = exp["name"]
         current = self.state(exp)
@@ -779,7 +792,8 @@ class ReferenceModel:
             return cands
         return sorted(cands, key=lambda e: e["id"])
 
-    def winner(self, key):
+    def winner(self, key, exposed):
+        """The winning candidate; appends the holdouts of every candidate visited to `exposed`, or fires none if None."""
         suppressed = None
         cands = self.candidates(key)
         for exp in cands:
@@ -790,7 +804,12 @@ class ReferenceModel:
                 overridden = False
                 assigned = self.state_without_override(exp)
             rule_override = bool(exp.get("assignmentRules")) and not overridden
-            if assigned or overridden or (rule_override and self.mutant != "ignore_rule_override"):
+            wins = assigned or overridden or (rule_override and self.mutant != "ignore_rule_override")
+            silent = (self.mutant == "loser_skips_holdouts" and not wins and not is_suppressed
+                      or self.mutant == "mismatch_skips_holdouts" and exp["audienceStrict"] and entry[0][6])
+            if exposed is not None and not silent:
+                exposed += self.fire_holdouts(exp)
+            if wins:
                 skips = self.mutant == "skip_variant_without_key" or (
                     self.mutant == "skip_covered_without_key" and exp.get("holdoutIds"))
                 if skips and key not in self.variables(exp)[variant]:
@@ -815,11 +834,12 @@ class ReferenceModel:
             self.overrides[exp["name"]] = saved
 
     def read(self, key, default, expose):
-        exp, entry = self.winner(key)
         exposed = []
+        expose = expose or self.mutant == "peek_exposes"
+        exp, entry = self.winner(key, exposed if expose else None)
         if exp is None:
             return default, exposed
-        if (expose or self.mutant == "peek_exposes") and not entry[1] and entry[0][8]:
+        if expose and not entry[1] and entry[0][8]:
             entry[1] = True
             exposed.append(exp["name"])
         variables = self.variables(exp)[entry[0][0]] if entry[0][0] < len(exp["variants"]) else {}
@@ -830,7 +850,7 @@ class ReferenceModel:
         return variables[key], exposed
 
     def step(self, action, params):
-        """(result, [exposed candidate names]) for the actions this group uses; None for actions the
+        """(result, [exposed names]) for the actions this group uses; None for actions the
         model does not compare (their recording is pinned by the digest)."""
         if action == "attribute":
             self.attributes[params["name"]] = params["value"]
@@ -850,11 +870,17 @@ class ReferenceModel:
             exp = next(e for e in self.experiments if e["name"] == params["experimentName"])
             entry = self.assignment(exp)
             exposed = []
+            if action == "treatment" and self.covering_holdouts(exp):
+                raise ValueError(f"{exp['name']}: treatment of an experiment under a holdout is not modelled")
             if action == "treatment" and not entry[1] and entry[0][8]:
                 entry[1] = True
                 exposed.append(exp["name"])
             return entry[0][0], exposed
         return None
+
+
+def as_the_harness_sees(step, names):
+    return sorted(names) if step["expect"].get("unorderedEvents") else names
 
 
 def observed(scenario, mutant=None):
@@ -863,18 +889,16 @@ def observed(scenario, mutant=None):
     for index, step in enumerate(scenario["steps"][1:], start=1):
         got = model.step(step["action"], step["params"])
         if got is not None:
-            out.append((index, got[0], got[1]))
+            out.append((index, got[0], as_the_harness_sees(step, got[1])))
     return out
 
 
 def recorded(scenario):
-    holdout_names = {h["name"] for h in scenario["contextData"].get("holdouts") or []}
     out = []
     for index, step in enumerate(scenario["steps"][1:], start=1):
         if step["action"] in ("variableValue", "peekVariableValue", "treatment", "peek"):
-            names = [e["data"]["name"] for e in step["expect"]["events"]
-                     if e["type"] == "exposure" and e["data"]["name"] not in holdout_names]
-            out.append((index, step["expect"]["result"], names))
+            names = [e["data"]["name"] for e in step["expect"]["events"] if e["type"] == "exposure"]
+            out.append((index, step["expect"]["result"], as_the_harness_sees(step, names)))
     return out
 
 

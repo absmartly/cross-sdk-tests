@@ -47,7 +47,7 @@ const PERMUTATION_CASES: &[(&str, i64, i64, &[usize])] = &[
     ("123456789", 0, 0, &[2, 0, 1]),
 ];
 
-/// Runs once (see `SWITCHBACK_SELF_TEST` in main.rs) and fails closed.
+/// Runs once (see `SelfTest` in main.rs) and fails closed.
 pub fn run() -> bool {
     run_with(ASSIGN_CASES)
 }
