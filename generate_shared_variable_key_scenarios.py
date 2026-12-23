@@ -542,6 +542,21 @@ def specs():
             [free_first, covered_after],
             [peek_value(after_key), value(after_key), value(after_key), PENDING],
             holdouts=holdouts, requires=[HOLDOUTS]))
+
+    # One holdout over candidates of two unit types: one exposure per unit type, as for treatment (505).
+    types_key = "two.unit.types.key"
+    first_type = experiment(260, "exp_covered_session", ["session-control", "session-treatment"], key=types_key,
+                            strict=True, holdout_ids=[9])
+    second_type = experiment(261, "exp_covered_user", ["user-control", "user-treatment"], key=types_key,
+                             unit_type=OTHER_UNIT_TYPE, holdout_ids=[9])
+    out.append(spec(
+        "One Holdout Over Two Unit Types Is Exposed Once Per Unit Type",
+        "Holdout 9 covers 260 (session_id) and 261 (user_id) and holds neither unit out. The unit fails 260's strict "
+        "audience, so 261 wins. The read visits both, so the holdout is exposed once for each unit type, with 261.",
+        [first_type, second_type],
+        [ie, peek_value(types_key), value(types_key), value(types_key), PENDING],
+        units={UNIT_TYPE: "shared-key-unit-1", OTHER_UNIT_TYPE: "shared-key-user-1"},
+        holdouts=not_held_out, requires=[HOLDOUTS], unordered_steps=[2]))
     return out
 
 
@@ -682,6 +697,7 @@ MUTANTS = (
     "mismatch_skips_holdouts",     # a strict audience mismatch fires no holdout, whatever its arm
     "holdouts_after_winner",       # the holdouts of candidates after the winner fire too
     "winner_before_holdouts",      # the winner's exposure comes before the holdouts of the candidates visited
+    "holdout_once_per_id",         # a holdout is exposed once per id, not once per unit type
     "no_reevaluation",             # setAttribute does not re-evaluate a cached strict mismatch
     "stale_after_refresh",         # a refresh keeps serving an experiment it removed
 )
@@ -787,8 +803,9 @@ class ReferenceModel:
         """Each holdout is exposed once per unit type, whatever its arm."""
         fired = []
         for holdout in self.covering_holdouts(exp):
-            if (holdout["id"], exp["unitType"]) not in self.exposed_holdouts:
-                self.exposed_holdouts.add((holdout["id"], exp["unitType"]))
+            key = holdout["id"] if self.mutant == "holdout_once_per_id" else (holdout["id"], exp["unitType"])
+            if key not in self.exposed_holdouts:
+                self.exposed_holdouts.add(key)
                 fired.append(holdout["name"])
         return fired
 
