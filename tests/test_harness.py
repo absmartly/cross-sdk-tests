@@ -1966,7 +1966,8 @@ case "$#:$*" in
   "3:init -q "*) mkdir -p "$3/.git" ;;
   "7:clone -b "*" --depth 1 "*) clone "$3" "$6" "$7" ;;
   "8:clone -q --depth 1 --branch "*) clone "$6" "$7" "$8" ;;
-  "3:remote get-url origin") cat "$state/origin" ;;
+  "3:remote get-url origin"|"5:--git-dir=.git config --local --get remote.origin.url") cat "$state/origin" ;;
+  "4:config --local remote.origin.url "*) echo "$4" > "$state/origin" ;;
   "4:remote add origin "*) echo "$4" > "$state/origin" ;;
   "6:fetch -q --depth 1 "*) fetch "$5" "$6" ;;
   "6:fetch origin "*" --depth 1 --update-shallow"|"3:fetch origin "*) fetch origin "$3" ;;
@@ -2005,7 +2006,7 @@ class SdkCheckoutTests(unittest.TestCase):
         done = subprocess.run(
             ["bash", *arguments], cwd=self.root, capture_output=True, text=True,
             env={"PATH": os.path.join(self.root, "bin") + os.pathsep + os.environ["PATH"], "GIT_FAILS": fails,
-                 "GIT_UNEXPECTED": self.unexpected, **env})
+                 "GIT_UNEXPECTED": self.unexpected, "LC_ALL": "C.UTF-8", **env})
         self.assertFalse(os.path.exists(self.unexpected), "the stub does not model a git call the script makes")
         return done
 
@@ -2029,16 +2030,13 @@ class SdkCheckoutTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.checked_out(), expected)
 
-    def expected(self, branch=None, prefix="https://"):
+    def expected(self, branch=None):
         repositories = {"flutter-sdk-v2": "flutter-sdk", "java-sdk-v1": "java-sdk", "swift-sdk-v1": "swift-sdk"}
-        return {repo: f"{prefix}github.com/absmartly/{repositories.get(repo, repo)}.git "
+        return {repo: f"https://github.com/absmartly/{repositories.get(repo, repo)}.git "
                       f"{branch or self.revisions.get(repo) or self.branches[repo]}" for repo in self.branches}
 
     def test_setup_checks_out_every_pin_from_its_repository(self):
-        for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
-            with self.subTest(prefix=prefix):
-                self.remove_checkouts()
-                self.assert_checked_out(self.setup_sdks(**env), self.expected(prefix=prefix))
+        self.assert_checked_out(self.setup_sdks(), self.expected())
         self.assertEqual(os.readlink(os.path.join(self.root, "dart-sdk")), "flutter-sdk/packages/dart_sdk")
 
     def test_setup_moves_existing_checkouts_to_a_branch_and_back_to_their_pins(self):
@@ -2060,33 +2058,111 @@ class SdkCheckoutTests(unittest.TestCase):
                 self.setup_sdks()
                 self.assert_checked_out(self.setup_sdks("-b", "topic", fails=fails), self.expected("topic"))
 
-    def test_setup_checks_out_a_branch_named_like_a_tracked_path(self):
-        """Real git, since the stub has no paths: checkout must not act on the path, nor reset move another branch."""
-        def git(*arguments):
-            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
-                                  cwd=self.root, env={"PATH": os.environ["PATH"]}, capture_output=True, text=True,
-                                  check=True).stdout.strip()
+    def git(self, *arguments):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments],
+                              cwd=self.root, env={"PATH": os.environ["PATH"]}, capture_output=True, text=True,
+                              check=True).stdout.strip()
 
+    def use_real_git(self):
+        """x-sdk is the only input, with branches main and tests, and a tracked directory tests. Its URL, with or
+        without the dummy credential, is a local repository."""
         os.remove(os.path.join(self.root, "bin", "git"))
-        with open(os.path.join(self.root, "cross-sdk-tests", "sdk-branches.sh"), "w") as out:
-            out.write("declare -A SDK_BRANCHES=([x-sdk]=main) SDK_REVISIONS=() SDK_REPO_SOURCES=()\n")
-        origin = os.path.join("origin", "github.com", "absmartly", "x-sdk.git")
-        git("init", "-q", "-b", "main", origin)
-        os.mkdir(os.path.join(self.root, origin, "tests"))
+        origin = os.path.join(self.root, "origin", "absmartly", "x-sdk.git")
+        self.git("init", "-q", "-b", "main", origin)
+        os.mkdir(os.path.join(origin, "tests"))
         for branch in ("main", "tests"):
-            with open(os.path.join(self.root, origin, "tests", "file"), "w") as out:
+            with open(os.path.join(origin, "tests", "file"), "w") as out:
                 out.write(branch)
-            git("-C", origin, "checkout", "-q", "-B", branch)
-            git("-C", origin, "add", ".")
-            git("-C", origin, "commit", "-q", "-m", branch)
+            self.git("-C", origin, "checkout", "-q", "-B", branch)
+            self.git("-C", origin, "add", ".")
+            self.git("-C", origin, "commit", "-q", "-m", branch)
+        with open(os.path.join(self.root, ".gitconfig"), "w") as out:
+            out.write(f'[url "file://{self.root}/origin/"]\n')
+            out.writelines(f"insteadOf = {url}github.com/\n" for url in ("https://", self.CREDENTIAL_PREFIX))
+        return origin
+
+    def pin(self, revision=""):
+        with open(os.path.join(self.root, "cross-sdk-tests", "sdk-branches.sh"), "w") as out:
+            out.write("declare -A SDK_BRANCHES=([x-sdk]=main) SDK_REPO_SOURCES=()\n"
+                      f"declare -A SDK_REVISIONS=({revision and f'[x-sdk]={revision}'})\n")
+
+    def test_setup_checks_out_a_branch_named_like_a_tracked_path(self):
+        """Checkout must not act on the path, nor reset move another branch."""
+        origin = self.use_real_git()
+        self.pin()
         for arguments, branch in (((), "main"), (("-b", "tests"), "tests")):
-            done = self.setup_sdks(*arguments, SDK_CLONE_PREFIX=f"file://{self.root}/origin/")
+            done = self.setup_sdks(*arguments, HOME=self.root)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-            self.assertEqual(git("-C", "x-sdk", "rev-parse", "HEAD"), git("-C", origin, "rev-parse", branch))
-        self.assertEqual(git("-C", "x-sdk", "rev-parse", "main"), git("-C", origin, "rev-parse", "main"))
+            self.assertEqual(self.git("-C", "x-sdk", "rev-parse", "HEAD"), self.git("-C", origin, "rev-parse", branch))
+        self.assertEqual(self.git("-C", "x-sdk", "rev-parse", "main"), self.git("-C", origin, "rev-parse", "main"))
+
+    CREDENTIAL_PREFIX = "https://dummy-user:dummy-secret@"
+
+    def test_no_credential_stays_in_a_checkout(self):
+        """The wrapper images are built from the checkouts. SDK_CLONE_PREFIX is how a credential used to get there."""
+        origin = self.use_real_git()
+        env = {"HOME": self.root, "SDK_CLONE_PREFIX": self.CREDENTIAL_PREFIX}
+        ci = "source cross-sdk-tests/sdk-branches.sh; source cross-sdk-tests/sdk-checkout.sh; checkout_sdk x-sdk x-sdk"
+        main = self.git("-C", origin, "rev-parse", "main")
+        for script in (["cross-sdk-tests/setup-sdks.sh"], ["cross-sdk-tests/setup-sdks.sh", "-b", "tests"],
+                       ["cross-sdk-tests/setup-sdks.sh", "-b", "missing"], ["-c", ci]):
+            for revision in ("", main, "0" * 40):
+                for existing in (False, True) if script[0] != "-c" else (False,):
+                    with self.subTest(script=script, revision=revision, existing=existing):
+                        self.pin(revision)
+                        shutil.rmtree(os.path.join(self.root, "x-sdk"), ignore_errors=True)
+                        if existing:
+                            self.git("clone", "-q", origin, "x-sdk")
+                            url = f"{self.CREDENTIAL_PREFIX}github.com/absmartly/x-sdk.git"
+                            self.git("-C", "x-sdk", "remote", "set-url", "origin", url)
+                        done = self.bash(*script, **env)
+                        fails = "missing" in script or ("-b" not in script and revision == "0" * 40)
+                        self.assertEqual(done.returncode != 0, fails, done.stdout + done.stderr)
+                        self.assertNotIn("dummy-", done.stdout + done.stderr)
+                        for directory, _, files in os.walk(os.path.join(self.root, "x-sdk")):
+                            for name in files:
+                                with open(os.path.join(directory, name), "rb") as src:
+                                    self.assertNotIn(b"dummy-", src.read(), os.path.join(directory, name))
+
+    def test_setup_removes_every_form_of_credential_it_could_have_stored(self):
+        self.use_real_git()
+        self.pin()
+        self.setup_sdks(HOME=self.root)
+        for prefix in ("https://dummy-token@", "http://dummy-user:dummy-secret@", "HTTPS://dummy-user:dummy-secret@",
+                       "https://dummy-user:dummy@secret@", "https://dummy-user:dummy/s?e#c r@", "https://dummy-user:dummy\udcf6@"):
+            with self.subTest(prefix=prefix):
+                self.git("-C", "x-sdk", "remote", "set-url", "origin", f"{prefix}github.com/absmartly/x-sdk.git")
+                done = self.setup_sdks(HOME=self.root)
+                self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
+                self.assertEqual(self.git("-C", "x-sdk", "config", "remote.origin.url"), "https://github.com/absmartly/x-sdk.git")
+
+    def test_setup_leaves_another_origin_alone(self):
+        self.use_real_git()
+        self.pin()
+        self.setup_sdks(HOME=self.root)
+        url = f"{self.CREDENTIAL_PREFIX}example.com/fork/x-sdk.git"
+        with open(os.path.join(self.root, ".gitconfig"), "a") as out:
+            out.write(f'[url "file://{self.root}/origin/absmartly/"]\ninsteadOf = {self.CREDENTIAL_PREFIX}example.com/fork/\n')
+        self.git("-C", "x-sdk", "remote", "set-url", "origin", url)
+        self.assertEqual(self.setup_sdks(HOME=self.root).returncode, 0)
+        self.assertEqual(self.git("-C", "x-sdk", "config", "remote.origin.url"), url)
+
+    def test_setup_fails_when_it_cannot_remove_a_stored_credential(self):
+        self.use_real_git()
+        self.pin()
+        self.setup_sdks(HOME=self.root)
+        self.git("-C", "x-sdk", "remote", "set-url", "origin", f"{self.CREDENTIAL_PREFIX}github.com/absmartly/x-sdk.git")
+        before = self.git("-C", "x-sdk", "rev-parse", "HEAD")
+        open(os.path.join(self.root, "x-sdk", ".git", "config.lock"), "w").close()
+        done = self.setup_sdks("-b", "tests", HOME=self.root)
+        self.assertEqual(done.returncode, 1)
+        self.assertRegex(done.stdout, r"(?m)^  FAIL x-sdk: could not remove the credential")
+        self.assertRegex(done.stdout, r"(?m)^Failed: x-sdk$")
+        self.assertNotIn("dummy-", done.stdout + done.stderr)
+        self.assertEqual(self.git("-C", "x-sdk", "rev-parse", "HEAD"), before)
 
     def test_setup_reports_each_failed_step_and_still_sets_up_the_others(self):
-        cases = [((), False, step) for step in ("fetch", "checkout", "diff")]
+        cases = [((), existing, step) for existing in (False, True) for step in ("fetch", "checkout", "diff")]
         cases += [(("-b", "topic"), False, "clone"), (("-b", "topic"), True, "fetch"), (("-b", "topic"), True, "checkout"),
                   (("-b", "topic"), True, "reset")]
         for arguments, existing, step in cases:
@@ -2106,10 +2182,7 @@ class SdkCheckoutTests(unittest.TestCase):
     def test_ci_checks_out_every_pin_from_its_repository(self):
         script = ("source cross-sdk-tests/sdk-branches.sh; source cross-sdk-tests/sdk-checkout.sh; "
                   'for repo in "${!SDK_BRANCHES[@]}"; do checkout_sdk "$repo" "$repo" || exit 1; done')
-        for prefix, env in (("https://token@", {"SDK_CLONE_PREFIX": "https://token@"}), ("https://", {})):
-            with self.subTest(prefix=prefix):
-                self.remove_checkouts()
-                self.assert_checked_out(self.bash("-c", script, **env), self.expected(prefix=prefix))
+        self.assert_checked_out(self.bash("-c", script), self.expected())
 
 
 class StaticRepoChecks(unittest.TestCase):
@@ -2223,6 +2296,16 @@ class StaticRepoChecks(unittest.TestCase):
                     raise ValueError(f"not supported: {line}")
                 stages[-1][2].append(line[4:])
         return stages
+
+    def test_no_wrapper_image_is_built_with_git_configuration(self):
+        """An SDK checkout's .git can hold a credential. The java wrappers report the SDK commit they were built from,
+        so their builds get the commit data, but no file that records a URL."""
+        java = ["**/.git/*"] + [f"!**/.git/{name}" for name in ("HEAD", "index", "info", "objects", "packed-refs", "refs", "sharedindex.*", "shallow")]
+        for wrapper in sorted(name for name in os.listdir(REPO_ROOT) if name.endswith("-wrapper")):
+            with self.subTest(wrapper=wrapper):
+                with open(os.path.join(REPO_ROOT, wrapper, "Dockerfile.dockerignore"), encoding="utf-8") as src:
+                    patterns = [line.strip() for line in src if not line.startswith("#")]
+                self.assertEqual(patterns, java if wrapper in ("java-wrapper", "java-v1-wrapper") else ["**/.git"])
 
     # The exact RUN lines that run each wrapper's own tests in its image build, so any change that could skip a
     # test or ignore its failure has to change this list too.
@@ -2468,7 +2551,45 @@ class StaticRepoChecks(unittest.TestCase):
                 checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
                 self.assertIs(checkout["with"]["persist-credentials"], False)
                 sdk_checkout = next(step for step in steps if 'checkout_sdk "$repo"' in step.get("run", ""))
-                self.assertNotIn("SDK_CLONE_PREFIX", json.dumps(sdk_checkout))
+                self.assertNotRegex(json.dumps(sdk_checkout), r"(?i)token|secret|@github\.com")
+
+    def test_ci_checks_that_the_image_build_gets_no_git_configuration(self):
+        import yaml
+        with open(os.path.join(REPO_ROOT, ".github/workflows/cross-sdk.yml")) as src:
+            steps = yaml.safe_load(src)["jobs"]["cross-sdk"]["steps"]
+        step = next(step for step in steps if step.get("name") == "Check that the image build gets no Git configuration")
+        self.assertEqual(set(step), {"name", "run"})
+        # Exports the files named in $EXPORTED, once it has the lane's own ignore file and the whole context.
+        docker = """#!/bin/bash
+set -e
+[ "$*" = "buildx build -q -f $RUNNER_TEMP/context.Dockerfile --output $RUNNER_TEMP/context ." ]
+[ "$PWD" = "$ROOT" ]
+[ "$(cat "$RUNNER_TEMP/context.Dockerfile")" = $'FROM scratch\\nCOPY . /' ]
+cmp "$RUNNER_TEMP/context.Dockerfile.dockerignore" "cross-sdk-tests/$LANE-wrapper/Dockerfile.dockerignore"
+for path in $EXPORTED; do mkdir -p "$(dirname "$RUNNER_TEMP/context/$path")"; touch "$RUNNER_TEMP/context/$path"; done
+exit "$DOCKER_EXIT"
+"""
+        marker = "cross-sdk-tests/docker-compose.yml x-sdk/.git/HEAD x-sdk/.git/refs/heads/config"
+        cases = [(marker, 0, True), ("x-sdk/f", 0, False), (marker, 1, False)]
+        cases += [(f"{marker} x-sdk/.git/{name}", 0, False) for name in ("config", "config.worktree", "logs/HEAD", "FETCH_HEAD", "modules/m/config", "worktrees/w/HEAD")]
+        for lane in ("java", "go"):
+            for exported, code, passes in cases:
+                with self.subTest(lane=lane, exported=exported, code=code), tempfile.TemporaryDirectory() as root:
+                    root = os.path.realpath(root)
+                    os.makedirs(os.path.join(root, "bin"))
+                    os.makedirs(os.path.join(root, "temp"))
+                    for name in ("java", "go"):
+                        os.makedirs(os.path.join(root, "cross-sdk-tests", f"{name}-wrapper"))
+                        shutil.copy(os.path.join(REPO_ROOT, f"{name}-wrapper", "Dockerfile.dockerignore"),
+                                    os.path.join(root, "cross-sdk-tests", f"{name}-wrapper"))
+                    with open(os.path.join(root, "bin", "docker"), "w") as out:
+                        out.write(docker)
+                    os.chmod(out.name, 0o755)
+                    done = subprocess.run(
+                        ["bash", "-e", "-c", step["run"].replace("${{ matrix.sdk }}", lane)], cwd=root, capture_output=True,
+                        text=True, env={"PATH": f"{root}/bin:{os.environ['PATH']}", "RUNNER_TEMP": f"{root}/temp",
+                                        "ROOT": root, "LANE": lane, "EXPORTED": exported, "DOCKER_EXIT": str(code)})
+                    self.assertEqual(done.returncode == 0, passes, done.stdout + done.stderr)
 
     def test_flutter_v2_collector_and_unit_registration(self):
         import yaml
@@ -2586,6 +2707,17 @@ class StaticRepoChecks(unittest.TestCase):
         for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
             with open(os.path.join(REPO_ROOT, path), encoding="utf-8") as src:
                 source = src.read()
+            if "await selfTestCapabilities()" in source or "([selfTestCapabilities()," in source:
+                self.assertEqual(source.count("...measured,"), 1, path)
+                with open(os.path.join(REPO_ROOT, "javascript-wrapper", "selfTestCapabilities.js"), encoding="utf-8") as src:
+                    source += src.read()
+                for name, probe in (("holdouts", "holdoutSelfTest.runHoldouts"), ("holdout_arms", "holdoutSelfTest.runHoldoutArms"),
+                                    ("assignmentRules", "assignmentRulesSelfTest.runAssignmentRules"),
+                                    ("semverOperators", "assignmentRulesSelfTest.runSemverOperators"),
+                                    ("sharedVariableKeys", "sharedVariableKeysSelfTest.runSharedVariableKeys")):
+                    self.assertIn(f"    {name}: await {probe}(),\n", source)
+                with open(os.path.join(REPO_ROOT, os.path.dirname(path), "Dockerfile"), encoding="utf-8") as src:
+                    self.assertRegex(src.read(), r"(?m)^COPY .*javascript-wrapper/selfTestCapabilities\.js ")
             for cap in policy["sdks"][sdk]["required"]:
                 if cap in measured:
                     continue

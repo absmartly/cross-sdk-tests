@@ -546,7 +546,7 @@ cross-sdk-tests/
 │   ├── test_runner.py            # cross-SDK orchestrator
 │   ├── e2e_runner.py             # live-backend e2e orchestrator
 │   └── results_aggregator.py     # merges per-SDK reports into report.json
-├── <sdk>-wrapper/                # one HTTP wrapper per SDK lane (21 total)
+├── <sdk>-wrapper/                # one HTTP wrapper per SDK lane (24 total)
 ├── docs/                         # historical design docs (see banners)
 └── test-results/                 # report.json output (generated)
 ```

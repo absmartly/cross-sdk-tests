@@ -1344,7 +1344,7 @@ The capability means a behavioral self-test passed. For java and ruby (`ruby-wra
   bytes as the plain unit baseline.
 
 The dart and flutter wrappers run the same probe payload and checks
-(`dart-wrapper/switchback_self_test.dart`, copied to
+(`dart-wrapper/switchback_self_test.dart` and `self_test_support.dart`, copied to
 `flutter-wrapper/lib/`), against the SDK's own assigner and a context created
 with `createContextWith` from the JSON payload parsed by `ContextData.fromMap`.
 
