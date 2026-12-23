@@ -285,15 +285,15 @@ Future<bool> _safely(String prefix, Future<bool> Function() battery) async {
   }
 }
 
-Future<bool>? _holdouts;
-Future<bool>? _holdoutArms;
+Future<bool>? holdoutsResult;
+Future<bool>? holdoutArmsResult;
 
 Future<bool> runHoldouts() =>
-    _holdouts ??= _safely('[holdouts probe]', _holdoutsBattery);
+    holdoutsResult ??= _safely('[holdouts probe]', _holdoutsBattery);
 
 // Three arms cannot work without basic holdout support, so it is a
 // precondition, not a second independently passable check.
-Future<bool> runHoldoutArms() => _holdoutArms ??= _runHoldoutArms();
+Future<bool> runHoldoutArms() => holdoutArmsResult ??= _runHoldoutArms();
 
 Future<bool> _runHoldoutArms() async {
   if (!await runHoldouts()) {

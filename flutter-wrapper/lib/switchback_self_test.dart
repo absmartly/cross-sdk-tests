@@ -91,11 +91,11 @@ class _Publisher implements ContextPublisher {
   }
 }
 
-Future<bool>? _switchback;
+Future<bool>? switchbackResult;
 
-Future<bool> runSwitchback() => _switchback ??= _runSafely();
+Future<bool> runSwitchback() => switchbackResult ??= _runSafely();
 
-Future<bool>? _integralFloat;
+Future<bool>? integralFloatResult;
 
 /// Behind the `integralFloatAttributes` capability (scenario 426): an
 /// attribute value 3.0, decoded by jsonDecode as POST /context/{id}/attribute
@@ -104,7 +104,7 @@ Future<bool>? _integralFloat;
 /// nor one rejecting every number passes. Requires the switchback battery
 /// first.
 Future<bool> runIntegralFloat() =>
-    _integralFloat ??= runIntegralFloatAfter(runSwitchback);
+    integralFloatResult ??= runIntegralFloatAfter(runSwitchback);
 
 /// The integral-float probe gated on [battery]: false without running the
 /// probe when the battery fails. Takes the battery so tests can stub it.
