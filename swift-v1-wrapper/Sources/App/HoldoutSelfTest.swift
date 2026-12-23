@@ -11,8 +11,8 @@ import PromiseKit
 // `holdouts`/`holdoutIds`, so check A fails and the capability reports false (fails closed).
 enum HoldoutSelfTest {
     private static let lock = NSLock()
-    private static var holdoutsResult: Bool?
-    private static var holdoutArmsResult: Bool?
+    static var holdoutsResult: Bool?
+    static var holdoutArmsResult: Bool?
 
     static func runHoldouts() -> Bool {
         lock.lock()

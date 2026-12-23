@@ -44,4 +44,30 @@ var batteryRuns = 0;
 Require(!SwitchbackSelfTest.RunIntegralFloatAfter(() => { batteryRuns++; return false; }),
     "integral float advertised despite a failing switchback battery");
 Require(batteryRuns == 1, "switchback battery not consulted");
+// GET /capabilities must report each self-test's result as it is: runs the wrapper's own Program.cs.
+var results = new Dictionary<string, FieldInfo>
+{
+    ["holdouts"] = Cache(typeof(HoldoutSelfTest), "Holdouts"),
+    ["holdout_arms"] = Cache(typeof(HoldoutSelfTest), "HoldoutArms"),
+    ["switchback"] = Cache(typeof(SwitchbackSelfTest), "Result"),
+    ["integralFloatAttributes"] = Cache(typeof(SwitchbackSelfTest), "IntegralFloatResult"),
+};
+FieldInfo Cache(Type selfTest, string name) => selfTest.GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!;
+const string address = "http://127.0.0.1:3999";
+new Thread(() => typeof(SwitchbackSelfTest).Assembly.EntryPoint!.Invoke(null, new object[] { new[] { "--urls", address } }))
+    { IsBackground = true }.Start();
+using var http = new HttpClient();
+for (var attempt = 0; ; attempt++)
+{
+    try { await http.GetStringAsync(address + "/health"); break; }
+    catch (HttpRequestException) when (attempt < 100) { await Task.Delay(100); }
+}
+foreach (var failing in results.Keys.Prepend("none"))
+{
+    foreach (var (capability, cache) in results) cache.SetValue(null, new Lazy<bool>(() => capability != failing));
+    var reported = JsonNode.Parse(await http.GetStringAsync(address + "/capabilities"))!;
+    foreach (var capability in results.Keys)
+        Require((bool?)reported[capability] == (capability != failing), $"{capability} is misreported while {failing} fails");
+}
 Console.WriteLine("All probe regressions passed");
+Environment.Exit(0);

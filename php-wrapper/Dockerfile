@@ -42,6 +42,7 @@ RUN composer install --no-dev --optimize-autoloader
 # build (and so the php lane) when the switchback probe regresses.
 RUN php switchback_self_test_test.php /app/vendor/autoload.php
 RUN php shared_variable_keys_self_test_test.php /app/vendor/autoload.php
+RUN php capabilities_test.php
 
 EXPOSE 3000
 

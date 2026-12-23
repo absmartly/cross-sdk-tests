@@ -266,7 +266,9 @@ void captureRequest(shelf.Request request, String payloadId) {
   });
 }
 
-void main() async {
+void main() => startServer();
+
+Future<void> startServer() async {
   final router = Router();
 
   router.get('/health', (shelf.Request request) {
