@@ -196,8 +196,10 @@ VARIABLE_KEYS_MAP_STEP = ("variableKeysMap", {})
 READS = [peek_value(), value(), value(), PENDING]
 
 
-def spec(title, description, experiments, steps, *, units=None, holdouts=None, requires=None):
-    return {"title": title, "description": description, "experiments": experiments, "steps": steps,
+def spec(title, description, experiments, steps, *, units=None, holdouts=None, requires=None, unordered_steps=()):
+    """`unordered_steps`: indexes into `steps` whose exposures are pinned as a set (`unorderedEvents`), for one call
+    that queues several exposures in an SDK-specific order."""
+    return {"unordered_steps": set(unordered_steps), "title": title, "description": description, "experiments": experiments, "steps": steps,
             "units": units or UNITS, "holdouts": holdouts, "requires": requires}
 
 
@@ -506,7 +508,7 @@ def specs():
         "the holdout and 240 are exposed, never 241.",
         [covered_first, free_second],
         [peek_value(covered_key), PENDING, value(covered_key), value(covered_key), PENDING],
-        holdouts=not_held_out, requires=[HOLDOUTS]))
+        holdouts=not_held_out, requires=[HOLDOUTS], unordered_steps=[2]))
 
     covered_mismatch = experiment(242, "exp_covered_mismatch", ["first-control", "first-treatment"], key=covered_key,
                                   strict=True, holdout_ids=[9])
@@ -518,7 +520,14 @@ def specs():
         "checked; 242 itself is not.",
         [covered_mismatch, free_after],
         [ie, peek_value(covered_key), value(covered_key), value(covered_key), PENDING],
-        holdouts=not_held_out, requires=[HOLDOUTS]))
+        holdouts=not_held_out, requires=[HOLDOUTS], unordered_steps=[2]))
+    out.append(spec(
+        "A Held-Out Candidate That Is Not Assigned Fires Its Holdout Only",
+        "The same data as the previous scenario, but holdout 9 holds the unit out (arm 0). 243 still wins, and the "
+        "holdout is exposed as on its other arm, so both arms are counted alike; 242 itself is not exposed.",
+        [covered_mismatch, free_after],
+        [ie, peek_value(covered_key), value(covered_key), value(covered_key), PENDING],
+        holdouts=[holdout(9, "holdout_shared_key")], requires=[HOLDOUTS], unordered_steps=[2]))
     return out
 
 
@@ -589,7 +598,7 @@ def record(s, base_url):
             raise SystemExit(f"{s['title']}: reference context not ready: {ready}")
         steps = [{"action": "createContextWith", "params": create_params,
                   "expect": {"result": ready, "events": [project_event(e) for e in body["events"]]}}]
-        for action, params in s["steps"]:
+        for index, (action, params) in enumerate(s["steps"]):
             if action == "refresh":
                 requests.put(payload, json={"data": params["newData"]}, timeout=5).raise_for_status()
                 response = requests.post(f"{base_url}/context/{context_id}/refresh", json=params, timeout=10)
@@ -601,6 +610,8 @@ def record(s, base_url):
             got = response.json()
             steps.append({"action": action, "params": params,
                           "expect": {"result": got["result"], "events": [project_event(e, "assignmentRules" in (s["requires"] or [])) for e in got["events"]]}})
+            if index in s["unordered_steps"]:
+                steps[-1]["expect"]["unorderedEvents"] = True
         return steps
     finally:
         requests.delete(f"{base_url}/context/{context_id}", timeout=5).raise_for_status()
