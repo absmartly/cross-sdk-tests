@@ -528,6 +528,20 @@ def specs():
         [covered_mismatch, free_after],
         [ie, peek_value(covered_key), value(covered_key), value(covered_key), PENDING],
         holdouts=[holdout(9, "holdout_shared_key")], requires=[HOLDOUTS], unordered_steps=[2]))
+
+    # A covered candidate after the winner is never visited, so its holdout is not exposed on either arm.
+    after_key = "after.winner.key"
+    free_first = experiment(250, "exp_free_first", ["first-control", "first-treatment"], key=after_key)
+    covered_after = experiment(251, "exp_covered_after_winner", ["after-control", "after-treatment"], key=after_key,
+                               holdout_ids=[9])
+    for arm, holdouts in (("Does Not Hold The Unit Out", not_held_out), ("Holds The Unit Out", [holdout(9, "holdout_shared_key")])):
+        out.append(spec(
+            f"A Holdout On A Candidate After The Winner Is Not Exposed When It {arm}",
+            f"250 is assigned and wins; 251, after it, is covered by holdout 9, which {arm.lower()}. A read stops "
+            "at the winner, so it exposes only 250, never 251 or the holdout.",
+            [free_first, covered_after],
+            [peek_value(after_key), value(after_key), value(after_key), PENDING],
+            holdouts=holdouts, requires=[HOLDOUTS]))
     return out
 
 
@@ -666,6 +680,7 @@ MUTANTS = (
     "peek_exposes",                # peekVariableValue queues an exposure
     "loser_skips_holdouts",        # php-sdk 1.3.1: a covered candidate that neither wins nor is held out fires no holdout
     "mismatch_skips_holdouts",     # a strict audience mismatch fires no holdout, whatever its arm
+    "holdouts_after_winner",       # the holdouts of candidates after the winner fire too
     "no_reevaluation",             # setAttribute does not re-evaluate a cached strict mismatch
     "stale_after_refresh",         # a refresh keeps serving an experiment it removed
 )
@@ -809,6 +824,9 @@ class ReferenceModel:
                       or self.mutant == "mismatch_skips_holdouts" and exp["audienceStrict"] and entry[0][6])
             if exposed is not None and not silent:
                 exposed += self.fire_holdouts(exp)
+            if wins and self.mutant == "holdouts_after_winner" and exposed is not None:
+                for later in cands[cands.index(exp) + 1:]:
+                    exposed += self.fire_holdouts(later)
             if wins:
                 skips = self.mutant == "skip_variant_without_key" or (
                     self.mutant == "skip_covered_without_key" and exp.get("holdoutIds"))

@@ -488,7 +488,7 @@ func routes(_ app: VaporApplication) throws {
             "clientAcceptsBlankApplication": false,
             "holdouts": HoldoutSelfTest.runHoldouts(),
             "holdout_arms": HoldoutSelfTest.runHoldoutArms(),
-            // swift-sdk 1.6.0 resolves shared keys as java-sdk does (scenarios 340-371 at the pin, except 359-360, which need switchback).
+            // swift-sdk 1.6.0 resolves shared keys as java-sdk does (scenarios 340-373 at the pin, except 359-360, which need switchback).
             "sharedVariableKeys": true
         ])
     }

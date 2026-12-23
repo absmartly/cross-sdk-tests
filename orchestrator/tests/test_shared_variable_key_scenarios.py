@@ -1,4 +1,4 @@
-"""Shared Variable Key group of test_scenarios_complete.json (340-371,
+"""Shared Variable Key group of test_scenarios_complete.json (340-373,
 generate_shared_variable_key_scenarios.py).
 
 The expectations are recorded from the java-sdk reference through its wrapper, which CI cannot run
@@ -31,9 +31,9 @@ import generate_shared_variable_key_scenarios as generator  # noqa: E402
 import scenario_groups  # noqa: E402
 import test_runner  # noqa: E402
 
-FIRST, LAST = 340, 371
+FIRST, LAST = 340, 373
 # sha256 of json.dumps([group scenarios in file order], sort_keys=True).
-GROUP_DIGEST = "b5240ea1099918cc3676e880e1663c95db9f6155bf812d5c527395766944fd48"
+GROUP_DIGEST = "4ca35287fcdf7b51fd9256fa817f9318084aad6f3a7b6f791d3fcb8ebcc6313b"
 
 
 def digest(scenarios):
@@ -96,6 +96,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         killed = {m: [name.split(" - ", 1)[0] for name in names] for m, names in generator.killed_by(self.group).items()}
         self.assertEqual(killed["loser_skips_holdouts"], ["370"])
         self.assertEqual(killed["mismatch_skips_holdouts"], ["370", "371"])
+        self.assertEqual(killed["holdouts_after_winner"], ["372", "373"])
 
     def test_only_the_reads_that_queue_a_holdout_and_a_winner_are_unordered(self):
         """Their order differs between SDKs and is not part of the contract; everything else about them is."""
@@ -147,7 +148,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
             generator.observed(scenario)
 
     def test_the_wrong_models_are_the_documented_set(self):
-        self.assertEqual(len(generator.MUTANTS), 22)
+        self.assertEqual(len(generator.MUTANTS), 23)
         self.assertEqual(len(set(generator.MUTANTS)), len(generator.MUTANTS))
         self.assertIn("full_on_escapes_holdout", generator.MUTANTS)
         self.assertIn("ignore_rule_override", generator.MUTANTS)

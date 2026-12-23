@@ -29,7 +29,7 @@
 #   javascript-sdk main @ afa248b    javascript-sdk 1.14.2 (javascript-sdk#74 merge commit, on v1.14.1): the java-sdk
 #                                    shared-variable-key rule (javascript-sdk#69), switchback and X-Agent
 #                                    absmartly-javascript-sdk/<version>, so the JS-family lanes require
-#                                    `sharedVariableKeys` (340-371) and `xAgentHeader`; tag v1.14.2 (2867474) adds only
+#                                    `sharedVariableKeys` (340-373) and `xAgentHeader`; tag v1.14.2 (2867474) adds only
 #                                    the dated CHANGELOG.
 #   php-sdk        main @ 5082bc2    php-sdk#16 (context GET gzip + br) merge commit, tag v1.3.1.
 #   python3-sdk    main @ d005bef    python3-sdk 0.5.1 (python3-sdk#22 merge commit: opt-in absmartly[brotli] context
