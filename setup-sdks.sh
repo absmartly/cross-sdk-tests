@@ -1,5 +1,8 @@
 #!/bin/bash
 set -e
+# A Git hook exports GIT_DIR and others, which would point every git call here at the hook's repository.
+unset CDPATH $(git rev-parse --local-env-vars)
+export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR/.."
@@ -50,6 +53,8 @@ clone_or_update() {
   local url="$3"
 
   if [ -d "$repo" ]; then
+    # Without its own .git, git would act on a repository around it.
+    [ -e "$repo/.git" ] || { echo "  FAIL $repo: exists but is not a Git checkout"; return 1; }
     git -C "$repo" fetch origin "$branch" --depth 1 --update-shallow 2>/dev/null ||
       git -C "$repo" fetch origin "$branch" 2>/dev/null ||
       { echo "  WARN $repo: ref '$branch' not found on remote"; return 1; }
@@ -76,6 +81,26 @@ fi
 echo "Working directory: $(pwd)"
 echo ""
 
+# Earlier versions could store a credential in origin's URL, and older Git copied that URL into the reflogs of the
+# clone. Remove those, and fail if the checkout's Git configuration may have any other http(s) URL with a credential.
+remove_stored_credentials() {
+  local repo="$1" common="$2" stored logs log clone='clone: from [Hh][Tt][Tt][Pp][Ss]?://.*@'
+  stored=$(git -C "$repo" config --local --get remote.origin.url) || true
+  if [[ "${stored,,}" =~ ^https?://.*@(github\.com/absmartly/.*)$ ]]; then
+    git -C "$repo" config --local remote.origin.url "https://${BASH_REMATCH[1]}"
+  fi
+  if [ -d "$common/logs" ]; then
+    # 1 is "no match"; an unreadable reflog is 2.
+    logs=$(grep -rlE "$clone" "$common/logs/") || [ $? -eq 1 ] || return 1
+    while IFS= read -r log; do
+      [ -z "$log" ] || { sed -E "s#$clone#clone: from https://#" "$log" > "$log.lock" && mv -f "$log.lock" "$log"; } || return 1
+    done <<< "$logs"
+  fi
+  # -z keeps a URL in the key apart from the value.
+  ! { git -C "$repo" config --local --includes -z --list; git -C "$repo" config --worktree --includes -z --list; } 2>/dev/null |
+    tr '\0' '\n' | grep -qiE 'https?://.*@'
+}
+
 FAILED=()
 # A pinned revision is fetched by SHA, as CI does, so it works even once its branch is gone.
 checkout_revision() {
@@ -83,7 +108,7 @@ checkout_revision() {
   local revision="$2"
   local url="$3"
 
-  [ -d "$repo/.git" ] || git init -q "$repo"
+  [ -d "$repo/.git" ] || git init -q "$repo" || { echo "  FAIL $repo: could not create a Git checkout"; return 1; }
   # origin as a clone would set it, so a later -b override can fetch a branch here.
   git -C "$repo" remote get-url origin >/dev/null 2>&1 || git -C "$repo" remote add origin "$url"
   if ! fetch_and_checkout_revision "$repo" origin "$revision"; then
@@ -103,6 +128,20 @@ for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
   revision="${SDK_REVISIONS[$repo]:-}"
   url=$(sdk_url "$repo")
+  if [ -e "$repo/.git" ]; then
+    # --git-dir keeps a broken .git from resolving to a repository around the checkout.
+    if ! common=$(git -C "$repo" --git-dir=.git rev-parse --git-common-dir); then
+      echo "  FAIL $repo: its .git is not a valid repository"
+      FAILED+=("$repo")
+      continue
+    fi
+    [[ "$common" = /* ]] || common="$repo/$common"
+    if ! remove_stored_credentials "$repo" "$common"; then
+      echo "  FAIL $repo: its Git configuration or reflogs may hold a URL with a credential; remove it by hand"
+      FAILED+=("$repo")
+      continue
+    fi
+  fi
   if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
     checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
   else
