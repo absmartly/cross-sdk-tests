@@ -1,3 +1,4 @@
+// Capability test: GET /capabilities reports every self-test result as it is.
 // GET /capabilities must report each self-test's result as it is. Run with `dart run test_capabilities.dart`.
 import 'dart:convert';
 import 'dart:io';

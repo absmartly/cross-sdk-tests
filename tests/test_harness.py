@@ -682,7 +682,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         policy = test_runner.load_capability_policy()
         holders = sorted(sdk for sdk, entry in policy["sdks"].items() if "sharedVariableKeys" in entry["required"])
         self.assertEqual(holders, ["angular", "cpp", "dart", "dart-v2", "dotnet", "elixir", "flutter", "flutter-v2", "go", "java", "java-v1", "javascript",
-                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "swift", "vue2", "vue3"])
+                                   "kotlin", "liquid", "php", "python", "react", "ruby", "rust", "swift", "swift-v1", "vue2", "vue3"])
 
     def test_invalid_policies_rejected(self):
         self.assertTrue(test_runner.validate_capability_policy([]))
@@ -2449,7 +2449,7 @@ class StaticRepoChecks(unittest.TestCase):
         "python-wrapper/server.py": "'integralFloatAttributes': switchback\n",
         "php-wrapper/server.php": "'integralFloatAttributes' => SwitchbackSelfTest::run()",
         "go-wrapper/server.go": ('"integralFloatAttributes": switchback,', "switchback := switchbackSupported()"),
-        "rust-wrapper/src/main.rs": '"integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)',
+        "rust-wrapper/src/main.rs": '"integralFloatAttributes": tokio::task::block_in_place(|| state.switchback.passed())',
         "cpp-wrapper/server.cpp": '{"integralFloatAttributes", switchback_self_test::switchback()}',
         "elixir-wrapper/lib/elixir_wrapper/router.ex": "integralFloatAttributes: ElixirWrapper.SwitchbackSelfTest.switchback?()",
         "java-wrapper/src/main/java/com/absmartly/wrapper/WrapperController.java":
@@ -2712,6 +2712,29 @@ exit "$DOCKER_EXIT"
         "flutter": "flutter-wrapper/server.dart", "dotnet": "dotnet-wrapper/Program.cs",
         "cpp": "cpp-wrapper/server.cpp", "elixir": "elixir-wrapper/lib/elixir_wrapper/router.ex",
     }
+
+    # The test, run in each image build, that makes one self-test fail at a time and checks GET /capabilities.
+    CAPABILITY_TESTS = {
+        **{sdk: "javascript-wrapper/capabilities.test.js" for sdk in ("javascript", "react", "vue2", "vue3", "angular")},
+        "go": "go-wrapper/probe_test.go", "java": "java-wrapper/src/test/java/com/absmartly/wrapper/CapabilitiesTest.java",
+        "java-v1": "java-v1-wrapper/src/test/java/com/absmartly/wrapper/CapabilitiesTest.java",
+        "php": "php-wrapper/capabilities_test.php", "python": "python-wrapper/test_capabilities.py",
+        "ruby": "ruby-wrapper/capabilities_test.rb", "rust": "rust-wrapper/src/main.rs",
+        "cpp": "cpp-wrapper/test_capabilities.cpp", "dotnet": "dotnet-wrapper/tests/Program.cs",
+        "elixir": "elixir-wrapper/test/capabilities_test.exs", "dart": "dart-wrapper/test_capabilities.dart",
+        "flutter": "flutter-wrapper/test/capabilities_test.dart", "swift": "swift-wrapper/Tests/AppTests/CapabilitiesTests.swift",
+        "swift-v1": "swift-v1-wrapper/Tests/AppTests/CapabilitiesTests.swift",
+    }
+
+    def test_every_wrapper_that_reports_a_self_test_has_a_capability_test(self):
+        """A failed self-test must not be reportable as passed (WRAPPER_API_SPEC.md, `/capabilities`)."""
+        for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
+            with self.subTest(sdk=sdk):
+                reports = re.search(r"(?i)self_?test|Supported\(\)", self.capability_source(path)) is not None
+                self.assertEqual(sdk in self.CAPABILITY_TESTS, reports, "list the wrapper's capability test")
+                if reports:
+                    with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
+                        self.assertIn("Capability test: GET /capabilities reports every self-test result as it is.", src.read())
 
     SELF_TEST_CAPABILITIES = "javascript-wrapper/selfTestCapabilities.js"
 

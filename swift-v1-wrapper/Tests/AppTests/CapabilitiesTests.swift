@@ -1,3 +1,4 @@
+// Capability test: GET /capabilities reports every self-test result as it is.
 import Vapor
 import XCTest
 @testable import App

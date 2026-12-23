@@ -5,8 +5,8 @@
 //! battery (203-208 and 221 for `holdouts`, 214-216 for `holdout_arms`, 341,
 //! 350 and 351 for `sharedVariableKeys`) and requires both the returned value
 //! and the exact ordered exposures each call emits. A rust-sdk build without
-//! the behaviour fails the checks, so the capability reports false. Each runs
-//! once per process and fails closed, a panic included.
+//! the behaviour fails the checks, so the capability reports false. Each fails
+//! closed, a panic included; main.rs caches the results per app.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -142,6 +142,7 @@ fn fail_closed(prefix: &str, battery: fn() -> bool) -> bool {
     }
 }
 
+/// The two-arm verdict is also cached for the process, so the three-arm check, which needs it, shares it.
 pub fn run_holdouts() -> bool {
     *HOLDOUTS_SELF_TEST.get_or_init(|| fail_closed("[holdouts probe]", holdouts_battery))
 }

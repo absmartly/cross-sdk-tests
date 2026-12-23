@@ -583,6 +583,7 @@
         "semverNumericOperands",
         "holdouts",
         "holdout_arms",
+        "sharedVariableKeys",
         "contextFetchCompression",
         "contextFetchBrotli"
       ],
@@ -593,7 +594,6 @@
         "throwsOnMisuse": "swift-sdk's public API is non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
         "integralFloatAttributes": "depends on switchback, which swift-v1-wrapper does not exercise yet (swift-sdk 1.6.0 serves it)",
         "rejectsSettersAfterFinalize": "depends on throwsOnMisuse, which is a reviewed exception for this SDK: swift-sdk's public API is non-throwing by maintainer decision (v1.4.0 contract, swift-sdk#7): misuse is reported through an `.error` event and state is left unchanged, so scenarios 34, 35, 147-149, 188, 189 and 201 skip",
-        "sharedVariableKeys": "swift-sdk exposes every candidate it visits, so an unassigned candidate queues an exposure, and falls through to a later candidate when the winner's variant lacks the key (340-341, 347-349, 351, 356, 361-362); follow-up in swift-sdk",
         "refreshNoOpOnFailedContext": "swift-sdk 1.x (released 1.5.0 and 1.6.0, release/1.x ce06f74) refetches on refresh() of a context whose first load failed and recovers it when the fetch succeeds; its CHANGELOG documents this as Swift-specific (the JavaScript SDK does not refresh a failed context). Scenario 229 therefore differs from JS by design; reviewed Swift 1.x exception, as for python and php"
       },
       "e2e": {
