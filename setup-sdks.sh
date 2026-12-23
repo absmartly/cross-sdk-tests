@@ -76,6 +76,25 @@ fi
 echo "Working directory: $(pwd)"
 echo ""
 
+# Earlier versions could store a credential in a checkout's remote URL, and older Git copies that URL into the
+# reflogs. Remove the user info from every http(s) URL in the checkout's Git configuration and reflogs.
+remove_stored_credentials() {
+  local repo="$1" git_dir
+  # --git-dir keeps a broken .git from resolving to a repository around the checkout.
+  git_dir=$(git -C "$repo" --git-dir=.git rev-parse --git-common-dir) && git_dir=$(cd "$repo" && cd "$git_dir" && pwd) &&
+    find -L "$git_dir" -type f \( -name config -o -name config.worktree -o -path '*/logs/*' \) -exec perl -e '
+      undef $/;
+      for my $file (@ARGV) {
+        open(my $in, "<", $file) or die "$file: $!\n";
+        my $text = <$in>;
+        next unless $text =~ s{(https?://)[^/?#\s]*@}{$1}gi;
+        open(my $out, ">", $file) or die "$file: $!\n";
+        print $out $text;
+        close($out) or die "$file: $!\n";
+      }' {} + ||
+    { echo "  FAIL $repo: could not remove a credential stored in its .git"; return 1; }
+}
+
 FAILED=()
 # A pinned revision is fetched by SHA, as CI does, so it works even once its branch is gone.
 checkout_revision() {
@@ -103,6 +122,10 @@ for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
   revision="${SDK_REVISIONS[$repo]:-}"
   url=$(sdk_url "$repo")
+  if [ -e "$repo/.git" ] && ! remove_stored_credentials "$repo"; then
+    FAILED+=("$repo")
+    continue
+  fi
   if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
     checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
   else

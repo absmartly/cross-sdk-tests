@@ -1,0 +1,9 @@
+# The build reports the SDK commit it was made from: only the .git files that takes, none of which records a URL.
+**/.git/*
+!**/.git/HEAD
+!**/.git/index
+!**/.git/objects
+!**/.git/packed-refs
+!**/.git/refs
+!**/.git/sharedindex.*
+!**/.git/shallow
