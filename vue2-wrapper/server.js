@@ -74,8 +74,7 @@ function isSdkOptionsValidationError(error) {
     /^(Invalid|Missing) '.*' in (options|client) argument$/.test(error.message);
 }
 const sdkUtils = require('@absmartly/javascript-sdk/lib/utils');
-const holdoutSelfTest = require('./holdoutSelfTest');
-const assignmentRulesSelfTest = require('./assignmentRulesSelfTest');
+const selfTestCapabilities = require('./selfTestCapabilities');
 const vue2sdk = require('@absmartly/vue2-sdk');
 
 process.on('uncaughtException', (err) => {
@@ -204,17 +203,9 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/capabilities', async (req, res) => {
-  const [holdouts, holdoutArms, assignmentRules, semverOperators] = await Promise.all([
-    holdoutSelfTest.runHoldouts(),
-    holdoutSelfTest.runHoldoutArms(),
-    assignmentRulesSelfTest.runAssignmentRules(),
-    assignmentRulesSelfTest.runSemverOperators(),
-  ]);
+  const measured = await selfTestCapabilities();
   res.json({diagnosticsUtf8: true,
-    holdouts,
-    holdout_arms: holdoutArms,
-    assignmentRules,
-    semverOperators,
+    ...measured,
     diagnostics: true,
     attrsSeq: true,
     isWrapper: true,
@@ -230,13 +221,14 @@ app.get('/capabilities', async (req, res) => {
     trackRejectsNonObjectProperties: true,
     refreshNoOpOnFailedContext: true,
     throwsOnMisuse: true,
+    rejectsSettersAfterFinalize: true,
     singleFinalizeEvent: true,
     semverNumericOperands: true,
     clientNoEnvironment: true,
     clientRejectsBlankApplication: true,
     clientAcceptsBlankApplication: false,
-    // The SDK sends X-Agent without a version (absmartly-javascript-sdk).
-    xAgentHeader: false,
+    // javascript-sdk >= 1.14.1 sends X-Agent: absmartly-javascript-sdk/<version>.
+    xAgentHeader: true,
     passThroughOperations: [
       'peek', 'track', 'attribute', 'variableValue', 'peekVariableValue',
       'customFieldValue', 'override', 'customAssignment', 'pending',

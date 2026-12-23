@@ -41,18 +41,22 @@ done
 
 # shellcheck source=sdk-branches.sh
 source "$SCRIPT_DIR/sdk-branches.sh"
+# shellcheck source=sdk-checkout.sh
+source "$SCRIPT_DIR/sdk-checkout.sh"
 
 clone_or_update() {
   local repo="$1"
   local branch="$2"
-  local url="https://github.com/absmartly/${repo}.git"
+  local url="$3"
 
   if [ -d "$repo" ]; then
-    cd "$repo"
-    git fetch origin "$branch" --depth 1 --update-shallow 2>/dev/null || git fetch origin "$branch" 2>/dev/null || { echo "  WARN $repo: branch '$branch' not found on remote"; cd ..; return 1; }
-    git checkout "$branch" 2>/dev/null || git checkout FETCH_HEAD 2>/dev/null
-    git reset --hard "origin/$branch" 2>/dev/null || git reset --hard FETCH_HEAD 2>/dev/null || true
-    cd ..
+    git -C "$repo" fetch origin "$branch" --depth 1 --update-shallow 2>/dev/null ||
+      git -C "$repo" fetch origin "$branch" 2>/dev/null ||
+      { echo "  WARN $repo: ref '$branch' not found on remote"; return 1; }
+    # The -- keeps a branch named like a tracked path from being read as that path.
+    { git -C "$repo" checkout -q "$branch" -- 2>/dev/null || git -C "$repo" checkout -q FETCH_HEAD; } &&
+      git -C "$repo" reset -q --hard FETCH_HEAD ||
+      { echo "  FAIL $repo: could not check out fetched ref '$branch'"; return 1; }
     echo "  UPDATE $repo ($branch)"
   else
     if git clone -b "$branch" --depth 1 "$url" "$repo" 2>/dev/null; then
@@ -72,11 +76,52 @@ fi
 echo "Working directory: $(pwd)"
 echo ""
 
+# Earlier versions could store a credential in origin's URL. This cleans only the SDK repositories on github.com.
+remove_stored_credential() {
+  local repo="$1" stored LC_ALL=C
+  # --git-dir keeps git from resolving to a repository around the checkout, or to one named by GIT_DIR.
+  stored=$(git -C "$repo" --git-dir=.git config --local --get remote.origin.url 2>/dev/null) || return 0
+  if [[ "${stored,,}" =~ ^https?://.*@(github\.com/absmartly/.*)$ ]]; then
+    git -C "$repo" --git-dir=.git config --local remote.origin.url "https://${BASH_REMATCH[1]}"
+  fi
+}
+
 FAILED=()
+# A pinned revision is fetched by SHA, as CI does, so it works even once its branch is gone.
+checkout_revision() {
+  local repo="$1"
+  local revision="$2"
+  local url="$3"
+
+  [ -d "$repo/.git" ] || git init -q "$repo"
+  # origin as a clone would set it, so a later -b override can fetch a branch here.
+  git -C "$repo" remote get-url origin >/dev/null 2>&1 || git -C "$repo" remote add origin "$url"
+  if ! fetch_and_checkout_revision "$repo" origin "$revision"; then
+    echo "  FAIL $repo: could not check out pinned revision $revision"
+    return 1
+  fi
+  # A checkout keeps tracked edits that do not conflict; the wrapper builds the working tree, so a
+  # pin only counts when the tracked files match the commit. Local edits are reported, not discarded.
+  if ! git -C "$repo" diff --quiet HEAD --; then
+    echo "  FAIL $repo: tracked files differ from pinned revision $revision (commit or stash local edits)"
+    return 1
+  fi
+  echo "  PIN  $repo @ $revision"
+}
+
 for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
-  if ! clone_or_update "$repo" "$branch"; then
+  revision="${SDK_REVISIONS[$repo]:-}"
+  url=$(sdk_url "$repo")
+  if ! remove_stored_credential "$repo"; then
+    echo "  FAIL $repo: could not remove the credential stored in origin's URL"
     FAILED+=("$repo")
+    continue
+  fi
+  if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
+    checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
+  else
+    clone_or_update "$repo" "$branch" "$url" || FAILED+=("$repo")
   fi
 done
 

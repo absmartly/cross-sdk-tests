@@ -25,8 +25,8 @@ changed, both negotiated) and scenarios 270 and 272 check every fetch. A second,
 REPORT-ONLY "forced gzip" probe makes the server send gzip whatever the request
 said, without changing the SDK's `Accept-Encoding` (5 s timeout, gates nothing;
 `forcedGzip` in `report.json`, with `requested` saying whether the header
-advertised gzip). For an SDK whose recorded header did not advertise gzip (java,
-kotlin, php, go, rust, cpp, and from code dotnet and elixir) that body is
+advertised gzip). For an SDK whose recorded header did not advertise gzip (java
+before java-sdk 1.10.2, kotlin, php, rust, cpp, go before go-sdk 1.5.0, and from code dotnet and elixir) that body is
 **unrequested**, and the result is the evidence below for which SDKs fail on
 it. For a gzip-advertising SDK it is "forced gzip (requested)": an ordinary
 gzip response, so it shows nothing beyond the negotiated probe.
@@ -44,43 +44,25 @@ The wrapper must use the SDK's default client for the observation to say
 anything about the SDK default. Where a wrapper injects its own transport, this is
 stated.
 
-## java (java-sdk `main` 07807b5)
+## java (java-sdk `main` 9d16778, 1.10.2)
 
-- Client: Apache httpclient5 **async** (`HttpAsyncClientBuilder`),
-  `core-api/src/main/java/com/absmartly/sdk/DefaultHTTPClient.java:51`. The SDK
-  declares 5.1.3 (`gradle/sdk-module.gradle:5`). The lane runs **5.2.1**: the wrapper
-  is a Spring Boot app and Boot's dependency management pins httpclient5, as the
-  User-Agent `Apache-HttpAsyncClient/5.2.1 (Java/17.0.21)` shows. An application
-  without Boot gets 5.1.3. The wrapper uses the SDK's `Client`/`DefaultHTTPClient`
-  (`java-wrapper/.../WrapperController.java:297-320`), so the lane shows the SDK default.
-- Accept-Encoding: **observed none**, on create and on refresh.
-  `Client.getContextData` passes `null` headers (`core-api/.../Client.java:99`).
-- Decodes: nothing. Async httpclient5 below 5.6 has no content decompression.
-  Forced gzip (unrequested: no gzip advertised), **observed**: the context loads as failed (`ready=true, failed=true`).
-- User-configurable today: only by supplying a custom `HTTPClient` implementation.
-  `DefaultHTTPClientConfig` has no compression switch.
-- Minimal fix: httpclient5 **5.6** adds transparent async decompression.
-  `HttpAsyncClientBuilder` installs `ContentCompressionAsyncExec` unless
-  `disableContentCompression()` is called. It sends `Accept-Encoding: gzip, x-gzip, deflate`
-  and decodes them (`ContentCompressionAsyncExec.java:92-119` in 5.6.5). The 5.6
-  release notes list "transparent content decompression and content compression with
-  deflate, gzip, zstd (optional), and brotli (optional) codecs in the async transport".
-  5.6.5 also fixes an async Brotli decompression hang. Caveat, Java floor:
-  httpclient5 5.1.x needs **Java 7** (its parent pom sets
-  `maven.compiler.source`/`target` 1.7, the 5.1.3 jar's classes are class-file
-  major version 51, and the 5.1 release notes say "5.1 is going to be the last
-  release series compatible with Java 1.7"); 5.2 and later, 5.6 included, need
-  **Java 8** (1.8, major 52). java-sdk ships two artifacts from the same sources
-  and both depend on httpclient5 5.1.3 (`gradle/sdk-module.gradle:5`):
-  `core-api` (Java 8+, `targetCompatibility = "1.8"` in `core-api/build.gradle:7-8`)
-  and `core-api-java6` (described as Java 6/7, sources at 1.6 in `build.gradle:41-42`).
-  So the 5.6 bump fits `core-api` with no floor change. For `core-api-java6` it
-  raises the floor from Java 7 (5.1.x's) to Java 8, which defeats that artifact.
-  There, stay on 5.1.x (Java 7+, not Java 6) and set `Accept-Encoding: gzip` in
-  `Client.getContextData` and gunzip in `Client` when `Content-Encoding: gzip`,
-  with `java.util.zip.GZIPInputStream`. That needs a `getContentEncoding` on the
-  SDK's `HTTPClient.Response`.
-- br/zstd: not without new native dependencies (brotli4j, zstd-jni). gzip only.
+- Client: Apache httpclient5 **async** (`HttpAsyncClientBuilder`) in
+  `core-api/src/main/java/com/absmartly/sdk/DefaultHTTPClient.java`. The SDK
+  declares 5.1.3; the lane runs 5.2.1 (Spring Boot's dependency management), as the
+  User-Agent `Apache-HttpAsyncClient/5.2.1 (Java/17.0.21.1)` shows. Neither has async
+  decompression, so the SDK does it itself and does not depend on the httpclient5 version.
+- Accept-Encoding: **observed** `gzip, br` on create and on refresh. `DefaultHTTPClient.get`
+  sends `gzip`, plus `br` when the optional `org.brotli:dec` decoder is on the classpath
+  (the java wrapper adds it). A caller-supplied `Accept-Encoding` is sent unchanged and
+  its body returned as received; PUT/POST are not changed.
+- Decodes: gzip (`java.util.zip.GZIPInputStream`, no dependency, so `core-api-java6`
+  keeps its Java 6 floor) and br (`org.brotli:dec` 0.1.2, pure Java, MIT, published as an
+  optional dependency and looked up by name). Stacked codings are undone last-applied first.
+  A body without `Content-Encoding`, or with one it cannot undo, is returned as before.
+  Forced gzip, **observed**: `requested=True`, loads (`ready=true, failed=false, decoded=true`).
+  Before 1.10.2 (`main` 07807b5): no Accept-Encoding, nothing decoded, and an unrequested
+  gzip body loaded as failed.
+- zstd: not advertised, not decoded.
 
 ## kotlin (kotlin-sdk `main` bb7181f)
 
@@ -107,7 +89,17 @@ stated.
 - Fix: none needed for gzip. Policy: `required` from this reading; the CI lane proves it.
 - br/zstd: not without extra codecs. gzip is enough.
 
-## dotnet (dotnet-sdk `main` fd564d2) — lane not built here
+## dotnet — fixed in dotnet-sdk 1.6.3 (dotnet-sdk#25, merge commit e50fd49)
+
+dotnet-sdk 1.6.3 sends `Accept-Encoding: gzip, br` on its own context GET (`ABSmartlyService`,
+through whatever `IABsmartlyHttpClient` carries it, so also the wrapper's bare `HttpClient`) and
+decodes the body by `Content-Encoding` itself (`GZipStream`, `BrotliStream`; no new dependency).
+On .NET Framework, which has no `BrotliStream`, it advertises gzip only. The handler `AddABsmartly`
+registers is unchanged (no `AutomaticDecompression`), so the publish PUT still sends no
+`Accept-Encoding`. The lane requires both `contextFetchCompression` and `contextFetchBrotli`.
+The findings below are the pre-fix reading.
+
+### Before the fix (dotnet-sdk `main` fd564d2) — lane not built here
 
 - Client: `HttpClient` from `IHttpClientFactory`. With DI
   (`DependencyInjection/ServiceCollectionExtensions.cs:46-73`) the primary handler is
@@ -147,6 +139,12 @@ stated.
   `Accept-Encoding: gzip` and `gzdecode` the body when `Content-Encoding: gzip`
   (ReactPHP `Browser` does not decode by itself).
 - br/zstd: through curl when built with them. gzip via ext-zlib otherwise.
+- **Fixed in php-sdk 1.3.1** (php-sdk#16, tag v1.3.1 = `5082bc2`): both clients send
+  `Accept-Encoding: gzip` on GET (`br, gzip` with the optional PECL `brotli` extension, which the
+  php-wrapper image builds) and decode the body in the SDK, strictly. The curl client does not use
+  `CURLOPT_ENCODING`, because libcurl returns a truncated gzip body as a success.
+  **Observed** on the php lane at v1.3.1: `br, gzip` on create and refresh, served gzip on the gzip
+  probe and br on the br probe, both decoded; 270-274 pass. Both capabilities are `required` for php.
 
 ## python (python3-sdk `main` 80daada)
 
@@ -158,8 +156,23 @@ stated.
 - Fix: none for gzip. The lane image has urllib3 2.8.0, whose `ACCEPT_ENCODING` is
   `gzip,deflate`. urllib3 adds `br` when `brotli`/`brotlicffi` is importable and
   `zstd` when its zstd support is available (optional packages, not installed here).
+- **Fixed in python3-sdk 0.5.1** (python3-sdk#22, opt-in `absmartly[brotli]` extra, which the
+  python wrapper installs by owner decision): **observed** `gzip, deflate, br` on create and
+  refresh, served gzip on the gzip probe and br on the br probe, both decoded; 274 passes. Both
+  capabilities are `required` for python.
 
-## go (go-sdk `main` 54b4e8a)
+## go — fixed in go-sdk 1.5.0 (go-sdk#21, `main` e0e1cfa)
+
+go-sdk 1.5.0 sends `Accept-Encoding: br, gzip` on the context GET (`DefaultHttpClient.Get`; a
+caller-supplied `Accept-Encoding` replaces it) and decodes the body by `Content-Encoding`: resty
+gunzips gzip, the SDK decodes br with a copy of the `github.com/andybalholm/brotli` v1.2.8 decoder
+in `sdk/internal/brotli` (pure Go, MIT, no module dependency): releases before v1.2.7 are affected by
+GHSA-c9gr-gmg4-2vqv, and v1.2.7+ declares Go 1.22 while go-sdk supports Go 1.17.
+`DisableCompression` stays on, so Go's transport does not add its own `gzip`. Publish is unchanged.
+The lane requires both `contextFetchCompression` and `contextFetchBrotli`. The findings below are
+the pre-fix reading.
+
+### Before the fix (go-sdk `main` 54b4e8a)
 
 - Client: resty v2.16.5 over a custom `http.Transport` (`sdk/DefaultHttpClient.go:43-53`).
   The wrapper uses `sdk.CreateDefaultClient` (`go-wrapper/server.go:413`).
@@ -180,9 +193,13 @@ stated.
   `liquid-wrapper/server.rb:294-300`).
 - Accept-Encoding: **observed `gzip;q=1.0,deflate;q=0.6,identity;q=0.3`** on both lanes (Net::HTTP default).
 - Decodes: gzip, deflate (Net::HTTP). Forced gzip (requested), **observed**: decoded and loaded.
-- Fix: none. br/zstd: not in Net::HTTP.
+- Fix: none for gzip. br/zstd: not in Net::HTTP.
+- **Fixed in ruby-sdk 1.5.1** (ruby-sdk#50, `main` 34a757d): with the optional `brotli` gem, which
+  both wrappers' Gemfiles add, the SDK offers and decodes br. **Observed** on both lanes:
+  `br;q=1.0,gzip;q=1.0,deflate;q=0.6,identity;q=0.3` on create and refresh, served br on the br
+  probe and decoded; 274 passes. Both capabilities are `required` for ruby and liquid.
 
-## rust (rust-sdk `main` 7c26910)
+## rust (rust-sdk `main` 7c26910; see the update below for rust-sdk 0.3.1)
 
 - Client: reqwest 0.12 with only the `json` feature (`Cargo.toml:23`); fetch at
   `src/sdk.rs:309-317`. The wrapper uses the SDK's own fetch (`rust-wrapper/src/main.rs:57`).
@@ -194,6 +211,15 @@ stated.
   (pure-Rust `brotli` crate; `zstd` links C libzstd through zstd-sys, built from
   source by cargo with no system package).
 - br/zstd: br is light (pure Rust). zstd is a vendored C build.
+
+- **Update (rust-sdk 0.3.1, rust-sdk#16):** compressed context fetches are
+  opt-in, `ClientBuilder::accept_compressed(true)` (default off, so 0.3.0
+  behaviour is unchanged). With it on, the context GET sends
+  `Accept-Encoding: gzip, br` and the SDK decodes gzip and Brotli itself
+  (strict Content-Encoding validation, 64 MiB decoded cap; reqwest's own
+  decoders are off for that request). The harness wrapper enables it in
+  `mock_endpoint_sdk` and in e2e mode, so this lane measures the opt-in path:
+  both capabilities are `required` for rust.
 
 ## cpp (cpp-sdk `main` 9ea8669)
 
@@ -207,8 +233,20 @@ stated.
   libcurl then advertises and decodes everything it was built with. The lane image's
   libcurl links zlib, brotli and zstd. Also in `async_http_client.cpp` if it fetches context.
 - br/zstd: whatever the system libcurl was built with. No SDK dependency added.
+- Fixed in cpp-sdk#11 (1.3.0): both built-in clients set `CURLOPT_ACCEPT_ENCODING ""` on the
+  context GET. **Observed** on the lane (2026-12-12): `deflate, gzip, br, zstd` on create and
+  refresh, served gzip/br and decoded, forced gzip decoded. Policy: `required` for
+  `contextFetchCompression` and `contextFetchBrotli`.
 
-## elixir (elixir-sdk `main` ea4fecb) — lane not built here
+## elixir — fixed in elixir-sdk 1.1.1 (elixir-sdk#10, `main` 55487fa)
+
+elixir-sdk 1.1.1 sends `Accept-Encoding: gzip` on the context GET, or `br, gzip` when the
+application includes the optional `brotli` hex package (erl-brotli, a C NIF), and decodes
+the body by `Content-Encoding` itself (`:zlib` for gzip, `:brotli_decoder` for br). The
+elixir wrapper depends on `brotli`, so the lane requires both `contextFetchCompression` and
+`contextFetchBrotli`. The findings below are the pre-fix reading.
+
+### Before the fix (elixir-sdk `main` ea4fecb) — lane not built here
 
 - Client: HTTPoison over hackney (`lib/absmartly/http/client.ex:38`, options `:90-92`).
   The SDK's mix.lock has httpoison 3.0.0/hackney 4.9.1. The wrapper's mix.lock pins
@@ -263,16 +301,25 @@ stated.
   `gzip, deflate` over http (the harness's context server) and
   `br, gzip, deflate` over https (no zstd in 7.30.2).
 - Browsers: the browser sets `Accept-Encoding` itself (zstd/br/gzip in current browsers).
-- Fix: none.
+- Fix: none. **Owner decision 2026-12-15 (javascript-sdk#74): Brotli over HTTPS only.** The
+  SDK keeps setting no `Accept-Encoding`, so Node's built-in fetch (Undici) offers br over
+  https only ([nodejs/undici#6395](https://github.com/nodejs/undici/issues/6395)); it does
+  not add br itself because an app-provided fetch may not decode Brotli. Over this harness's
+  plain-http context server the JS family therefore keeps a reviewed `contextFetchBrotli`
+  exception and 274 skips; javascript-sdk#74 adds a test of br over https.
 
 ## Summary of the gzip gate (`contextFetchCompression`)
 
 Required, observed or from code; CI proves it. Observed on a lane here:
-javascript, python, ruby, liquid, swift, vue2, vue3, angular. From code: scala,
+javascript, python, ruby, liquid, swift, vue2, vue3, angular, java (java-sdk
+1.10.2, `main` 9d16778). From code: scala,
 dart, flutter, react. Every other SDK is a reviewed exception with its reason in
-`orchestrator/expected-capabilities.json`: java, kotlin, php, go, rust, cpp
-(observed, fix pending), dotnet and elixir (code sends no Accept-Encoding, fix
-pending). The capability is measured by the orchestrator, not reported by the
+`orchestrator/expected-capabilities.json`: kotlin (observed, fix pending). cpp is
+required since cpp-sdk 1.3.0, dotnet since dotnet-sdk 1.6.3, elixir since elixir-sdk 1.1.1, php since
+php-sdk 1.3.1, go since go-sdk 1.5.0 (go-sdk#21) and java and java-v1 since java-sdk 1.10.2. rust is
+`required` from rust-sdk 0.3.1 (rust-sdk#16), whose opt-in `accept_compressed` the wrapper enables (owner
+decision; observed: `gzip, br`, served gzip, decoded on create and refresh). The capability is
+measured by the orchestrator, not reported by the
 wrappers. An exception that starts measuring true fails the run until the policy
 moves it to `required`; a required SDK that measures false fails with the
 observed `Accept-Encoding` header(s) and the probe check that failed (no gzip
@@ -309,17 +356,25 @@ use the refreshed data. 274 requires `contextFetchBrotli`.
 | lane | Accept-Encoding on the br probe (create, refresh) | served | `contextFetchBrotli` | 273 | 274 |
 |---|---|---|---|---|---|
 | swift | `deflate, gzip, br, zstd` (both) | br, br | **true** | pass (br) | **pass (br)** |
-| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (http artefact) | pass (gzip) | skip (exception) |
-| python | `gzip, deflate` | gzip | false | pass (gzip) | skip |
-| ruby, liquid | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
-| java, kotlin, go, rust, cpp, php | none | identity | false | pass (identity) | skip |
+| javascript, angular, vue2, vue3 | `gzip, deflate` (http; `br, gzip, deflate` over https, see below) | gzip | false (Brotli over HTTPS only, owner decision 2026-12-15) | pass (gzip) | skip (exception) |
+| python (python3-sdk 0.5.1 with `absmartly[brotli]`) | `gzip, deflate, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| python (before 0.5.1, or without the extra) | `gzip, deflate` | gzip | false | pass (gzip) | skip |
+| ruby, liquid (ruby-sdk 1.5.1 with the `brotli` gem) | `br;q=1.0,gzip;q=1.0,deflate;q=0.6,identity;q=0.3` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| ruby, liquid (before 1.5.1, or without the gem) | `gzip;q=1.0,deflate;q=0.6,identity;q=0.3` | gzip | false | pass (gzip) | skip |
+| go (go-sdk 1.5.0) | `br, gzip` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| java (1.10.2, with `org.brotli:dec`; 2026-12-12) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| rust (rust-sdk 0.3.1, wrapper enables `accept_compressed`) | `gzip, br` (both) | br, br | **true** | pass (br) | **pass (br)** |
+| kotlin, go (before 1.5.0), rust (before 0.3.1 or without `accept_compressed`), cpp (before 1.3.0), php (before 1.3.1) | none | identity | false | pass (identity) | skip |
 
 Not built here (registries unreachable: nuget.org, hex.pm, repo.scala-sbt.org,
 pub.dev, registry.yarnpkg.com): dotnet, elixir, scala, dart, flutter, react.
 Their rows below are **from code**; CI proves them.
 
-Policy: `required` for swift (observed); every other SDK is a reviewed
-exception in `orchestrator/expected-capabilities.json` naming what is missing.
+Policy: `required` for swift and swift-v1 (observed), cpp (cpp-sdk 1.3.0), dotnet (dotnet-sdk
+1.6.3), elixir (elixir-sdk 1.1.1), php (php-sdk 1.3.1), ruby and liquid (ruby-sdk 1.5.1), python
+(python3-sdk 0.5.1), java and java-v1 (java-sdk 1.10.2 with `org.brotli:dec`), go (go-sdk 1.5.0,
+observed on the go lane) and rust (rust-sdk 0.3.1 with `accept_compressed`); every other SDK is a
+reviewed exception in `orchestrator/expected-capabilities.json` naming what is missing.
 An exception that starts measuring true fails the run until it is moved.
 
 ### Per SDK: native br today, the minimal change, and its cost
@@ -352,7 +407,8 @@ An exception that starts measuring true fails the run until it is moved.
   `Browser` does not decode; br there needs the PECL `brotli` extension (not in
   the image) plus a manual header and decode: not worth it, gzip via
   `gzdecode` is the sensible fix there.
-- **dotnet** (dotnet-sdk fd564d2), from code. Native: none; neither primary
+- **dotnet**: done in dotnet-sdk 1.6.3 (the SDK advertises and decodes br itself; required on the lane).
+  Pre-fix reading (dotnet-sdk fd564d2), from code. Native: none; neither primary
   handler sets `AutomaticDecompression`
   (`src/ABSmartly.Sdk/DependencyInjection/ServiceCollectionExtensions.cs:50-60`
   `SocketsHttpHandler`, `:68-73` `HttpClientHandler`). Change (flag):
@@ -382,8 +438,9 @@ An exception that starts measuring true fails the run until it is moved.
   **Observed** in the lane image (Node v24.22.3, undici 7.30.2), with the SDK's
   own fetch against local servers: over http (the context server) it sends
   `gzip, deflate`; over https it sends `br, gzip, deflate` and decodes a br body.
-  So `contextFetchBrotli` = false for this family is an artefact of the
-  harness's http transport. The `node-fetch` 2.6.8 fallback sends a
+  So `contextFetchBrotli` = false for this family over the harness's http transport
+  is by decision: Brotli over HTTPS only (owner decision 2026-12-15, see the
+  javascript section above). The `node-fetch` 2.6.8 fallback sends a
   fixed `gzip,deflate` (`lib/index.js:1360`) whatever the scheme. Change: none
   needed on Node >= 24.22.3 over https (observed); undici's source has the same
   https-only br branch from 5.0.0, Node 18's line, on (read in the 5.0.0,
@@ -404,10 +461,13 @@ An exception that starts measuring true fails the run until it is moved.
   `brotlicffi` (MIT) is the PyPy-friendly alternative. Safe: as an optional
   extra (`absmartly[brotli]`) yes; as a hard dependency acceptable but it adds a
   native wheel to every install.
-- **go** (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
+- **go**: done in go-sdk 1.5.0 with a copy of the `andybalholm/brotli` v1.2.8 decoder (required on the lane).
+  Pre-fix reading (go-sdk 54b4e8a). Native: **observed** none; `DisableCompression: true`
   (`sdk/DefaultHttpClient.go:50`). br is not in the Go standard library, and
-  Go's transport only adds and decodes gzip by itself. Change (dependency):
-  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo), plus a manual
+  Go's transport only adds and decodes gzip by itself. Proposed change (dependency):
+  `github.com/andybalholm/brotli` (v1.3.0, pure Go, MIT, no cgo; go-sdk 1.5.0 copies
+  its v1.2.8 decoder instead, since v1.2+ needs Go 1.22 and releases before v1.2.7
+  are affected by GHSA-c9gr-gmg4-2vqv), plus a manual
   `Accept-Encoding: br, gzip` and a decode on `Content-Encoding: br` (setting
   the header by hand turns off Go's transparent gzip, so gzip must be decoded
   too; resty already gunzips). Cost: pure Go (no cgo), so every Go platform;
@@ -433,6 +493,10 @@ An exception that starts measuring true fails the run until it is moved.
   `core-api-java6`. Alternative: `org.brotli:dec` 0.1.2 (Google, MIT, pure
   Java, 98 KB, last released 2017) with a manual header and
   `BrotliInputStream`. Safe: optional dependency on `core-api` only.
+  **Done in java-sdk 1.10.2** (java-sdk#30, `main` 9d16778) the second way:
+  `org.brotli:dec` 0.1.2 as an optional dependency of both artifacts (its classes
+  are Java 5 bytecode, so `core-api-java6` keeps its floor), looked up by name;
+  httpclient5 stays at 5.1.3. Observed: `gzip, br`, served br, 274 passes.
 - **kotlin** (kotlin-sdk bb7181f). Native: **observed** none
   (`HttpURLConnection`, `src/main/kotlin/com/absmartly/sdk/DefaultHTTPClient.kt:64`);
   no br in the JDK. Change (dependency): `org.brotli:dec` (pure Java, MIT, 98 KB)
@@ -450,7 +514,8 @@ An exception that starts measuring true fails the run until it is moved.
   Change: a manual header plus a pure-Dart Brotli decoder package (not
   verified here, pub.dev unreachable) and turning off `autoUncompress`. Flutter
   web: the browser handles it. Not worth it.
-- **elixir** (elixir-sdk ea4fecb), from code. Native: none
+- **elixir**: done in elixir-sdk 1.1.1 with the optional `brotli` NIF (required on the lane).
+  Pre-fix reading (elixir-sdk ea4fecb), from code. Native: none
   (HTTPoison/hackney, `lib/absmartly/http/client.ex:48`, options `:101`); OTP
   has no Brotli. Change: a NIF dependency (Rust or C) plus manual header and
   decode; not verified here (hex.pm unreachable). Native build per platform:
@@ -458,15 +523,20 @@ An exception that starts measuring true fails the run until it is moved.
 
 ### Recommendation (ranked)
 
-1. **Already done**: swift (observed, `required`).
+Items 2-4 are the pre-fix assessment of 2026-11-17, kept for its reasoning; item 1 says which
+of those SDKs have since shipped br.
+
+1. **Already done** (all `required`): swift and swift-v1 (observed), and in this round cpp 1.3.0,
+   dotnet 1.6.3, elixir 1.1.1, php 1.3.1, ruby 1.5.1, java 1.10.2, rust 0.3.1, python 0.5.1 and go 1.5.0.
 2. **(Almost) free, a flag or one header, no new dependency**: cpp
    (`CURLOPT_ACCEPT_ENCODING ""`, also fixes gzip), php curl default
    (`CURLOPT_ENCODING ''`, observed to work in the lane image), dotnet
    (`DecompressionMethods.All` on net8/9), rust (reqwest `brotli` feature, pure
-   Rust). The javascript family needs none on Node >= 24.22.3 over https
-   (observed, see above); only its http measurement here is false.
+   Rust). The javascript family needs none: Brotli over HTTPS only, by the
+   2026-12-15 owner decision (see the javascript section above).
 3. **Needs a dependency**: python (`brotli` wheel as an extra; zero code),
-   go (`andybalholm/brotli`, pure Go, plus header/decode code), ruby/liquid
+   go (`andybalholm/brotli`, pure Go, plus header/decode code; done in go-sdk 1.5.0 with a copy of its
+   v1.2.8 decoder, no module dependency), ruby/liquid
    (`faraday-gzip` + C-extension `brotli` gem), java `core-api` (httpclient5 5.6
    + brotli4j, native), kotlin (`org.brotli:dec`, pure but unmaintained).
 4. **Not worth it**: scala, dart/flutter (non-web), elixir, java
@@ -492,4 +562,5 @@ preference list, a separate follow-up.
 scheme-dependent clients (Node's undici today) measure false although they
 advertise br over https. Serving the context server over https too (a
 self-signed certificate each lane's SDK trusts) would measure the production
-transport; not done in this change.
+transport; not done in this change. For the javascript family that would turn 274
+from a skip into a pass; the HTTPS-only decision itself stands.

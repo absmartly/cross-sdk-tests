@@ -17,9 +17,10 @@ javascript-sdk#68 reference already carried the first two):
   * Semver operators: each operator both ways, pre-release ordering (the semver.org precedence
     chain), build metadata ignored, and invalid / missing versions evaluating the way JS does.
   * X-Agent: the context fetch and publish requests carry `absmartly-<lang>-sdk/<version>`.
-    That group is not computed by the JS reference: javascript-sdk#68 sends the bare
+    That group is not computed by the JS reference: javascript-sdk#68 sent the bare
     `absmartly-javascript-sdk`, without a version, so the expectation is the brief's contract
-    (a regex) and the JS-family lanes list `xAgentHeader` as a reviewed exception.
+    (a regex). javascript-sdk sends `absmartly-javascript-sdk/<version>` since 1.14.1 (the first published 1.14.x), so the
+    JS-family lanes require `xAgentHeader`.
 
 Every rules/semver expectation is recorded by running the steps through the javascript-sdk
 reference (tools/sdk-round-2026-11/compute.js, the pinned build of the round generator), not
@@ -39,6 +40,8 @@ import subprocess
 import sys
 
 import generate_sdk_round_2026_11_scenarios as round2611
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "orchestrator"))
+from e2e_cases import SEMVER  # noqa: E402  (the grammar the collector and e2e agent checks use)
 import scenario_groups
 from generate_sdk_round_2026_11_scenarios import (
     PENDING, SYSATTR_APP, SYSATTR_ENV, attribute, audience_filter, custom_assignment, experiment, override, peek,
@@ -88,14 +91,9 @@ SPLIT_UNITS = (("split-unit-21", [0.1, 0.45, 0.45]),
 # zero seeds.
 LATE_UNIT = "late-unit-1"
 
-# The X-Agent contract from the brief: absmartly-<lang>-sdk/<semver>. The version is the semver.org
-# 2.0.0 grammar (no leading zeroes, no empty identifiers). {lang} is replaced by the orchestrator with
-# the language of the SDK under test, so the header must also name that SDK.
-_NUM = r"(?:0|[1-9][0-9]*)"
-_PRE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
-_BUILD_ID = r"[0-9A-Za-z-]+"
-XAGENT_PATTERN = (rf"^absmartly-{{lang}}-sdk/{_NUM}\.{_NUM}\.{_NUM}"
-                  rf"(?:-{_PRE_ID}(?:\.{_PRE_ID})*)?(?:\+{_BUILD_ID}(?:\.{_BUILD_ID})*)?$")
+# The X-Agent contract from the brief: absmartly-<lang>-sdk/<semver>, the version in the semver.org 2.0.0
+# grammar. {lang} is replaced by the orchestrator with the language of the SDK under test.
+XAGENT_PATTERN = "^absmartly-{lang}-sdk/" + SEMVER + "$"
 
 
 def seeded(exp, *, seed=SEED, traffic_seed=TRAFFIC_SEED, unit_type=None, full_on=None):
@@ -771,10 +769,10 @@ def assemble(existing, build_groups):
     before = [s for s in rest if scenario_groups.number(s) < FIRST_NUMBER]
     after = [s for s in rest if scenario_groups.number(s) >= FIRST_NUMBER]
     groups = build_groups()
-    # The parity groups own FIRST_NUMBER up to the Switchback group's first id; any other scenario
+    # The parity groups own FIRST_NUMBER up to the Shared Variable Key group's first id; any other scenario
     # numbered in that range (e.g. a later generator appending without knowing it) is a collision,
     # not something to renumber silently.
-    end = scenario_groups.SWITCHBACK_FIRST_NUMBER
+    end = scenario_groups.SHARED_VARIABLE_KEY_FIRST_NUMBER
     clashes = sorted(scenario_groups.number(s) for s in after if scenario_groups.number(s) < end)
     if clashes or (groups and scenario_groups.number(groups[-1]) >= end):
         raise SystemExit(f"scenarios {clashes} collide with the parity range {FIRST_NUMBER}-{end - 1}")

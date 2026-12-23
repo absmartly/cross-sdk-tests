@@ -9,3 +9,7 @@ gem 'faraday', '~> 2.0'
 gem 'faraday-net_http_persistent', '~> 2.0'
 gem 'faraday-retry', '~> 2.0'
 gem 'murmurhash3', '~> 0.1.7'
+
+# ruby-sdk decodes br on the context fetch when this optional gem is installed
+# (>= 0.9.1, the CVE-2026-111497 fix; contextFetchBrotli).
+gem 'brotli', '>= 0.9.1'

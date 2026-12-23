@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Arrays;
@@ -122,8 +123,8 @@ class SwitchbackEndpointsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {1, 0, -3})
-    void rejectsTooFewArmsWith400WithoutCallingTheAssigner(int armCount) {
+    @ValueSource(ints = {1, 0, -3, 1001, Integer.MAX_VALUE})
+    void rejectsArmCountsOutsideTheContractWith400WithoutCallingTheAssigner(int armCount) {
         WrongFunctions functions = new WrongFunctions();
         WrapperController controller = new WrapperController(functions);
 
@@ -160,6 +161,7 @@ class SwitchbackEndpointsTest {
         ResponseEntity<?> response = new WrapperController(new FixedFunctions()).switchbackAssign(request);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(body(response).get("error") instanceof String);
+        assertEquals(java.util.Collections.emptyList(), body(response).get("events"));
     }
 
     @ParameterizedTest
@@ -169,6 +171,8 @@ class SwitchbackEndpointsTest {
         request.put(field, value);
         ResponseEntity<?> response = new WrapperController(new FixedFunctions()).switchbackPermutation(request);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(body(response).get("error") instanceof String);
+        assertEquals(java.util.Collections.emptyList(), body(response).get("events"));
     }
 
     @Test
@@ -187,7 +191,9 @@ class SwitchbackEndpointsTest {
     @Test
     void absentAssignerAnswers501() {
         WrapperController controller = new WrapperController(ABSENT);
-        assertEquals(HttpStatus.NOT_IMPLEMENTED, controller.switchbackAssign(assignRequest()).getStatusCode());
+        ResponseEntity<?> unavailable = controller.switchbackAssign(assignRequest());
+        assertEquals(HttpStatus.NOT_IMPLEMENTED, unavailable.getStatusCode());
+        assertEquals(java.util.Collections.emptyList(), body(unavailable).get("events"));
         assertEquals(HttpStatus.NOT_IMPLEMENTED,
             controller.switchbackPermutation(permutationRequest()).getStatusCode());
     }
@@ -201,6 +207,18 @@ class SwitchbackEndpointsTest {
         mvc.perform(post("/switchback/assign").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"clusterUnit\":\"market_1\",\"periodIndex\":\"0\",\"seed\":\"0\",\"armCount\":2}"))
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void unreadableBodiesGetTheErrorEnvelopeOnBothRoutes() throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new WrapperController(new FixedFunctions())).build();
+        for (String route : Arrays.asList("/switchback/assign", "/switchback/permutation")) {
+            for (String body : Arrays.asList("null", "\"text\"", "7", "[]", "{", "")) {
+                mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().json("{\"error\":\"the request body must be a JSON object\",\"events\":[]}", true));
+            }
+        }
     }
 
     @Test
