@@ -90,11 +90,11 @@ public static class SwitchbackSelfTest
         ("123456789", "0", "0", new[] { 2, 0, 1 }),
     };
 
-    private static readonly Lazy<bool> Result = new(RunSafely);
+    private static Lazy<bool> Result = new(RunSafely);
 
     public static bool Run() => Result.Value;
 
-    private static readonly Lazy<bool> IntegralFloatResult = new(() => RunIntegralFloatAfter(Run));
+    private static Lazy<bool> IntegralFloatResult = new(() => RunIntegralFloatAfter(Run));
 
     // Behind the `integralFloatAttributes` capability (scenario 426): an attribute value 3.0, passed
     // as the JSON number token POST /context/{id}/attribute hands the SDK, gives no cluster value,

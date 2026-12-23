@@ -2324,10 +2324,11 @@ class StaticRepoChecks(unittest.TestCase):
     # test or ignore its failure has to change this list too.
     IMAGE_BUILD_TESTS = {
         "cpp": ["cd /app/build && ctest --output-on-failure"],
-        "dart": ["dart run test_switchback.dart"],
+        "dart": ["dart run test_switchback.dart", "dart run test_capabilities.dart"],
         "dotnet": ["dotnet run --project ./cross-sdk-tests/dotnet-wrapper/tests/ProbeTests.csproj"],
         "elixir": ["mix deps.get && MIX_ENV=test mix test && touch /wrapper-tests.passed"],
-        "flutter": ["flutter pub get && flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart"],
+        "flutter": ["flutter pub get && flutter test test/widget_driver_test.dart test/switchback_self_test_test.dart "
+                    "test/capabilities_test.dart"],
         "flutter-v2": ["flutter pub get && flutter test test/widget_driver_test.dart"],
         "go": ["go mod tidy && go vet ./... && go test ./... && go build -o server ."],
         "java": ["cd /build/java-wrapper && gradle test bootJar --no-daemon"],
@@ -2338,14 +2339,14 @@ class StaticRepoChecks(unittest.TestCase):
         "kotlin": ["gradle test shadowJar --no-daemon"],
         "liquid": ["ruby capabilities_test.rb server.rb && touch /wrapper-tests.passed"],
         "php": ["php switchback_self_test_test.php /app/vendor/autoload.php",
-                "php shared_variable_keys_self_test_test.php /app/vendor/autoload.php"],
-        "python": ["python -m pytest -q test_pre_ready_goals.py",
+                "php shared_variable_keys_self_test_test.php /app/vendor/autoload.php", "php capabilities_test.php"],
+        "python": ["python -m pytest -q test_pre_ready_goals.py test_capabilities.py",
                    "python -m unittest -v test_switchback_self_test && touch /wrapper-tests.passed"],
         "ruby": ["ruby server_test.rb && ruby probe_regression_test.rb && ruby capabilities_test.rb server.rb "
                  "&& touch /wrapper-tests.passed"],
         "rust": ["cargo test --release"],
         "swift": ["cd /app && swift test && swift build -c release"],
-        "swift-v1": ["cd /app && swift test --filter 'EventCollectorTests|HoldoutSelfTestTests' && swift build -c release"],
+        "swift-v1": ["cd /app && swift test --filter 'EventCollectorTests|HoldoutSelfTestTests|CapabilitiesTests' && swift build -c release"],
     }
 
     @classmethod

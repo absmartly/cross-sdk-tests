@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/absmartly/go-sdk/sdk"
@@ -255,4 +259,44 @@ func TestSharedVariableKeysBatteryHasANoWinnerCase(t *testing.T) {
 		}
 	}
 	t.Fatal("no case expects nothing to win")
+}
+
+// GET /capabilities must report each self-test's result as it is.
+func TestCapabilitiesReportEverySelfTestResult(t *testing.T) {
+	var probes = []struct {
+		once         *sync.Once
+		result       *bool
+		capabilities []string
+	}{
+		{&holdoutsOnce, &holdoutsResult, []string{"holdouts"}},
+		{&holdoutArmsOnce, &holdoutArmsResult, []string{"holdout_arms"}},
+		{&sharedVariableKeysOnce, &sharedVariableKeysResult, []string{"sharedVariableKeys"}},
+		{&switchbackOnce, &switchbackResult, []string{"switchback", "integralFloatAttributes"}},
+	}
+	for _, probe := range probes {
+		probe.once.Do(func() {})
+	}
+	defer func() {
+		for _, probe := range probes {
+			*probe.once = sync.Once{}
+		}
+	}()
+	for failing := -1; failing < len(probes); failing++ {
+		for i, probe := range probes {
+			*probe.result = i != failing
+		}
+		var recorder = httptest.NewRecorder()
+		newRouter().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/capabilities", nil))
+		var reported map[string]bool
+		if err := json.Unmarshal(recorder.Body.Bytes(), &reported); err != nil {
+			t.Fatal(err)
+		}
+		for i, probe := range probes {
+			for _, capability := range probe.capabilities {
+				if value, ok := reported[capability]; !ok || value != (i != failing) {
+					t.Errorf("self-test %d failing: %s is %v", failing, capability, value)
+				}
+			}
+		}
+	}
 }
