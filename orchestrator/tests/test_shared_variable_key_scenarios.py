@@ -391,10 +391,12 @@ class SdkRevisionPinTest(unittest.TestCase):
                 declare -A SDK_BRANCHES=([demo-sdk]=feat/x [branch-only]=feat/x)
                 declare -A SDK_REVISIONS=([demo-sdk]={pin})
                 declare -A SDK_REPO_SOURCES=([branch-only]=demo-sdk)
-                SDK_CLONE_PREFIX="file://{tmp}/"
                 checkout_sdk demo-sdk "$1/pinned" && checkout_sdk branch-only "$1/branch"
             '''
-            subprocess.run(["bash", "-c", script, "_", tmp], check=True, capture_output=True)
+            with open(os.path.join(tmp, ".gitconfig"), "w") as f:
+                f.write(f'[url "file://{tmp}/github.com/"]\ninsteadOf = https://github.com/\n')
+            subprocess.run(["bash", "-c", script, "_", tmp], check=True, capture_output=True,
+                           env={"PATH": os.environ["PATH"], "HOME": tmp})
             self.assertNotEqual(pin, tip)
             self.assertEqual(git("rev-parse", "HEAD", cwd=os.path.join(tmp, "pinned")), pin)
             self.assertEqual(git("rev-parse", "HEAD", cwd=os.path.join(tmp, "branch")), tip)
