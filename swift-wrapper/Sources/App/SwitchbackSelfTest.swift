@@ -10,8 +10,8 @@ import Foundation
 // switchback serving fails check A and reports false.
 enum SwitchbackSelfTest {
     private static let lock = NSLock()
-    private static var switchbackResult: Bool?
-    private static var integralFloatResult: Bool?
+    static var switchbackResult: Bool?
+    static var integralFloatResult: Bool?
 
     static func run() -> Bool {
         lock.lock()

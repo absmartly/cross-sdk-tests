@@ -3,23 +3,22 @@ defmodule ElixirWrapper.HoldoutSelfTestTest do
   import ExUnit.CaptureLog
   import Plug.Test
 
-  alias ElixirWrapper.{HoldoutSelfTest, Router}
+  alias ElixirWrapper.{HoldoutSelfTest, Router, SwitchbackSelfTest}
 
   test "the holdout self-tests pass against the pinned elixir-sdk" do
     assert HoldoutSelfTest.run(:holdouts)
     assert HoldoutSelfTest.run(:holdout_arms)
   end
 
-  test "/capabilities advertises holdouts and holdout_arms from the self-tests" do
-    response = conn(:get, "/capabilities") |> Router.call(Router.init([]))
-    assert response.status == 200
-    body = Jason.decode!(response.resp_body)
-    assert body["holdouts"] == HoldoutSelfTest.holdouts?()
-    assert body["holdout_arms"] == HoldoutSelfTest.holdout_arms?()
-  end
+  test "/capabilities reports every self-test result as it is" do
+    probes = %{
+      "holdouts" => {HoldoutSelfTest, :holdouts},
+      "holdout_arms" => {HoldoutSelfTest, :holdout_arms},
+      "switchback" => {SwitchbackSelfTest, :switchback},
+      "integralFloatAttributes" => {SwitchbackSelfTest, :switchback}
+    }
 
-  test "/capabilities reports false when the self-tests failed" do
-    keys = [{HoldoutSelfTest, :holdouts}, {HoldoutSelfTest, :holdout_arms}]
+    keys = probes |> Map.values() |> Enum.uniq()
     saved = Enum.map(keys, &{&1, :persistent_term.get(&1, :unset)})
 
     on_exit(fn ->
@@ -30,16 +29,13 @@ defmodule ElixirWrapper.HoldoutSelfTestTest do
       end
     end)
 
-    Enum.each(keys, &:persistent_term.put(&1, false))
-
-    body =
-      conn(:get, "/capabilities")
-      |> Router.call(Router.init([]))
-      |> Map.fetch!(:resp_body)
-      |> Jason.decode!()
-
-    assert body["holdouts"] == false
-    assert body["holdout_arms"] == false
+    for failing <- [nil | keys] do
+      Enum.each(keys, &:persistent_term.put(&1, &1 != failing))
+      response = conn(:get, "/capabilities") |> Router.call(Router.init([]))
+      assert response.status == 200
+      expected = Map.new(probes, fn {name, key} -> {name, key != failing} end)
+      assert Map.take(Jason.decode!(response.resp_body), Map.keys(probes)) == expected
+    end
   end
 
   test "a probe fails closed on a failed check, an exception, an exit or a throw" do

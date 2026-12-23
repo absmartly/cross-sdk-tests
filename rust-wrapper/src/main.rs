@@ -220,6 +220,9 @@ struct AppState {
     captured_requests: Mutex<HashMap<String, Vec<Value>>>,
     // Per-app probe injection keeps HTTP tests independent of the process OnceLock.
     switchback_probe: fn() -> bool,
+    holdouts_probe: fn() -> bool,
+    holdout_arms_probe: fn() -> bool,
+    shared_variable_keys_probe: fn() -> bool,
 }
 
 impl AppState {
@@ -229,6 +232,11 @@ impl AppState {
             payloads: RwLock::new(HashMap::new()),
             captured_requests: Mutex::new(HashMap::new()),
             switchback_probe: switchback_capability,
+            holdouts_probe: holdout_self_test::run_holdouts,
+            holdout_arms_probe: || *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms),
+            shared_variable_keys_probe: || {
+                *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
+            },
         }
     }
 }
@@ -389,11 +397,9 @@ async fn capabilities_handler(State(state): State<Arc<AppState>>) -> impl IntoRe
         "xAgentHeader": true,
         "clientRejectsBlankApplication": true,
         "clientAcceptsBlankApplication": false,
-        "holdouts": tokio::task::block_in_place(holdout_self_test::run_holdouts),
-        "holdout_arms": tokio::task::block_in_place(|| *HOLDOUT_ARMS_SELF_TEST.get_or_init(holdout_self_test::run_holdout_arms)),
-        "sharedVariableKeys": tokio::task::block_in_place(|| {
-            *SHARED_VARIABLE_KEYS_SELF_TEST.get_or_init(holdout_self_test::run_shared_variable_keys)
-        }),
+        "holdouts": tokio::task::block_in_place(state.holdouts_probe),
+        "holdout_arms": tokio::task::block_in_place(state.holdout_arms_probe),
+        "sharedVariableKeys": tokio::task::block_in_place(state.shared_variable_keys_probe),
         "switchback": tokio::task::block_in_place(state.switchback_probe),
         // The switchback battery checks that a 3.0 attribute keys no cluster (switchback_self_test.rs).
         "integralFloatAttributes": tokio::task::block_in_place(state.switchback_probe)
@@ -1240,6 +1246,24 @@ mod switchback_endpoint_tests {
                     .unwrap();
                 assert_eq!(response.status(), StatusCode::OK);
                 assert_eq!(response_json(response).await, json!({"result": variant, "events": []}));
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn capabilities_report_every_self_test_result_as_it_is() {
+        let result = |passes: bool| -> fn() -> bool { if passes { || true } else { || false } };
+        for failing in 0..5 {
+            let mut state = AppState::new();
+            state.holdouts_probe = result(failing != 1);
+            state.holdout_arms_probe = result(failing != 2);
+            state.shared_variable_keys_probe = result(failing != 3);
+            state.switchback_probe = result(failing != 4);
+            let request = Request::builder().uri("/capabilities").body(Body::empty()).unwrap();
+            let reported = response_json(app(Arc::new(state)).oneshot(request).await.unwrap()).await;
+            for (capability, probe) in [("holdouts", 1), ("holdout_arms", 2), ("sharedVariableKeys", 3),
+                                        ("switchback", 4), ("integralFloatAttributes", 4)] {
+                assert_eq!(reported[capability], json!(probe != failing), "{} while {} fails", capability, failing);
             }
         }
     }

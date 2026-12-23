@@ -15,9 +15,9 @@ using ABSmartly.Models;
 // Run once per process; the result is cached. Any exception reports false.
 public static class HoldoutSelfTest
 {
-    private static readonly Lazy<bool> Holdouts = new(() => RunSafely("holdouts", RunHoldoutsBattery));
+    private static Lazy<bool> Holdouts = new(() => RunSafely("holdouts", RunHoldoutsBattery));
 
-    private static readonly Lazy<bool> HoldoutArms = new(() =>
+    private static Lazy<bool> HoldoutArms = new(() =>
     {
         // Three-arm support cannot exist without basic holdout support.
         if (!Holdouts.Value)
