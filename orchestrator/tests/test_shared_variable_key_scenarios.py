@@ -1,4 +1,4 @@
-"""Shared Variable Key group of test_scenarios_complete.json (340-370,
+"""Shared Variable Key group of test_scenarios_complete.json (340-371,
 generate_shared_variable_key_scenarios.py).
 
 The expectations are recorded from the java-sdk reference through its wrapper, which CI cannot run
@@ -26,12 +26,14 @@ SCENARIOS_PATH = os.path.join(REPO_ROOT, "test_scenarios_complete.json")
 POLICY_PATH = os.path.join(REPO_ROOT, "orchestrator", "expected-capabilities.json")
 
 sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, os.path.join(REPO_ROOT, "orchestrator"))
 import generate_shared_variable_key_scenarios as generator  # noqa: E402
 import scenario_groups  # noqa: E402
+import test_runner  # noqa: E402
 
-FIRST, LAST = 340, 370
+FIRST, LAST = 340, 371
 # sha256 of json.dumps([group scenarios in file order], sort_keys=True).
-GROUP_DIGEST = "2f84c9cfd5e180ede76ea3e2bec71ba302dfdefdc4f6083957cf135b5360e1c1"
+GROUP_DIGEST = "b5240ea1099918cc3676e880e1663c95db9f6155bf812d5c527395766944fd48"
 
 
 def digest(scenarios):
@@ -89,6 +91,34 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         """Only a candidate that a holdout covers without holding the unit out shows this bug."""
         killed = generator.killed_by(self.group)["skip_covered_without_key"]
         self.assertEqual([name.split(" - ", 1)[0] for name in killed], ["369"])
+
+    def test_only_the_reads_that_queue_a_holdout_and_a_winner_are_unordered(self):
+        """Their order differs between SDKs and is not part of the contract; everything else about them is."""
+        unordered = [(s, i) for s in self.group for i, step in enumerate(s["steps"]) if step["expect"].get("unorderedEvents")]
+        self.assertEqual([(s["name"].split(" - ", 1)[0], s["steps"][i]["action"]) for s, i in unordered],
+                         [(number, "variableValue") for number in ("369", "370", "371")])
+        orchestrator = test_runner.TestOrchestrator.__new__(test_runner.TestOrchestrator)
+        for scenario, i in unordered:
+            expected = scenario["steps"][i]["expect"]
+            events = expected["events"]
+            self.assertEqual(len(events), 2)
+
+            def accepted(actual, result=expected["result"]):
+                return not orchestrator.validate_step(i, "variableValue", {"result": result, "events": actual}, expected)
+
+            with self.subTest(scenario=scenario["name"]):
+                self.assertTrue(accepted(events))
+                self.assertTrue(accepted(events[::-1]))
+                self.assertFalse(accepted(events, "another value"))
+                for j, event in enumerate(events):
+                    other = events[1 - j]
+                    self.assertFalse(accepted([event]), "a missing exposure")
+                    self.assertFalse(accepted([event, event]), "one exposure twice instead of both")
+                    self.assertFalse(accepted([*events, event]), "an extra exposure")
+                    self.assertEqual(set(event["data"]), set(generator.EXPOSURE_KEYS))
+                    for field, value in event["data"].items():
+                        wrong = (not value) if isinstance(value, bool) else value + 1 if isinstance(value, int) else value + "x"
+                        self.assertFalse(accepted([{**event, "data": {**event["data"], field: wrong}}, other]), f"a wrong {field}")
 
     def test_peek_queues_nothing(self):
         for scenario in self.group:
@@ -268,7 +298,7 @@ class ReplayDiagnosticsTest(unittest.TestCase):
 
 class RecordingCleanupTest(unittest.TestCase):
     def test_record_deletes_the_context_on_success_and_failures_without_recording_cleanup(self):
-        spec = {"title": "cleanup", "experiments": [], "holdouts": [], "units": {}, "requires": [],
+        spec = {"title": "cleanup", "experiments": [], "holdouts": [], "units": {}, "unordered_steps": set(), "requires": [],
                 "steps": [("treatment", {"experimentName": "e"})]}
         ready = {"contextId": "ctx-123", "ready": True, "failed": False, "finalized": False}
         for failure in (None, "not-ready", "projection", "request"):

@@ -457,7 +457,7 @@ func routes(_ app: VaporApplication) throws {
             "clientAcceptsBlankApplication": false,
             "holdouts": HoldoutSelfTest.runHoldouts(),
             "holdout_arms": HoldoutSelfTest.runHoldoutArms(),
-            // swift-sdk 2.x resolves shared keys as java-sdk does (scenarios 340-370 pass at the pin).
+            // swift-sdk 2.x resolves shared keys as java-sdk does (scenarios 340-371 pass at the pin).
             "sharedVariableKeys": true,
             "switchback": SwitchbackSelfTest.run(),
             "integralFloatAttributes": SwitchbackSelfTest.runIntegralFloat(),
