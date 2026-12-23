@@ -153,6 +153,16 @@ jobs:
           COMPOSE_PROJECT_NAME: csdk
         run: docker compose build ${{ matrix.sdk }}-sdk context-server orchestrator
 
+      # <wrapper>/Dockerfile.dockerignore keeps the SDK checkouts' .git, which can hold a credential, out.
+      - name: Check that the image has no SDK .git
+        working-directory: cross-sdk-tests
+        env:
+          COMPOSE_PROJECT_NAME: csdk
+        run: |
+          found=$(docker compose run --rm --no-deps -T --entrypoint sh ${{ matrix.sdk }}-sdk \
+            -c 'for git in /*-sdk*/.git /*/*-sdk*/.git; do if [ -e "$git" ]; then echo "$git"; fi; done')
+          [ -z "$found" ] || { echo "::error::$found"; exit 1; }
+
       - name: Run cross-SDK suite
         working-directory: cross-sdk-tests
         env:

@@ -76,6 +76,17 @@ fi
 echo "Working directory: $(pwd)"
 echo ""
 
+# Earlier versions could store a credential in origin's URL.
+remove_stored_credential() {
+  local repo="$1" stored
+  stored=$(git -C "$repo" config --local --get remote.origin.url) || return 0
+  if [[ "$stored" =~ ^(https?://)[^/]*@(.*)$ ]] &&
+    ! git -C "$repo" config --local remote.origin.url "${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; then
+    echo "  FAIL $repo: could not remove the credential stored in origin's URL"
+    return 1
+  fi
+}
+
 FAILED=()
 # A pinned revision is fetched by SHA, as CI does, so it works even once its branch is gone.
 checkout_revision() {
@@ -103,6 +114,10 @@ for repo in $(echo "${!SDK_BRANCHES[@]}" | tr ' ' '\n' | sort); do
   branch="${BRANCH_OVERRIDE:-${SDK_BRANCHES[$repo]}}"
   revision="${SDK_REVISIONS[$repo]:-}"
   url=$(sdk_url "$repo")
+  if [ -e "$repo/.git" ] && ! remove_stored_credential "$repo"; then
+    FAILED+=("$repo")
+    continue
+  fi
   if [ -z "$BRANCH_OVERRIDE" ] && [ -n "$revision" ]; then
     checkout_revision "$repo" "$revision" "$url" || FAILED+=("$repo")
   else
