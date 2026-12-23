@@ -681,6 +681,7 @@ MUTANTS = (
     "loser_skips_holdouts",        # php-sdk 1.3.1: a covered candidate that neither wins nor is held out fires no holdout
     "mismatch_skips_holdouts",     # a strict audience mismatch fires no holdout, whatever its arm
     "holdouts_after_winner",       # the holdouts of candidates after the winner fire too
+    "winner_before_holdouts",      # the winner's exposure comes before the holdouts of the candidates visited
     "no_reevaluation",             # setAttribute does not re-evaluate a cached strict mismatch
     "stale_after_refresh",         # a refresh keeps serving an experiment it removed
 )
@@ -859,7 +860,10 @@ class ReferenceModel:
             return default, exposed
         if expose and not entry[1] and entry[0][8]:
             entry[1] = True
-            exposed.append(exp["name"])
+            if self.mutant == "winner_before_holdouts":
+                exposed.insert(0, exp["name"])
+            else:
+                exposed.append(exp["name"])
         variables = self.variables(exp)[entry[0][0]] if entry[0][0] < len(exp["variants"]) else {}
         if key not in variables:
             return default, exposed

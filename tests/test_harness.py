@@ -2727,7 +2727,9 @@ exit "$DOCKER_EXIT"
     }
 
     def test_every_wrapper_that_reports_a_self_test_has_a_capability_test(self):
-        """A failed self-test must not be reportable as passed (WRAPPER_API_SPEC.md, `/capabilities`)."""
+        """A failed self-test must not be reportable as passed (WRAPPER_API_SPEC.md, `/capabilities`). This checks
+        that the test exists, not which capabilities it covers: a wrapper that moves a capability to a self-test
+        adds it to its capability test, which the review of that change checks."""
         for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():
             with self.subTest(sdk=sdk):
                 reports = re.search(r"(?i)self_?test|Supported\(\)", self.capability_source(path)) is not None
@@ -2735,6 +2737,13 @@ exit "$DOCKER_EXIT"
                 if reports:
                     with open(os.path.join(REPO_ROOT, self.CAPABILITY_TESTS[sdk]), encoding="utf-8") as src:
                         self.assertIn("Capability test: GET /capabilities reports every self-test result as it is.", src.read())
+
+    def test_the_cpp_image_build_runs_its_capability_test(self):
+        # ctest runs only the tests CMakeLists.txt registers.
+        with open(os.path.join(REPO_ROOT, "cpp-wrapper", "CMakeLists.txt"), encoding="utf-8") as src:
+            cmake = src.read()
+        self.assertIn("add_executable(test-capabilities test_capabilities.cpp)", cmake)
+        self.assertIn("add_test(NAME capabilities COMMAND test-capabilities)", cmake)
 
     SELF_TEST_CAPABILITIES = "javascript-wrapper/selfTestCapabilities.js"
 

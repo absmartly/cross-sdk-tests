@@ -98,6 +98,11 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         self.assertEqual(killed["mismatch_skips_holdouts"], ["370", "371"])
         self.assertEqual(killed["holdouts_after_winner"], ["372", "373"])
 
+    def test_only_the_unordered_reads_accept_the_winner_before_its_holdouts(self):
+        """In 358 the winner's exposure follows a holdout in a pinned order; 369-371 accept either order."""
+        killed = generator.killed_by(self.group)["winner_before_holdouts"]
+        self.assertEqual([name.split(" - ", 1)[0] for name in killed], ["358"])
+
     def test_only_the_reads_that_queue_a_holdout_and_a_winner_are_unordered(self):
         """Their order differs between SDKs and is not part of the contract; everything else about them is."""
         unordered = [(s, i) for s in self.group for i, step in enumerate(s["steps"]) if step["expect"].get("unorderedEvents")]
@@ -148,7 +153,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
             generator.observed(scenario)
 
     def test_the_wrong_models_are_the_documented_set(self):
-        self.assertEqual(len(generator.MUTANTS), 23)
+        self.assertEqual(len(generator.MUTANTS), 24)
         self.assertEqual(len(set(generator.MUTANTS)), len(generator.MUTANTS))
         self.assertIn("full_on_escapes_holdout", generator.MUTANTS)
         self.assertIn("ignore_rule_override", generator.MUTANTS)

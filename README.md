@@ -243,7 +243,7 @@ across languages.
   of the contract, so that step sets `unorderedEvents: true`. 372-373 check that
   a holdout on a candidate after the winner is not exposed. Expectations are
   recorded from the java-sdk wrapper by `generate_shared_variable_key_scenarios.py`
-  and replayed in CI against a Python model and 23 wrong models
+  and replayed in CI against a Python model and 24 wrong models
   (`orchestrator/tests/test_shared_variable_key_scenarios.py`; `--replay` prints
   the per-mutant kill counts locally).
   java, java-v1, kotlin, dart, dart-v2, flutter, flutter-v2 and dotnet require the capability (dotnet from
