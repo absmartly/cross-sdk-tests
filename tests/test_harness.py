@@ -2748,7 +2748,7 @@ exit "$DOCKER_EXIT"
         "java": ("PROBES = Map.of(", ");"), "java-v1": ("PROBES = Map.of(", ");"),
         "php": ("const PROBES = [", "];"), "python": ("PROBES = {", "}"), "ruby": ("PROBES = if", "else"),
         "rust": ("async fn capabilities_report_every_self_test_result_as_it_is", "assert_eq!(reported"),
-        "cpp": ("for (const std::string capability :", ")"),
+        "cpp": ("const std::vector<std::string> capabilities = {", "};"),
         "dotnet": ("var results = new Dictionary<string, FieldInfo>", "};"), "elixir": ("probes = %{", "keys ="),
         "dart": ("const capabilities = [", "];"), "flutter": ("const capabilities = [", "];"),
         "swift": ("let failsWith", "\n", r'"{cap}": \['), "swift-v1": ("let failsWith", "\n", r'"{cap}": \['),
@@ -2777,8 +2777,8 @@ exit "$DOCKER_EXIT"
         return found
 
     def test_every_capability_test_flips_the_capabilities_its_wrapper_self_tests(self):
-        """Each capability its wrapper reports from a self-test must be a key of the capability test's probe table, so
-        a test that stops flipping one fails here and not only when a self-test regresses."""
+        """Each capability its wrapper reports from a self-test must be named in the capability test's probe table, so
+        dropping one from the table fails here. Whether the test really makes it fail is checked only by running it."""
         capabilities = test_runner.load_capability_policy()["capabilities"]
         self.assertEqual(set(self.CAPABILITY_TEST_TABLES), set(self.CAPABILITY_TESTS))
         for sdk, path in self.WRAPPER_CAPABILITY_FILES.items():

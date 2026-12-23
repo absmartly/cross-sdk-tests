@@ -6,6 +6,7 @@
 
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 static std::string failing;
 namespace holdout_self_test {
@@ -34,7 +35,14 @@ int main() {
     for (int attempt = 0; attempt < 100 && !client.Get("/health"); ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    for (const std::string next : {"none", "holdouts", "holdout_arms", "sharedVariableKeys", "switchback"}) {
+    const std::vector<std::string> capabilities = {"holdouts", "holdout_arms", "sharedVariableKeys", "switchback",
+                                                   "integralFloatAttributes"};
+    // integralFloatAttributes comes from the switchback self-test, so it is not a self-test of its own.
+    std::vector<std::string> probes = {"none"};
+    for (const auto& capability : capabilities) {
+        if (capability != "integralFloatAttributes") probes.push_back(capability);
+    }
+    for (const auto& next : probes) {
         failing = next;
         const auto response = client.Get("/capabilities");
         if (!response || response->status != 200) {
@@ -42,8 +50,7 @@ int main() {
             std::_Exit(1);
         }
         const auto reported = nlohmann::json::parse(response->body);
-        for (const std::string capability :
-             {"holdouts", "holdout_arms", "sharedVariableKeys", "switchback", "integralFloatAttributes"}) {
+        for (const auto& capability : capabilities) {
             const std::string probe = capability == "integralFloatAttributes" ? "switchback" : capability;
             if (reported.value(capability, nlohmann::json()) != nlohmann::json(probe != failing)) {
                 std::cerr << capability << " is misreported while " << failing << " fails" << std::endl;
