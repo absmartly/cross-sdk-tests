@@ -44589,6 +44589,495 @@
     ]
   },
   {
+    "name": "369 - Shared Variable Key - A Covered Winner Whose Arm Lacks The Key Returns The Default",
+    "description": "Holdout 9 covers experiment 240 but does not hold the unit out (arm 1). The unit is in arm B of 240 and 241; 240's arm B does not define the key. 240 wins: the default is returned, and only the holdout and 240 are exposed, never 241. Expected results recorded from java-sdk 07807b51 (core-api Context.getVariableAssignment).",
+    "requires": [
+      "sharedVariableKeys",
+      "holdouts"
+    ],
+    "contextData": {
+      "experiments": [
+        {
+          "id": 240,
+          "name": "exp_covered_first",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [
+            {
+              "name": "website"
+            }
+          ],
+          "variants": [
+            {
+              "name": "A",
+              "config": "{\"covered.shared.key\":\"first-control\"}"
+            },
+            {
+              "name": "B",
+              "config": "{\"other.key\":\"x\"}"
+            }
+          ],
+          "audience": null,
+          "audienceStrict": false,
+          "customFieldValues": null,
+          "holdoutIds": [
+            9
+          ]
+        },
+        {
+          "id": 241,
+          "name": "exp_free_second",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [
+            {
+              "name": "website"
+            }
+          ],
+          "variants": [
+            {
+              "name": "A",
+              "config": "{\"covered.shared.key\":\"second-control\"}"
+            },
+            {
+              "name": "B",
+              "config": "{\"covered.shared.key\":\"second-treatment\"}"
+            }
+          ],
+          "audience": null,
+          "audienceStrict": false,
+          "customFieldValues": null
+        }
+      ],
+      "holdouts": [
+        {
+          "id": 9,
+          "name": "holdout_shared_key",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [],
+          "variants": [
+            {
+              "name": "A",
+              "config": null
+            },
+            {
+              "name": "B",
+              "config": null
+            }
+          ],
+          "audience": null,
+          "audienceStrict": false,
+          "customFieldValues": null,
+          "holdoutType": "full"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "action": "createContextWith",
+        "params": {
+          "units": {
+            "session_id": "shared-key-unit-1"
+          },
+          "options": {
+            "publishDelay": -1,
+            "refreshPeriod": 0
+          }
+        },
+        "expect": {
+          "result": {
+            "ready": true,
+            "failed": false,
+            "finalized": false
+          },
+          "events": [
+            {
+              "type": "ready",
+              "data": {
+                "experiments": [
+                  {
+                    "id": 240,
+                    "name": "exp_covered_first"
+                  },
+                  {
+                    "id": 241,
+                    "name": "exp_free_second"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "action": "peekVariableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "caller-default",
+          "events": []
+        }
+      },
+      {
+        "action": "pending",
+        "params": {},
+        "expect": {
+          "result": 0,
+          "events": []
+        }
+      },
+      {
+        "action": "variableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "caller-default",
+          "events": [
+            {
+              "type": "exposure",
+              "data": {
+                "id": 9,
+                "name": "holdout_shared_key",
+                "unit": "session_id",
+                "variant": 1,
+                "assigned": true,
+                "eligible": true,
+                "overridden": false,
+                "fullOn": false,
+                "custom": false,
+                "audienceMismatch": false
+              }
+            },
+            {
+              "type": "exposure",
+              "data": {
+                "id": 240,
+                "name": "exp_covered_first",
+                "unit": "session_id",
+                "variant": 1,
+                "assigned": true,
+                "eligible": true,
+                "overridden": false,
+                "fullOn": false,
+                "custom": false,
+                "audienceMismatch": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "action": "variableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "caller-default",
+          "events": []
+        }
+      },
+      {
+        "action": "pending",
+        "params": {},
+        "expect": {
+          "result": 2,
+          "events": []
+        }
+      }
+    ]
+  },
+  {
+    "name": "370 - Shared Variable Key - A Covered Candidate That Is Not Assigned Fires Its Holdout Only",
+    "description": "Holdout 9 covers experiment 242 but does not hold the unit out. The unit fails 242's strict audience, so 242 is not assigned and 243 wins. The holdout of 242 is exposed because 242 was checked; 242 itself is not. Expected results recorded from java-sdk 07807b51 (core-api Context.getVariableAssignment).",
+    "requires": [
+      "sharedVariableKeys",
+      "holdouts"
+    ],
+    "contextData": {
+      "experiments": [
+        {
+          "id": 242,
+          "name": "exp_covered_mismatch",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [
+            {
+              "name": "website"
+            }
+          ],
+          "variants": [
+            {
+              "name": "A",
+              "config": "{\"covered.shared.key\":\"first-control\"}"
+            },
+            {
+              "name": "B",
+              "config": "{\"covered.shared.key\":\"first-treatment\"}"
+            }
+          ],
+          "audience": "{\"filter\":[{\"eq\":[{\"var\":\"Country\"},{\"value\":\"US\"}]}]}",
+          "audienceStrict": true,
+          "customFieldValues": null,
+          "holdoutIds": [
+            9
+          ]
+        },
+        {
+          "id": 243,
+          "name": "exp_free_after",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [
+            {
+              "name": "website"
+            }
+          ],
+          "variants": [
+            {
+              "name": "A",
+              "config": "{\"covered.shared.key\":\"second-control\"}"
+            },
+            {
+              "name": "B",
+              "config": "{\"covered.shared.key\":\"second-treatment\"}"
+            }
+          ],
+          "audience": null,
+          "audienceStrict": false,
+          "customFieldValues": null
+        }
+      ],
+      "holdouts": [
+        {
+          "id": 9,
+          "name": "holdout_shared_key",
+          "iteration": 1,
+          "unitType": "session_id",
+          "seedHi": 0,
+          "seedLo": 0,
+          "split": [
+            0.0,
+            1.0
+          ],
+          "trafficSeedHi": 0,
+          "trafficSeedLo": 0,
+          "trafficSplit": [
+            0,
+            1
+          ],
+          "fullOnVariant": 0,
+          "applications": [],
+          "variants": [
+            {
+              "name": "A",
+              "config": null
+            },
+            {
+              "name": "B",
+              "config": null
+            }
+          ],
+          "audience": null,
+          "audienceStrict": false,
+          "customFieldValues": null,
+          "holdoutType": "full"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "action": "createContextWith",
+        "params": {
+          "units": {
+            "session_id": "shared-key-unit-1"
+          },
+          "options": {
+            "publishDelay": -1,
+            "refreshPeriod": 0
+          }
+        },
+        "expect": {
+          "result": {
+            "ready": true,
+            "failed": false,
+            "finalized": false
+          },
+          "events": [
+            {
+              "type": "ready",
+              "data": {
+                "experiments": [
+                  {
+                    "id": 242,
+                    "name": "exp_covered_mismatch"
+                  },
+                  {
+                    "id": 243,
+                    "name": "exp_free_after"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "action": "attribute",
+        "params": {
+          "name": "Country",
+          "value": "IE"
+        },
+        "expect": {
+          "result": null,
+          "events": []
+        }
+      },
+      {
+        "action": "peekVariableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "second-treatment",
+          "events": []
+        }
+      },
+      {
+        "action": "variableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "second-treatment",
+          "events": [
+            {
+              "type": "exposure",
+              "data": {
+                "id": 9,
+                "name": "holdout_shared_key",
+                "unit": "session_id",
+                "variant": 1,
+                "assigned": true,
+                "eligible": true,
+                "overridden": false,
+                "fullOn": false,
+                "custom": false,
+                "audienceMismatch": false
+              }
+            },
+            {
+              "type": "exposure",
+              "data": {
+                "id": 243,
+                "name": "exp_free_after",
+                "unit": "session_id",
+                "variant": 1,
+                "assigned": true,
+                "eligible": true,
+                "overridden": false,
+                "fullOn": false,
+                "custom": false,
+                "audienceMismatch": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "action": "variableValue",
+        "params": {
+          "key": "covered.shared.key",
+          "defaultValue": "caller-default"
+        },
+        "expect": {
+          "result": "second-treatment",
+          "events": []
+        }
+      },
+      {
+        "action": "pending",
+        "params": {},
+        "expect": {
+          "result": 2,
+          "events": []
+        }
+      }
+    ]
+  },
+  {
     "name": "400 - Switchback - Golden Vectors - assignSwitchback - 2 Arms",
     "description": "Every 2-arm assignSwitchback case (294) of the platform golden vectors, driven through POST /switchback/assign. 64-bit values travel as decimal strings; integer cluster units are sent as their decimal string. Invalid requests (armCount < 2, a non-decimal or out-of-range 64-bit value, a missing field) answer HTTP 400.",
     "contextData": {

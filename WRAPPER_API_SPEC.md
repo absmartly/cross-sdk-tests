@@ -1526,7 +1526,7 @@ value; otherwise the default with no exposure. `variableValue` exposes at most
 one experiment, the selected one; it also fires the applicable holdouts'
 exposures for the candidates it visits (a held-out candidate never exposes
 itself). `peekVariableValue` exposes nothing. A constant `true` is allowed for
-the SDKs that require it; scenarios 340-368 verify it. The javascript, react,
+the SDKs that require it; scenarios 340-370 verify it. The javascript, react,
 vue2, vue3 and angular wrappers require it too (javascript-sdk since
 95fe105) but derive it from a behavioral self-test
 (`javascript-wrapper/sharedVariableKeysSelfTest.js`, as scenarios 341, 350 and

@@ -1,4 +1,4 @@
-"""Shared Variable Key group of test_scenarios_complete.json (340-368,
+"""Shared Variable Key group of test_scenarios_complete.json (340-370,
 generate_shared_variable_key_scenarios.py).
 
 The expectations are recorded from the java-sdk reference through its wrapper, which CI cannot run
@@ -29,9 +29,9 @@ sys.path.insert(0, REPO_ROOT)
 import generate_shared_variable_key_scenarios as generator  # noqa: E402
 import scenario_groups  # noqa: E402
 
-FIRST, LAST = 340, 368
+FIRST, LAST = 340, 370
 # sha256 of json.dumps([group scenarios in file order], sort_keys=True).
-GROUP_DIGEST = "e7b5cc414d5c18bed2fc325988a9d0a92980d4404da057fd8c81377f2beac294"
+GROUP_DIGEST = "2f84c9cfd5e180ede76ea3e2bec71ba302dfdefdc4f6083957cf135b5360e1c1"
 
 
 def digest(scenarios):
@@ -85,6 +85,11 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
         self.assertFalse(exposure["data"]["assigned"])
         self.assertTrue(exposure["data"]["ruleOverride"])
 
+    def test_a_covered_winner_without_the_key_is_not_skipped(self):
+        """Only a candidate that a holdout covers without holding the unit out shows this bug."""
+        killed = generator.killed_by(self.group)["skip_covered_without_key"]
+        self.assertEqual([name.split(" - ", 1)[0] for name in killed], ["369"])
+
     def test_peek_queues_nothing(self):
         for scenario in self.group:
             for step in scenario["steps"]:
@@ -107,7 +112,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
             generator.observed(scenario)
 
     def test_the_wrong_models_are_the_documented_set(self):
-        self.assertEqual(len(generator.MUTANTS), 19)
+        self.assertEqual(len(generator.MUTANTS), 20)
         self.assertEqual(len(set(generator.MUTANTS)), len(generator.MUTANTS))
         self.assertIn("full_on_escapes_holdout", generator.MUTANTS)
         self.assertIn("ignore_rule_override", generator.MUTANTS)
@@ -122,7 +127,7 @@ class SharedVariableKeyGroupTest(unittest.TestCase):
 
     def test_the_model_rejects_a_holdout_it_does_not_model(self):
         scenario = json.loads(json.dumps(next(s for s in self.group if s["name"].startswith("357 - "))))
-        scenario["contextData"]["holdouts"][0]["split"] = [0.0, 1.0]
+        scenario["contextData"]["holdouts"][0]["split"] = [0.5, 0.5]
         with self.assertRaises(ValueError):
             generator.observed(scenario)
 

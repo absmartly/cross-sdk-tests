@@ -676,7 +676,7 @@ class CapabilityPolicyTests(unittest.TestCase):
         self.assertNotIn("bucket", policy["capabilities"]["switchback"])
 
     def test_shared_variable_keys_required_only_where_evidenced(self):
-        # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-368,
+        # The JS family requires it only at the javascript-sdk pin whose lanes were measured passing 340-370,
         # go at go-sdk v1.4.0, rust at rust-sdk v0.3.0 and cpp at cpp-sdk v1.2.0, each from the wrapper's
         # behavioural self-test, and ruby and liquid at the ruby-sdk#48 merge commit (ruby-sdk 1.5.0).
         policy = test_runner.load_capability_policy()

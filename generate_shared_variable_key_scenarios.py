@@ -85,7 +85,7 @@ AUDIENCE_US = json.dumps({"filter": [{"eq": [{"var": "Country"}, {"value": "US"}
 # ---------------------------------------------------------------------------
 # Payload builders. Every assignment is deterministic without hashing: the split is one-hot on the
 # last variant, traffic is all-in ([0, 1]) or all-out ([1, 0]), and a holdout's split is one-hot on
-# arm 0 (the held-out arm). The replay model relies on that and refuses any other shape.
+# arm 0 (the held-out arm) or arm 1 (not held out). The replay model relies on that and refuses any other shape.
 # ---------------------------------------------------------------------------
 
 def experiment(exp_id, name, values, *, key=KEY, unit_type=UNIT_TYPE, in_traffic=True, strict=None,
@@ -125,11 +125,11 @@ def experiment(exp_id, name, values, *, key=KEY, unit_type=UNIT_TYPE, in_traffic
     return data
 
 
-def holdout(holdout_id, name):
-    """A two-arm holdout that holds every unit out (split one-hot on arm 0, the held-out arm)."""
+def holdout(holdout_id, name, holds_out=True):
+    """A two-arm holdout that holds every unit out (split one-hot on arm 0, the held-out arm) or none (arm 1)."""
     return {
         "id": holdout_id, "name": name, "iteration": 1, "unitType": UNIT_TYPE, "seedHi": 0, "seedLo": 0,
-        "split": [1.0, 0.0], "trafficSeedHi": 0, "trafficSeedLo": 0, "trafficSplit": [0, 1],
+        "split": [1.0, 0.0] if holds_out else [0.0, 1.0], "trafficSeedHi": 0, "trafficSeedLo": 0, "trafficSplit": [0, 1],
         "fullOnVariant": 0, "applications": [], "variants": [{"name": "A", "config": None},
                                                               {"name": "B", "config": None}],
         "audience": None, "audienceStrict": False, "customFieldValues": None, "holdoutType": "full",
@@ -492,6 +492,33 @@ def specs():
         [held_high, held_low],
         [peek_value("held.shared.key"), value("held.shared.key"), value("held.shared.key"), PENDING],
         holdouts=[holdout(9, "holdout_shared_key")], requires=[HOLDOUTS]))
+
+    # A holdout that covers a candidate but does not hold the unit out changes nothing about who wins.
+    not_held_out = [holdout(9, "holdout_shared_key", holds_out=False)]
+    covered_key = "covered.shared.key"
+    covered_first = experiment(240, "exp_covered_first", ["first-control", None], key=covered_key,
+                               holdout_ids=[9], extra_configs={1: {"other.key": "x"}})
+    free_second = experiment(241, "exp_free_second", ["second-control", "second-treatment"], key=covered_key)
+    out.append(spec(
+        "A Covered Winner Whose Arm Lacks The Key Returns The Default",
+        "Holdout 9 covers experiment 240 but does not hold the unit out (arm 1). The unit is in arm B of "
+        "240 and 241; 240's arm B does not define the key. 240 wins: the default is returned, and only "
+        "the holdout and 240 are exposed, never 241.",
+        [covered_first, free_second],
+        [peek_value(covered_key), PENDING, value(covered_key), value(covered_key), PENDING],
+        holdouts=not_held_out, requires=[HOLDOUTS]))
+
+    covered_mismatch = experiment(242, "exp_covered_mismatch", ["first-control", "first-treatment"], key=covered_key,
+                                  strict=True, holdout_ids=[9])
+    free_after = experiment(243, "exp_free_after", ["second-control", "second-treatment"], key=covered_key)
+    out.append(spec(
+        "A Covered Candidate That Is Not Assigned Fires Its Holdout Only",
+        "Holdout 9 covers experiment 242 but does not hold the unit out. The unit fails 242's strict "
+        "audience, so 242 is not assigned and 243 wins. The holdout of 242 is exposed because 242 was "
+        "checked; 242 itself is not.",
+        [covered_mismatch, free_after],
+        [ie, peek_value(covered_key), value(covered_key), value(covered_key), PENDING],
+        holdouts=not_held_out, requires=[HOLDOUTS]))
     return out
 
 
@@ -612,6 +639,7 @@ MUTANTS = (
     "first_candidate_fallback",    # dotnet-sdk 1.4.0: no winner -> the first candidate's assignment
     "payload_order",               # candidates in payload order instead of ascending id
     "skip_variant_without_key",    # an assigned candidate whose variant lacks the key falls through
+    "skip_covered_without_key",    # the same, only for a candidate that a holdout covers
     "strict_mismatch_assigned",    # a strict audience mismatch counts as assigned
     "traffic_excluded_unassigned", # a unit outside the traffic split counts as not assigned
     "override_needs_assignment",   # an override only wins if the experiment is otherwise assigned
@@ -701,8 +729,10 @@ class ReferenceModel:
             holdout = self.holdouts.get(holdout_id)
             if holdout is None:
                 continue
+            if holdout["split"] == [0.0, 1.0]:
+                continue
             if holdout["split"] != [1.0, 0.0]:
-                raise ValueError(f"{name}: only a two-arm holdout on arm 0 is modelled")
+                raise ValueError(f"{name}: only a two-arm holdout on one arm is modelled")
             # java-sdk isHeldOutBy: arm 0 holds out every covered experiment, full-on or not.
             if m != "full_on_escapes_holdout" or exp["fullOnVariant"] == 0:
                 suppressed = True
@@ -750,7 +780,9 @@ class ReferenceModel:
                 assigned = self.state_without_override(exp)
             rule_override = bool(exp.get("assignmentRules")) and not overridden
             if assigned or overridden or (rule_override and self.mutant != "ignore_rule_override"):
-                if self.mutant == "skip_variant_without_key" and key not in self.variables(exp)[variant]:
+                skips = self.mutant == "skip_variant_without_key" or (
+                    self.mutant == "skip_covered_without_key" and exp.get("holdoutIds"))
+                if skips and key not in self.variables(exp)[variant]:
                     continue
                 return exp, entry
             if is_suppressed:
