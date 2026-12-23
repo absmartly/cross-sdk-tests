@@ -23,6 +23,9 @@ if(BUILD_TESTING)
   add_executable(test-probes test_probes.cpp)
   target_link_libraries(test-probes PRIVATE absmartly-sdk)
   add_test(NAME probe-regressions COMMAND test-probes)
+  add_executable(test-capabilities test_capabilities.cpp)
+  target_link_libraries(test-capabilities PRIVATE absmartly-sdk httplib::httplib)
+  add_test(NAME capabilities COMMAND test-capabilities)
 
   # The final-container CI step covers the payload routes; the build gates only the fallback.
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../cpp-sdk/include/absmartly/switchback.h")
